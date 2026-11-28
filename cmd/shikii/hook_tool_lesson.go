@@ -307,6 +307,24 @@ func stripComment(line string) string {
 // command, and spaces end a word. Quotes and backslashes are taken off as the shell does; what is inside quotes stays one word.
 func shellSegments(command string) [][]string {
 	var segments [][]string
+	for _, c := range shellCommands(command) {
+		segments = append(segments, c.words)
+	}
+	return segments
+}
+
+// shellCommand is one simple command of a command line with what stands right before and after it: 0 for the start or the end of
+// the line, the separator itself (; & ( ) ` or a newline), 'p' for a pipe (| and |&), 'o' for || and 'r' for the & of &>, which
+// sends the output to a file.
+type shellCommand struct {
+	words         []string
+	before, after byte
+}
+
+// shellCommands is shellSegments with the separators around each command.
+func shellCommands(command string) []shellCommand {
+	var segments []shellCommand
+	before := byte(0)
 	var words []string
 	var word strings.Builder
 	inWord := false
@@ -317,12 +335,13 @@ func shellSegments(command string) [][]string {
 			inWord = false
 		}
 	}
-	endSegment := func() {
+	endSegment := func(sep byte) {
 		endWord()
 		if len(words) > 0 {
-			segments = append(segments, words)
+			segments = append(segments, shellCommand{words: words, before: before, after: sep})
 			words = nil
 		}
+		before = sep
 	}
 	quote := byte(0)
 	for i := 0; i < len(command); i++ {
@@ -348,13 +367,26 @@ func shellSegments(command string) [][]string {
 		case c == ' ' || c == '\t':
 			endWord()
 		case strings.IndexByte(";&|()`\n", c) >= 0:
-			endSegment()
+			sep, next := c, byte(0)
+			if i+1 < len(command) {
+				next = command[i+1]
+			}
+			switch {
+			case c == '|' && next == '|':
+				sep = 'o'
+				i++
+			case c == '|':
+				sep = 'p'
+			case c == '&' && next == '>':
+				sep = 'r'
+			}
+			endSegment(sep)
 		default:
 			word.WriteByte(c)
 			inWord = true
 		}
 	}
-	endSegment()
+	endSegment(0)
 	return segments
 }
 

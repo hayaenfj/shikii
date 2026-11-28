@@ -115,6 +115,8 @@ func runHookEvent(event string) error {
 		// command: context only (never stops the tool); records the delivery under the session lock itself
 		if out, err = guardToolCall(agent, &in, snapshot); err == nil && !out.Deny {
 			out, err = hookToolLesson(agent, &in, snapshot)
+			// and a command about to print a binary file, or text in another encoding than UTF-8, is told so (hook_tool_output.go)
+			out.Context = joinLines(toolOutputNotice(&in), out.Context)
 		}
 	}
 	if moved != "" {
