@@ -154,6 +154,26 @@ func handoffProblem(args []string) string {
 	return ""
 }
 
+// handleHandoffList lists what one folder of the work records holds (dir, relative to the place), for the page when a person opens
+// the folder: {entries, more}, more counting the older entries past handoff.FolderMax. A bad path is 400, a folder that is not there 404.
+func (s *server) handleHandoffList(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeErr(w, 405, errors.New("the work record endpoint only accepts GET"))
+		return
+	}
+	dir := r.URL.Query().Get("dir")
+	entries, more, err := (handoff.Book{Store: s.o.storeDir}).Folder(dir)
+	if err != nil {
+		code := 404
+		if _, cerr := handoff.Clean(dir); cerr != nil && dir != "" {
+			code = 400
+		}
+		writeErr(w, code, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"entries": entries, "more": more})
+}
+
 // handleHandoffFile is the endpoint the page uses to read one work record (GET ?path=). Images are served as images and text as text/plain (never rendered as HTML).
 func (s *server) handleHandoffFile(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {

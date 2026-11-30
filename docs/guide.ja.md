@@ -136,7 +136,7 @@ shikii reflect submit < reflection.json
 
 ## 作業記録
 
-書き換えながら進める作業ファイル(監査の報告、リリースの手順と記録、差分、画像)の置き場は `.shikii/handoff/<仕事>/`。repo の直下に散らかさず、セッションが終わっても残る。人は画面の「知識 → 作業記録」で読む(文字は文字のまま、画像は画像で出し、HTML は描かない)。
+書き換えながら進める作業ファイル(監査の報告、リリースの手順と記録、差分、画像)の置き場は `.shikii/handoff/<仕事>/`。repo の直下に散らかさず、セッションが終わっても残る。人は画面の「知識 → 作業記録」で読む(文字は文字のまま、画像は画像で出し、HTML は描かない)。画面は開く時に置き場の一番上の階層(仕事のフォルダと直下のファイル)だけを読み、フォルダの中身は、あなたがそのフォルダを開いた時に読む(1 つのフォルダにつき新しい順に 500 件まで。それより古い物は件数だけを示す)。作業記録が何十万ファイルあっても、画面が開く時間は変わらない。
 
 ```sh
 shikii handoff list                                    # 一覧(新しい順)
@@ -589,6 +589,7 @@ MCP では、同じ計画をクライアントが人に質問として見せる(
 | `POST /v1/wiki/notebook` | `operation: prepare / record / query / consult / reuse / organize / reconcile / ingest / patch / diagnose / compare / capture / classify / maintain / lint / handoff_list / handoff_read / handoff_write / handoff_append` | プロジェクトのwiki。原資料と記事の検索・登録・見直し・点検。教訓は仮説。handoff_* は作業記録の読み書き(MCP と同じ操作。画面そのものは読むだけ)。ingest は既存の記事の本文の半分以上がなくなる本文を断る(上の wiki の節) |
 | `POST /v1/wiki/article` | `action: edit / delete / restore`、`id`、`revision`。editは`title`、`lesson`、`applies_to`、`body`、`kind`、`scene` | このプロジェクトの記事を編集・削除する。仕事が取り下げた記事は元に戻す(restore)か削除する(`GET /v1/wiki`の`withdrawn`に並ぶ)。古いバージョンは409で、取り下げた記事は画面が見せたバージョンを名指した時だけ元に戻す・削除できる。削除後は検索・配信から外し、出典と履歴を残す。 |
 | `GET /v1/handoff/file?path=` | `path`(.shikii/handoff/ からの相対) | 作業記録の 1 件。画像は画像、文字と HTML は text/plain、それ以外は保存。置き場の外は 400 |
+| `GET /v1/handoff/list?dir=` | `dir`(.shikii/handoff/ からの相対。空なら一番上) | そのフォルダの直下のファイルとフォルダ(`entries`。新しい順に 500 件まで)と、省いた古い物の件数(`more`)。下の階層は読まない。置き場の外は 400、無いフォルダは 404 |
 | `POST /v1/review` | `operation: query / submit` | 会話と結果から仮採点。原文・対象・訂正例を取得し、根拠付きで保存。人の確認は抜き取りと保留 |
 | `POST /v1/reflect` | `operation: query / place / submit`、`reviews` / `wiki` / `memory` / `maintenance` | 採点・wiki整理・届いた記憶と訂正の観察、記事の見直しをまとめて確認・保存(query は整理待ちの会話を古い順に並べる(古い 2 件は原文、続く 40 件までは頭だけ。載らなかった会話は more_pending に件数を入れ、次の query で並べる)。原資料と見直しの対象は 2 件ずつ見せ、submit は会話・項目・見直しの数を限らない。既存の記事に足す時、元の出典は引き継がれる。送った本文が前の本文を置き換え、半分以上がなくなる本文は`wiki patch`を案内して断られる)。`complete`と各`error`を確認する |
 | `GET /v1/specs` | | 読み込んでいる spec の一覧 |

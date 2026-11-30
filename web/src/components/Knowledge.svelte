@@ -47,7 +47,7 @@
 </div>
 
 {#if tab === 'handoff'}
-  <Handoff files={wiki.handoff || []} error={!!wiki.handoff_error} />
+  <Handoff files={wiki.handoff || []} more={wiki.handoff_more || 0} error={!!wiki.handoff_error} />
 {:else}
   <Lessons {wiki} />
   <details class="mt-6" data-ai-details>

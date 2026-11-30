@@ -1,6 +1,7 @@
 package handoff
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"math/rand"
@@ -288,5 +289,86 @@ func TestListReportsAFolderItCannotRead(t *testing.T) {
 	}
 	if _, _, err := b.Newest(3, isRecord, time.Time{}); err == nil {
 		t.Fatal("and Newest")
+	}
+}
+
+// Folder lists what one folder holds and nothing below it: the page opens with the top of the place, and a place of hundreds of
+// thousands of files must not be walked for that.
+func TestFolderListsOneFolderWithoutReadingBelowIt(t *testing.T) {
+	b, dir := book(t)
+	for p, body := range map[string]string{"top.md": "t", "work/report.md": "r", "work/deep/a.md": "a", "work/deep/b.md": "b", "work/deep/er/c.md": "c", ".hidden/x.md": "x", "work/.tmp": "h"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, p)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, p), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(dir, "work"), filepath.Join(dir, "linked")); err != nil {
+		t.Fatal(err)
+	}
+	asked := 0
+	real := infoOf
+	infoOf = func(d fs.DirEntry) (fs.FileInfo, error) { asked++; return real(d) }
+	defer func() { infoOf = real }()
+	names := func(entries []Entry) string {
+		var out []string
+		for _, e := range entries {
+			out = append(out, e.Path+":"+e.Kind)
+		}
+		sort.Strings(out)
+		return strings.Join(out, " ")
+	}
+	top, more, err := b.Folder("")
+	if err != nil || more != 0 || names(top) != "top.md:text work:folder" {
+		t.Fatalf("the top of the place: its files and its folders, no link and no hidden name: %q %d %v", names(top), more, err)
+	}
+	if asked != 1 {
+		t.Fatalf("only the one file of the top is asked for its information, none below: %d", asked)
+	}
+	work, _, err := b.Folder("work")
+	if err != nil || names(work) != "work/deep:folder work/report.md:text" {
+		t.Fatalf("a folder: %q %v", names(work), err)
+	}
+	if deep, _, err := b.Folder(".shikii/handoff/work/deep"); err != nil || names(deep) != "work/deep/a.md:text work/deep/b.md:text work/deep/er:folder" {
+		t.Fatalf("a folder below, named as a reference writes it: %q %v", names(deep), err)
+	}
+	for _, bad := range []string{"..", "work/..", "/etc", ".hidden", "linked", "top.md", "nothing", "work/deep/a.md/x"} {
+		if got, _, err := b.Folder(bad); err == nil {
+			t.Fatalf("Folder(%q) is refused: %v", bad, got)
+		}
+	}
+	if _, _, err := b.Folder("nothing"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("a folder that is not there says so: %v", err)
+	}
+	if _, _, err := b.Folder("top.md"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("a file is not a folder that is there: %v", err)
+	}
+}
+
+func TestFolderReturnsTheNewestAndCountsTheRest(t *testing.T) {
+	b, dir := book(t)
+	if err := os.MkdirAll(filepath.Join(dir, "many"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	base := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	for i := 0; i < FolderMax+7; i++ {
+		p := filepath.Join(dir, "many", fmt.Sprintf("f%04d.md", i))
+		if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(p, base.Add(time.Duration(i)*time.Minute), base.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, more, err := b.Folder("many")
+	if err != nil || len(entries) != FolderMax || more != 7 {
+		t.Fatalf("the newest %d and the count of the rest: %d %d %v", FolderMax, len(entries), more, err)
+	}
+	if entries[0].Path != fmt.Sprintf("many/f%04d.md", FolderMax+6) || entries[FolderMax-1].Path != "many/f0007.md" {
+		t.Fatalf("newest first, the oldest left out: %s … %s", entries[0].Path, entries[FolderMax-1].Path)
+	}
+	if empty, more, err := (Book{Store: t.TempDir()}).Folder(""); err != nil || more != 0 || empty == nil || len(empty) != 0 {
+		t.Fatalf("no place: an empty list, not an error: %v %d %v", empty, more, err)
 	}
 }

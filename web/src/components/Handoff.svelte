@@ -4,25 +4,29 @@
   import { t, fmtDateTime } from '../lib/i18n.svelte.js';
   import { api } from '../lib/api.js';
 
-  let { files = [], error = false } = $props();
+  // files is the top of the place only: its folders (kind "folder") and its files. What a folder holds is asked for when the person
+  // opens it (api.handoffList), so the page does not wait for a place of hundreds of thousands of files. more counts the entries
+  // the server left out of a folder (it sends the newest ones).
+  let { files = [], more = 0, error = false } = $props();
   let open = $state(new Set());
+  let kids = $state(new Map()); // folder path -> { entries, more } once read, { error } when the reading failed, absent while it is read
   let shown = $state(null); // { path, kind, text?, error? }
   let request = 0;
 
-  // Grouped by the top folder (files without a folder go under "top level"). Inside, newest update first (the server's order)
-  let groups = $derived.by(() => {
-    const m = new Map();
-    for (const f of files) {
-      const i = f.path.indexOf('/');
-      const g = i > 0 ? f.path.slice(0, i) : '';
-      if (!m.has(g)) m.set(g, []);
-      m.get(g).push(f);
-    }
-    return [...m.entries()].map(([name, list]) => ({ name, list }));
-  });
+  let folders = $derived(files.filter(f => f.kind === 'folder'));
+  let topFiles = $derived(files.filter(f => f.kind !== 'folder'));
+  const name = p => p.slice(p.lastIndexOf('/') + 1);
   const url = p => api.handoffFile(p);
   const size = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
-  function toggle(name) { const next = new Set(open); if (next.has(name)) next.delete(name); else next.add(name); open = next; }
+  async function toggle(path) {
+    const next = new Set(open);
+    if (next.has(path)) { next.delete(path); open = next; return; }
+    next.add(path); open = next;
+    if (path === '' || kids.get(path)?.entries) return; // the top is already here; a folder read once is not read again
+    let got;
+    try { got = await api.handoffList(path); } catch (e) { got = { error: e.message }; }
+    const m = new Map(kids); m.set(path, got); kids = m;
+  }
 
   async function view(f) {
     const mine = ++request;
@@ -36,24 +40,45 @@
 </script>
 
 <div class="handoff my-6 rounded-[14px] border border-line bg-surface p-5 max-sm:p-[15px]" data-handoff>
-  <h3 class="mt-0 mb-2 text-[15px] font-bold">{t('handoffTitle')} <span class="pill">{t('handoffCount')(files.length)}</span></h3>
+  <h3 class="mt-0 mb-2 text-[15px] font-bold">{t('handoffTitle')} <span class="pill">{t('handoffCount')(files.length + more)}</span></h3>
   <p class="k mt-0">{t('handoffHow')}</p>
   {#if error}<p class="audit">{t('handoffError')}</p>
   {:else if !files.length}<p class="k" data-handoff-empty>{t('handoffEmpty')}</p>
   {:else}
-    <ul class="m-0 list-none p-0 [&_li]:my-[.15rem]">
-      {#each groups as g (g.name)}
-        <li data-handoff-group={g.name}>
-          <button type="button" class="weak handoff-toggle font-semibold" aria-expanded={open.has(g.name)} onclick={() => toggle(g.name)}><span aria-hidden="true">{open.has(g.name) ? '▾' : '▸'}</span> {g.name || t('handoffRoot')} <span class="badge inline-block rounded-md bg-amberbg px-[7px] py-px text-[12px] text-amber tabular-nums max-sm:px-[5px]">{g.list.length}</span></button>
-          {#if open.has(g.name)}
+    {#snippet fileRow(f)}
+      <li><button type="button" class="weak text-left {shown?.path === f.path ? 'text-accent' : ''}" data-handoff-file={f.path} aria-pressed={shown?.path === f.path} onclick={() => view(f)}>{name(f.path)}</button> <span class="k">{size(f.size)} · {fmtDateTime(f.modified)}</span></li>
+    {/snippet}
+    {#snippet folderRow(f)}
+      {@const c = kids.get(f.path)}
+      <li data-handoff-group={f.path}>
+        <button type="button" class="weak handoff-toggle font-semibold" aria-expanded={open.has(f.path)} onclick={() => toggle(f.path)}><span aria-hidden="true">{open.has(f.path) ? '▾' : '▸'}</span> {name(f.path)}{#if c?.entries} <span class="badge inline-block rounded-md bg-amberbg px-[7px] py-px text-[12px] text-amber tabular-nums max-sm:px-[5px]">{c.entries.length + (c.more || 0)}</span>{/if}</button>
+        {#if open.has(f.path)}
+          {#if !c}<p class="k mt-[.2rem] mb-[.6rem] pl-[1.4rem]" role="status">{t('loading')}</p>
+          {:else if c.error}<p class="audit mt-[.2rem] mb-[.6rem] pl-[1.4rem]">{t('error')(c.error)}</p>
+          {:else}
             <ul class="mt-[.2rem] mb-[.6rem] list-none pl-[1.4rem]">
-              {#each g.list as f (f.path)}
-                <li><button type="button" class="weak text-left {shown?.path === f.path ? 'text-accent' : ''}" data-handoff-file={f.path} aria-pressed={shown?.path === f.path} onclick={() => view(f)}>{g.name ? f.path.slice(g.name.length + 1) : f.path}</button> <span class="k">{size(f.size)} · {fmtDateTime(f.modified)}</span></li>
+              {#each c.entries as e (e.path)}
+                {#if e.kind === 'folder'}{@render folderRow(e)}{:else}{@render fileRow(e)}{/if}
               {/each}
+              {#if c.more}<li class="k" data-handoff-more={f.path}>{t('handoffMore')(c.more)}</li>{/if}
+            </ul>
+          {/if}
+        {/if}
+      </li>
+    {/snippet}
+    <ul class="m-0 list-none p-0 [&_li]:my-[.15rem]">
+      {#each folders as f (f.path)}{@render folderRow(f)}{/each}
+      {#if topFiles.length}
+        <li data-handoff-group="">
+          <button type="button" class="weak handoff-toggle font-semibold" aria-expanded={open.has('')} onclick={() => toggle('')}><span aria-hidden="true">{open.has('') ? '▾' : '▸'}</span> {t('handoffRoot')} <span class="badge inline-block rounded-md bg-amberbg px-[7px] py-px text-[12px] text-amber tabular-nums max-sm:px-[5px]">{topFiles.length}</span></button>
+          {#if open.has('')}
+            <ul class="mt-[.2rem] mb-[.6rem] list-none pl-[1.4rem]">
+              {#each topFiles as f (f.path)}{@render fileRow(f)}{/each}
             </ul>
           {/if}
         </li>
-      {/each}
+      {/if}
+      {#if more}<li class="k" data-handoff-more="">{t('handoffMore')(more)}</li>{/if}
     </ul>
     {#if shown}
       <div class="mt-3 rounded-[11px] border border-line bg-surface2 p-[15px]" data-handoff-view={shown.path}>

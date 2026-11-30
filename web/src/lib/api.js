@@ -111,6 +111,8 @@ export const api = {
   article: body => post('v1/wiki/article', body),
   // Work records (0.8.1): the entry point for one item. Images are read directly by <img>, and text is fetched as text
   handoffFile: p => 'v1/handoff/file?path=' + encodeURIComponent(p),
+  // what one folder of the work records holds, asked for when the person opens it: { entries, more }
+  handoffList: dir => j('v1/handoff/list?dir=' + encodeURIComponent(dir)),
   handoffText: async p => {
     const r = await fetch('v1/handoff/file?path=' + encodeURIComponent(p));
     if (!r.ok) { let m = String(r.status); try { m = (await r.json()).error || m; } catch (e) {} throw new Error(m); }

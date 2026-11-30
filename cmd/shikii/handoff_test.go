@@ -35,8 +35,37 @@ func TestServeListsHandoffAndServesFilesSafely(t *testing.T) {
 			Size int64  `json:"size"`
 		} `json:"handoff"`
 	}
-	if getJSON(t, url+"/v1/wiki", &list) != 200 || len(list.Handoff) != 4 {
-		t.Fatalf("the knowledge view must list all 4 handoff files: %+v", list.Handoff)
+	// the knowledge view gets the top of the place only (a folder as one entry): a place of 900,000 files took 45 seconds and 183 MB
+	// when every file was listed. What a folder holds is read when the person opens it.
+	kinds := map[string]string{}
+	if getJSON(t, url+"/v1/wiki", &list) != 200 {
+		t.Fatal("the knowledge view")
+	}
+	for _, e := range list.Handoff {
+		kinds[e.Path] = e.Kind
+	}
+	if len(kinds) != 3 || kinds["audit"] != "folder" || kinds["page.html"] != "text" || kinds["data.bin"] != "other" {
+		t.Fatalf("the knowledge view lists the top of the place, the folder as one entry: %+v", list.Handoff)
+	}
+	var folder struct {
+		Entries []struct {
+			Path string `json:"path"`
+			Kind string `json:"kind"`
+		} `json:"entries"`
+		More int `json:"more"`
+	}
+	if getJSON(t, url+"/v1/handoff/list?dir=audit", &folder) != 200 || len(folder.Entries) != 2 || folder.More != 0 {
+		t.Fatalf("a folder lists what it holds: %+v", folder)
+	}
+	for _, e := range folder.Entries {
+		if e.Path != "audit/report-A.md" && e.Path != "audit/before.png" {
+			t.Fatalf("the paths are relative to the place: %+v", folder.Entries)
+		}
+	}
+	for dir, want := range map[string]int{"..": 400, "audit/../..": 400, ".hidden": 400, "nothing": 404, "page.html": 404} {
+		if code := getJSON(t, url+"/v1/handoff/list?dir="+dir, &struct{}{}); code != want {
+			t.Fatalf("listing %q: %d, want %d", dir, code, want)
+		}
 	}
 	get := func(p string) (int, http.Header, string) {
 		t.Helper()

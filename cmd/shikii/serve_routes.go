@@ -45,6 +45,7 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("/v1/wiki/notebook", s.handleNotebook)
 	mux.HandleFunc("/v1/wiki/article", s.handleArticle)
 	mux.HandleFunc("/v1/handoff/file", s.handleHandoffFile)
+	mux.HandleFunc("/v1/handoff/list", s.handleHandoffList)
 	mux.HandleFunc("/v1/review", s.handleReview)
 	mux.HandleFunc("/v1/reflect", s.handleReflect)
 	return &storeMux{ServeMux: mux, root: s.o.storeDir, scope: s.o.projectScope}

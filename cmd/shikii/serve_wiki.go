@@ -82,8 +82,13 @@ func (s *server) handleWikiList(w http.ResponseWriter, r *http.Request) {
 		claims = append(claims, c)
 	}
 	result := map[string]any{"claims": claims, "lessons": []notebook.Page{}, "withdrawn": []notebook.WithdrawnArticle{}, "notebook_issues": []notebook.Issue{}, "pending_sources_count": 0, "notebook_project": filepath.Base(s.o.projectScope)}
-	if list, err := (handoff.Book{Store: s.o.storeDir}).List(); err == nil { // work records (0.8.1): read in the page's knowledge section
+	// work records (0.8.1): read in the page's knowledge section. Only the top of the place is sent, and the page asks for a folder
+	// when the person opens it (/v1/handoff/list): every file of a place of 900,000 was 183 MB and 45 seconds on each opening
+	if list, more, err := (handoff.Book{Store: s.o.storeDir}).Folder(""); err == nil {
 		result["handoff"] = list
+		if more > 0 {
+			result["handoff_more"] = more
+		}
 	} else {
 		result["handoff_error"] = true
 	}

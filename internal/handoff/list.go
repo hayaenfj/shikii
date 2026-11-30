@@ -2,6 +2,7 @@ package handoff
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -224,4 +225,56 @@ func (b Book) Newest(n int, want func(p string) bool, deadline time.Time) (found
 		return nil, false, err
 	}
 	return found, complete, nil
+}
+
+// FolderMax is how many entries of one folder Folder returns: the newest, as a person reads them. A folder a tool filled with
+// thousands of files would otherwise be thousands of rows on the page.
+const FolderMax = 500
+
+// Folder lists what one folder of the place holds, and nothing below it: its files and its folders (Kind "folder", with the time
+// the folder itself changed), newest first, by paths relative to the place. dir "" is the place. Links, special files and hidden
+// names are left out as in List. At most FolderMax entries are returned; more counts the older ones left out. Reading one folder
+// does not depend on how much the place holds below it, which is what the page needs to open: listing every file of a place of
+// 900,000 took 45 seconds. A place that does not exist is empty; a dir that is not a folder of the place is fs.ErrNotExist.
+func (b Book) Folder(dir string) (entries []Entry, more int, err error) {
+	r, err := b.open()
+	if errors.Is(err, fs.ErrNotExist) && dir == "" {
+		return []Entry{}, 0, nil
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	defer r.Close()
+	rel := ""
+	if dir != "" {
+		if rel, err = Clean(dir); err != nil {
+			return nil, 0, err
+		}
+		// every name of the path is a folder that is there, none a link (parentsAreFolders lets a name that is not there pass, for a write)
+		if info, err := r.Lstat(rel); err != nil || !info.IsDir() || !parentsAreFolders(r, rel) {
+			return nil, 0, fmt.Errorf("%q is not a folder of the work records: %w", dir, fs.ErrNotExist)
+		}
+	}
+	entries = []Entry{}
+	w := &walk{base: b.dir(), visit: func(p string, d fs.DirEntry) error {
+		e, err := entryOf(p, d)
+		if err == nil {
+			entries = append(entries, e)
+		}
+		return err
+	}}
+	folders, err := w.read(rel)
+	if err != nil {
+		return nil, 0, err
+	}
+	for _, p := range folders {
+		if info, err := r.Lstat(p); err == nil && info.IsDir() {
+			entries = append(entries, Entry{Path: p, Modified: info.ModTime().UTC(), Kind: "folder"})
+		}
+	}
+	sort.SliceStable(entries, func(i, j int) bool { return before(entries[i], entries[j]) })
+	if len(entries) > FolderMax {
+		entries, more = entries[:FolderMax], len(entries)-FolderMax
+	}
+	return entries, more, nil
 }
