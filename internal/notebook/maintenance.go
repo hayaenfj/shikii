@@ -37,6 +37,7 @@ type MaintenanceTask struct {
 	BasisKey       string                   `json:"-"`
 	FeedbackKeys   []string                 `json:"-"`
 	deliveryKeys   []string                 // the keys of the delivery assessments among FeedbackKeys
+	linksOut       []string                 // the pages the article itself links to (related, replaces): the ones among Dependencies that it chose
 	structure      []string                 // the structural reasons (addStructure): not part of the key, so a review that was recorded stays recorded
 	outcomeRefs    []ProcedureOutcome
 }
@@ -59,6 +60,7 @@ type maintenanceCheckpoint struct {
 
 func maintenanceTasks(pages []Page) []MaintenanceTask {
 	known, deps := map[string]Page{}, map[string]map[string]string{}
+	linksOut := map[string][]string{}
 	contents := map[string]string{}
 	for _, p := range pages {
 		known[p.ID] = p
@@ -74,6 +76,7 @@ func maintenanceTasks(pages []Page) []MaintenanceTask {
 			if other, ok := known[id]; ok {
 				deps[p.ID][id] = other.Revision
 				deps[id][p.ID] = p.Revision
+				linksOut[p.ID] = append(linksOut[p.ID], id)
 			}
 		}
 	}
@@ -82,7 +85,7 @@ func maintenanceTasks(pages []Page) []MaintenanceTask {
 		if p.Gone() {
 			continue
 		}
-		task := MaintenanceTask{PageID: p.ID, Revision: p.Revision, Title: p.Title, Dependencies: deps[p.ID]}
+		task := MaintenanceTask{PageID: p.ID, Revision: p.Revision, Title: p.Title, Dependencies: deps[p.ID], linksOut: linksOut[p.ID]}
 		data, _ := json.Marshal(struct {
 			Revision     string
 			Dependencies map[string]string

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -201,6 +202,20 @@ func TestTheQueryMemoryUpgradeOfACompleteUpgradeDoesNotFailOverAFileItCannotRead
 	_, bundle, ids, _ := upgradeBundle(t, repo, root, b, "unreadable-1")
 	if len(ids) != 0 || bundle["status"] != "complete" {
 		t.Fatalf("the upgrade is complete and hands no article back: %v %v", ids, bundle)
+	}
+	// An empty batch that comes from a file it could not read does not say that nothing is left: it names the file among the unavailable
+	// sources, and says to run wiki lint and prepare again.
+	next, _ := bundle["next_action"].(string)
+	if sources, _ := bundle["unavailable_sources"].([]any); len(sources) == 0 {
+		t.Fatalf("the file that cannot be read is among unavailable_sources: %v", bundle)
+	}
+	for _, want := range []string{"cannot be read", "unavailable_sources", "shikii wiki lint", "prepare again"} {
+		if !strings.Contains(next, want) {
+			t.Errorf("the next action of the empty batch lacks %q: %q", want, next)
+		}
+	}
+	if strings.Contains(next, "Nothing is left") || strings.Contains(next, "nothing more to do") {
+		t.Errorf("the batch is empty because a file was not read, not because nothing waits: %q", next)
 	}
 }
 

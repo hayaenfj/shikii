@@ -170,44 +170,44 @@ type workReply struct {
 	Reflection *reflectResult   `json:"reflection,omitempty"`
 }
 type workState struct {
-	reviewingResult bool                                  // Trusted ending persistence; never decoded from input.
-	candidateCursor func(kept int) string                 // This reply's search page: the cursor that continues after its first kept candidates; never saved.
-	leaveOutLast    bool                                  // The bound of this reply may leave out its last fields (workRequest.leaveOutLast); never saved.
-	Loop            *workLoopState                        `json:"loop,omitempty"`
-	Delivery        *workDeliveryState                    `json:"delivery,omitempty"`
-	Result          *workCompletionRef                    `json:"result,omitempty"`
-	NextPending     uint64                                `json:"next_pending,omitempty"`
-	ActiveNote      string                                `json:"-"`
-	Reasoning       *reasoningProgress                    `json:"reasoning,omitempty"`
-	Collective      *workCollective                       `json:"collective,omitempty"`
-	Replies         map[string]workReply                  `json:"replies"`
-	PendingOrigins  map[string]string                     `json:"pending_origins"`
-	Nonce           string                                `json:"nonce"`
-	At              time.Time                             `json:"at"`
-	Standalone      bool                                  `json:"standalone,omitempty"`
-	HookPrepared    bool                                  `json:"hook_prepared,omitempty"`
-	Query           string                                `json:"query"`
-	Task            string                                `json:"task,omitempty"`
-	Current         string                                `json:"current,omitempty"`
-	Pages           []string                              `json:"pages,omitempty"`
-	Keys            map[string]string                     `json:"keys"`
-	Sources         map[string]string                     `json:"sources"`
-	Articles        map[string]store.KnowledgeReference   `json:"articles"`
-	Reviews         map[string]workReviewRef              `json:"reviews"`
-	Memory          map[string]workMemoryRef              `json:"memory"`
-	Maintenance     map[string]notebook.MaintenanceReview `json:"maintenance"`
-	Reread          []string                              `json:"reread,omitempty"` // pages whose review was refused because they changed after they were read, and not recorded since (work_record_reread.go)
-	Captures        map[string]workCapture                `json:"captures"`
-	Saved           map[string]workItem                   `json:"saved"`
-	Pending         map[string]notebook.Draft             `json:"pending"`
-	PendingKeys     map[string]string                     `json:"pending_keys"`
-	Expected        map[string]store.KnowledgeReference   `json:"expected"`
-	ObservedBase    int                                   `json:"observed_base,omitempty"` // observedN taken over from an interrupted request: new ones follow
-	Reports         map[string]bool                       `json:"reports,omitempty"`       // sources this work wrote about itself (results, ending reviews): never its evidence, never handed over
-	CoverageShown   []string                              `json:"coverage_shown,omitempty"`
-	CoverageHandled []string                              `json:"coverage_handled,omitempty"` // sources of the results whose coverage was handled: newest first, at most workCoverageHandledMax (work_coverage.go)
-	CoverageLeft    []string                              `json:"coverage_left,omitempty"`    // sources of the results whose row of remaining was given to the ledger: newest first, at most workCoverageHandledMax
-	citingEvidence  bool                                  // a refusal names what evidence can cite, not every source; never saved
+	reviewingResult bool                                // Trusted ending persistence; never decoded from input.
+	candidateCursor func(kept int) string               // This reply's search page: the cursor that continues after its first kept candidates; never saved.
+	leaveOutLast    bool                                // The bound of this reply may leave out its last fields (workRequest.leaveOutLast); never saved.
+	Loop            *workLoopState                      `json:"loop,omitempty"`
+	Delivery        *workDeliveryState                  `json:"delivery,omitempty"`
+	Result          *workCompletionRef                  `json:"result,omitempty"`
+	NextPending     uint64                              `json:"next_pending,omitempty"`
+	ActiveNote      string                              `json:"-"`
+	Reasoning       *reasoningProgress                  `json:"reasoning,omitempty"`
+	Collective      *workCollective                     `json:"collective,omitempty"`
+	Replies         map[string]workReply                `json:"replies"`
+	PendingOrigins  map[string]string                   `json:"pending_origins"`
+	Nonce           string                              `json:"nonce"`
+	At              time.Time                           `json:"at"`
+	Standalone      bool                                `json:"standalone,omitempty"`
+	HookPrepared    bool                                `json:"hook_prepared,omitempty"`
+	Query           string                              `json:"query"`
+	Task            string                              `json:"task,omitempty"`
+	Current         string                              `json:"current,omitempty"`
+	Pages           []string                            `json:"pages,omitempty"`
+	Keys            map[string]string                   `json:"keys"`
+	Sources         map[string]string                   `json:"sources"`
+	Articles        map[string]store.KnowledgeReference `json:"articles"`
+	Reviews         map[string]workReviewRef            `json:"reviews"`
+	Memory          map[string]workMemoryRef            `json:"memory"`
+	Maintenance     map[string]workMaintenanceRef       `json:"maintenance"`
+	Reread          []string                            `json:"reread,omitempty"` // pages whose review was refused because they changed after they were read, and not recorded since (work_record_reread.go)
+	Captures        map[string]workCapture              `json:"captures"`
+	Saved           map[string]workItem                 `json:"saved"`
+	Pending         map[string]notebook.Draft           `json:"pending"`
+	PendingKeys     map[string]string                   `json:"pending_keys"`
+	Expected        map[string]store.KnowledgeReference `json:"expected"`
+	ObservedBase    int                                 `json:"observed_base,omitempty"` // observedN taken over from an interrupted request: new ones follow
+	Reports         map[string]bool                     `json:"reports,omitempty"`       // sources this work wrote about itself (results, ending reviews): never its evidence, never handed over
+	CoverageShown   []string                            `json:"coverage_shown,omitempty"`
+	CoverageHandled []string                            `json:"coverage_handled,omitempty"` // sources of the results whose coverage was handled: newest first, at most workCoverageHandledMax (work_coverage.go)
+	CoverageLeft    []string                            `json:"coverage_left,omitempty"`    // sources of the results whose row of remaining was given to the ledger: newest first, at most workCoverageHandledMax
+	citingEvidence  bool                                // a refusal names what evidence can cite, not every source; never saved
 }
 type workToken struct {
 	Session string `json:"s"`
@@ -527,7 +527,7 @@ func prepareWork(root, scope string, req workRequest) (out any, err error) {
 			}
 		}
 	}
-	w := &workState{Replies: map[string]workReply{}, Nonce: store.NewTraceID() + store.NewTraceID(), At: time.Now().UTC(), Standalone: standalone, Query: req.Query, Current: s.Planning.Sources["current_user"], Pages: s.Planning.KnowledgePages, Keys: map[string]string{}, Sources: map[string]string{}, Articles: map[string]store.KnowledgeReference{}, Reviews: map[string]workReviewRef{}, Memory: map[string]workMemoryRef{}, Maintenance: map[string]notebook.MaintenanceReview{}, Captures: map[string]workCapture{}, Saved: map[string]workItem{}, Pending: map[string]notebook.Draft{}, PendingKeys: map[string]string{}, PendingOrigins: map[string]string{}, Expected: map[string]store.KnowledgeReference{}}
+	w := &workState{Replies: map[string]workReply{}, Nonce: store.NewTraceID() + store.NewTraceID(), At: time.Now().UTC(), Standalone: standalone, Query: req.Query, Current: s.Planning.Sources["current_user"], Pages: s.Planning.KnowledgePages, Keys: map[string]string{}, Sources: map[string]string{}, Articles: map[string]store.KnowledgeReference{}, Reviews: map[string]workReviewRef{}, Memory: map[string]workMemoryRef{}, Maintenance: map[string]workMaintenanceRef{}, Captures: map[string]workCapture{}, Saved: map[string]workItem{}, Pending: map[string]notebook.Draft{}, PendingKeys: map[string]string{}, PendingOrigins: map[string]string{}, Expected: map[string]store.KnowledgeReference{}}
 	w.HookPrepared = req.fromHook && s.Planning.Work == nil
 	w.leaveOutLast = req.leaveOutLast
 	handover, again := s.Planning.Handover, false // the references of the request this one interrupted

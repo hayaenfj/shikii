@@ -360,12 +360,12 @@ func reviewMiss(st store.Store, scope string, recent []store.Feedback, req revie
 		}
 		return q
 	}
-	const fromQuery = "(reflect query: sources[].source_material.id)"
+	const fromQuery = "(reflect query: sources[].targets[].source_id)"
 	if req.SourceID == "" {
 		if req.TraceID == "" {
-			return errors.New("a score needs source_id and trace_id: the id of the conversation the target belongs to " + fromQuery + " and the target's trace_id (sources[].targets[].trace_id)")
+			return errors.New("a score needs source_id and trace_id: copy both from the targets[] item you score " + fromQuery)
 		}
-		return errors.New("a score needs source_id: the id of the conversation the target belongs to " + fromQuery)
+		return errors.New("a score needs source_id: copy it from the targets[] item you score " + fromQuery)
 	}
 	for _, source := range recent {
 		if source.ID != req.SourceID {

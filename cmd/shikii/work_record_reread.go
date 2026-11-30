@@ -39,15 +39,65 @@ func failedMaintenance(reflection any) (map[string]bool, bool) {
 	return failed, true
 }
 
+// workMaintenanceRef is what a work keeps of a maintenance ref it handed out: the page, revision and key the ref stands for, and the
+// surroundings of the page as the work handed it out (what its key holds besides its own revision). A work saved before the surroundings
+// were kept has none.
+type workMaintenanceRef struct {
+	notebook.MaintenanceReview
+	Seen *notebook.Surroundings `json:"seen,omitempty"`
+}
+
+// handedOut is the ref entry of a task a work hands out now.
+func handedOut(task notebook.MaintenanceTask) workMaintenanceRef {
+	seen := task.Surroundings().Kept()
+	return workMaintenanceRef{MaintenanceReview: notebook.MaintenanceReview{PageID: task.PageID, Revision: task.Revision, Key: task.Key}, Seen: &seen}
+}
+
 // maintenanceBinding is the page, revision and key a maintenance ref of a record stands for: a ref this work prepared (a batch's maintenance_ref,
 // or the new ref a refused record handed back), or the maintenance_ref that a wiki patch or a wiki classify gave for the article it saved
-// (review:<id>@<revision>:<key>). The second needs nothing of the receipt: it names the revision and key of the saved article, and
-// Maintain refuses it when the article, a page it links to, or its evidence is not at them any more.
+// (review:<id>@<revision>:<key>). The second is for an article this work handed out (see reviewRefRefusal): Maintain refuses it when the
+// article, a page it links to, or its evidence is not at the revision and key any more.
 func maintenanceBinding(w *workState, ref string) (notebook.MaintenanceReview, bool) {
-	if review, ok := w.Maintenance[ref]; ok {
-		return review, true
+	if entry, ok := w.Maintenance[ref]; ok {
+		return entry.MaintenanceReview, true
 	}
 	return notebook.ParseReviewRef(ref)
+}
+
+// What the record says of the ref of a patch or a classify reply that it does not take: the work never handed the article out, or
+// something besides the article itself changed after the work handed it out. Both name where the way on is.
+const (
+	reviewRefNotHanded = "the maintenance_ref of a wiki patch or wiki classify reply records only an article this work was handed for review, and this work was not handed that article: read it, and record its review with the maintenance_ref that procedure_reviews of this reply lists for it (it lists none when no review is left for it)"
+	reviewRefChanged   = "a page this article links to, its evidence or its watched files changed after this work handed the article out, not only the article itself: read the article and what changed again, and record its review with the new maintenance_ref in procedure_reviews of this reply"
+)
+
+// reviewRefRefusal tells whether a ref of a patch or a classify reply (review:<id>@<revision>:<key>) is not taken, and the reply that the
+// article is to be read again (the second result). Its key covers the pages the article links to and its evidence as they are when the ref
+// is made, so it cannot tell a change that came after the agent read the article from one that did not. This work can: it keeps, with each
+// ref it hands out, the surroundings of the page then. The ref is taken when the work handed out that page, and the page's surroundings
+// now hold nothing but the article's own change (Surroundings.Allows) against what any of those hand-outs held. A ref of another revision
+// or key than the page has now is left to Maintain, which refuses it, and the record hands the article back as for any stale ref.
+func reviewRefRefusal(w *workState, review notebook.MaintenanceReview, keys map[string]notebook.MaintenanceTask) (refusal string, reread bool) {
+	handed := []notebook.Surroundings{}
+	for _, entry := range w.Maintenance {
+		if entry.PageID == review.PageID && entry.Seen != nil {
+			handed = append(handed, *entry.Seen)
+		}
+	}
+	if len(handed) == 0 {
+		return reviewRefNotHanded, false
+	}
+	now, live := keys[review.PageID]
+	if !live || now.Revision != review.Revision || now.Key != review.Key {
+		return "", false
+	}
+	around := now.Surroundings()
+	for _, seen := range handed {
+		if seen.Allows(around) {
+			return "", false
+		}
+	}
+	return reviewRefChanged, true
 }
 
 // maintenanceRef is the ref this work already gave the page's current review, or a new one.
@@ -58,7 +108,7 @@ func maintenanceRef(w *workState, task notebook.MaintenanceTask) string {
 		}
 	}
 	ref := "maintenance" + strconv.Itoa(len(w.Maintenance)+1)
-	w.Maintenance[ref] = notebook.MaintenanceReview{PageID: task.PageID, Revision: task.Revision, Key: task.Key}
+	w.Maintenance[ref] = handedOut(task)
 	return ref
 }
 

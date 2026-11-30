@@ -17,7 +17,7 @@
 # entry the failure prints with a kind and a reason.
 # A line that tells to send the text again without the word body ("send the whole article text again") is not found by this check.
 cmd/shikii/agent_usage.go#3e2442e9f4741910	not-resend	an example draft whose body field holds a placeholder for the background; it does not tell to send a body again	{"sources":["<source id>"],"title":"<title>","lesson":"<one or two sente
-cmd/shikii/agent_usage.go#c487925af0571ef9	not-resend	the description of the wiki patch form in the help: when it is used, which fields an edit can name (body is one of them) and that related alone changes the links; it does not tell to send a body again	change a lesson you read, by exact text (id and revision from wiki query
+cmd/shikii/agent_usage.go#3a1bc2bbdf0bf995	not-resend	the description of the wiki patch form in the help: when it is used, which fields an edit can name (body is one of them) and that related alone changes the links; it does not tell to send a body again	change a lesson you read, by exact text (id and revision from wiki query
 cmd/shikii/agent_usage.go#f15fe8c58c645b93	not-resend	the example JSON of a patch in the help: an edit whose field is body, with placeholders for before and after; it does not tell to send a body again	{"id":"<page id>","revision":"<revision>","sources":["<source id>"],"cha
 cmd/shikii/experience.go#b97d25cf05057401	not-resend	a struct tag naming a JSON field, no instruction	json:"body_omitted,omitempty"
 cmd/shikii/experience.go#4da24f0e2802328b	not-resend	a struct tag naming a JSON field, no instruction	json:"body_excerpts,omitempty"
@@ -170,5 +170,5 @@ skills/shikii/references/wiki.md#2c41d135814aa606	not-resend	says a name in a co
 skills/shikii/references/wiki.md#43b1d15dfce353d2	patch-first	says to add with wiki patch first (a unique ending of the body with that ending plus the addition), or send the existing body with the addition	Before submitting a draft that has a `lesson`, pass it to reflection's `
 skills/shikii/references/wiki.md#f885b08b4bcb13a4	not-resend	a body longer than one reply comes in parts; reading	`wiki query <source_id>` returns conversations in `source_material`, cap
 skills/shikii/references/wiki.md#e31a3d78d7ca1345	not-resend	passages quote the body once; a body edit that invalidates a quote must update the passages	The optional `passages` field classifies exact body quotations as `curre
-skills/shikii/references/wiki.md#5b2253fd2b28482c	not-resend	the patch instruction itself: to append, replace a unique ending with that ending plus the new text; fields include body	For a small correction to an existing article, read its current revision
+skills/shikii/references/wiki.md#80175fefe676812d	not-resend	the patch instruction itself: to append, replace a unique ending with that ending plus the new text; fields include body	For a small correction to an existing article, read its current revision
 internal/notebook/garbled.go#230d8358dc8e8890	not-resend	the name of a field of a page in the list of garbled texts of wiki lint, no instruction	body

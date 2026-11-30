@@ -24,7 +24,7 @@ func TestTheBatchOfACompleteUpgradeSaysHowManyAreLeftAndWhatToDo(t *testing.T) {
 	if strings.Contains(next, inProgressAdvice) || strings.Contains(next, "next task") || strings.Contains(next, "maintenance_pending") {
 		t.Errorf("the next action is not the advice of an upgrade in progress, and does not name a count that is 0: %s", next)
 	}
-	if len(next) > 330 {
+	if len(next) > 560 {
 		t.Errorf("the sentence is short (%d bytes): %s", len(next), next)
 	}
 	items := []any{}

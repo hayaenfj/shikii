@@ -156,8 +156,9 @@ func readMemoryUpgrade(dir string) (memoryUpgradeCheckpoint, error) {
 			return c, errors.New("invalid withdrawn memory upgrade target")
 		}
 	}
-	for id, mark := range c.Blocked {
-		if c.Targets[id] == "" || !idPattern.MatchString(mark.Revision) || mark.Reason == "" {
+	for _, mark := range c.Blocked {
+		// A page the complete upgrade handed out can be declared blocked whether or not it is a target (BlockMemoryUpgrade).
+		if !idPattern.MatchString(mark.Revision) || mark.Reason == "" || mark.Key != "" && !idPattern.MatchString(mark.Key) {
 			return c, errors.New("invalid blocked memory upgrade target")
 		}
 	}
@@ -358,13 +359,17 @@ func upgradeTask(task MaintenanceTask, p Page, checkpoints map[string]maintenanc
 // addStructureReturns gives a complete upgrade, as Tasks, the articles it targets that are live and whose recorded review lacks a
 // structural reason they have now, in the order of their ids, and after them the articles the usual maintenance waits for (counted in
 // MaintenancePending), at most one batch in all (MemoryUpgradeReview). The upgrade's own counts and status stay as they were. A file of the wiki that cannot be read hands nothing back and is no failure: the upgrade is complete, and
-// before this looked at the wiki it answered from its checkpoint alone (wiki lint names the file).
+// before this looked at the wiki it answered from its checkpoint alone (wiki lint names the file). The upgrade names it among its
+// unavailable sources, so that an empty batch is not taken for an empty wiki.
 func (b Book) addStructureReturns(u *MemoryUpgrade, dir string, c memoryUpgradeCheckpoint) error {
 	pages, issues, err := b.pages()
 	if err != nil {
 		return errors.New("inspect wiki files before upgrading memory")
 	}
 	if len(issues) > 0 {
+		for _, issue := range issues[:min(len(issues), unreadableFilesNamed)] {
+			u.block(unreadableFileID(issue), "the wiki file cannot be read ("+issue.Kind+"): run shikii wiki lint")
+		}
 		return nil
 	}
 	tasks, err := b.readableMaintenanceTasks(pages)
@@ -380,24 +385,14 @@ func (b Book) addStructureReturns(u *MemoryUpgrade, dir string, c memoryUpgradeC
 	for _, p := range pages {
 		byID[p.ID] = p
 	}
-	structural := map[string]bool{}
-	for _, task := range tasks {
-		if c.Targets[task.PageID] == "" || !hasNewStructure(task.structure, checkpoints[task.PageID].Structure) {
-			continue
-		}
-		structural[task.PageID] = true
+	structural, usual := completeReturns(c, tasks, pages, checkpoints)
+	for _, task := range structural {
 		u.StructurePending++
 		if len(u.Tasks) < MemoryUpgradeBatch {
 			u.Tasks = append(u.Tasks, upgradeTask(task, byID[task.PageID], checkpoints))
 		}
 	}
-	// After them, the articles the usual maintenance waits for (never reviewed, changed since their review, new delivery evidence, 30 days
-	// since the review), in the order it hands them out, to fill the batch. The ones counted above are not counted again; a withdrawn
-	// article has no task, and one declared blocked at its revision is left out like the upgrade leaves it out.
-	for _, task := range pendingOfTasks(tasks, pages, checkpoints, nil, false) {
-		if mark, blocked := c.Blocked[task.PageID]; structural[task.PageID] || blocked && mark.Revision == task.Revision {
-			continue
-		}
+	for _, task := range usual {
 		u.MaintenancePending++
 		if len(u.Tasks) < MemoryUpgradeBatch {
 			u.Tasks = append(u.Tasks, task)
@@ -407,6 +402,47 @@ func (b Book) addStructureReturns(u *MemoryUpgrade, dir string, c memoryUpgradeC
 		u.Policy = MemoryUpgradePolicy
 	}
 	return nil
+}
+
+// unreadableFilesNamed is how many unreadable wiki files a complete upgrade names among its unavailable sources.
+const unreadableFilesNamed = 3
+
+// unreadableFileID names an unreadable wiki file for the list of unavailable sources: the page it belongs to, or its kind.
+func unreadableFileID(issue Issue) string {
+	if issue.Page != "" {
+		return issue.Page
+	}
+	return issue.Kind
+}
+
+// completeReturns is what a complete upgrade hands out: first the articles it targets that are live and whose recorded review lacks a
+// structural reason they have now, then, after them, the articles the usual maintenance waits for (never reviewed, changed since their
+// review, new delivery evidence, 30 days since the review), in the order it hands them out, to fill the batch. An article is in one of the
+// two; a withdrawn article has no task; one declared blocked (at its revision and key) is left out of both, as the upgrade leaves it out
+// while it is running. tasks are the maintenance tasks of the wiki in the order of their ids, pages the wiki's pages.
+func completeReturns(c memoryUpgradeCheckpoint, tasks []MaintenanceTask, pages []Page, checkpoints map[string]maintenanceCheckpoint) (structural, usual []MaintenanceTask) {
+	isStructural := map[string]bool{}
+	for _, task := range tasks {
+		if c.Targets[task.PageID] == "" || !hasNewStructure(task.structure, checkpoints[task.PageID].Structure) {
+			continue
+		}
+		isStructural[task.PageID] = true
+		if !c.blocks(task.PageID, task.Revision, task.Key) {
+			structural = append(structural, task)
+		}
+	}
+	for _, task := range pendingOfTasks(tasks, pages, checkpoints, nil, false) {
+		if !isStructural[task.PageID] && !c.blocks(task.PageID, task.Revision, task.Key) {
+			usual = append(usual, task)
+		}
+	}
+	return structural, usual
+}
+
+// blocks says whether the page is declared blocked at this revision and key (a mark made before keys were kept holds for the revision).
+func (c memoryUpgradeCheckpoint) blocks(pageID, revision, key string) bool {
+	mark, ok := c.Blocked[pageID]
+	return ok && mark.Revision == revision && (mark.Key == "" || mark.Key == key)
 }
 
 // Called while Maintain owns the wiki lock. A retry after a partial write must
@@ -421,11 +457,16 @@ func recordMemoryUpgradeReview(dir string, review MaintenanceReview) error {
 	if err != nil {
 		return err
 	}
-	if c.Targets[review.PageID] == "" || c.Reviews[review.PageID] == review.Key {
+	// A page declared blocked is reviewed now: the mark goes, whether the page is a target of the upgrade or not.
+	_, blocked := c.Blocked[review.PageID]
+	delete(c.Blocked, review.PageID)
+	reviewed := c.Targets[review.PageID] != "" && c.Reviews[review.PageID] != review.Key
+	if reviewed {
+		c.Reviews[review.PageID] = review.Key
+	}
+	if !blocked && !reviewed {
 		return nil
 	}
-	c.Reviews[review.PageID] = review.Key
-	delete(c.Blocked, review.PageID)
 	if err := saveMemoryUpgrade(dir, c); err != nil {
 		return fmt.Errorf("save memory upgrade progress: %w", err)
 	}

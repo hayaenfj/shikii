@@ -25,7 +25,12 @@ var memoryUpgradeNext = fmt.Sprintf("Review one batch per task (at most %d artic
 // memoryUpgradeLeftNext is the next action of the reply that holds a batch of a complete upgrade: how many articles still wait (the ones
 // the upgrade hands back for a structural reason, then the ones the usual maintenance waits for) and how to go on, or that nothing is left.
 // The advice of an upgrade in progress ("one batch per task, resume on the next task") would stop an agent that reads only this reply.
+// An empty batch of a wiki with a file that cannot be read says so and does not say that nothing is left: the files are among
+// unavailable_sources, and articles may wait that this call could not look at.
 func memoryUpgradeLeftNext(u notebook.MemoryUpgrade, batch int) string {
+	if batch == 0 && len(u.Blocked) > 0 {
+		return "No batch can be handed out now: the wiki has files that cannot be read (unavailable_sources names them, unavailable_reasons says why), so articles may still wait. Run shikii wiki lint, restore the files, and prepare again with this receipt and query memory-upgrade."
+	}
 	if batch == 0 {
 		return "Nothing is left to review: the memory upgrade is complete and no article waits for it. There is nothing more to do for it."
 	}
@@ -36,7 +41,7 @@ func memoryUpgradeLeftNext(u notebook.MemoryUpgrade, batch int) string {
 	if u.MaintenancePending > 0 {
 		counts = append(counts, fmt.Sprintf("maintenance_pending %d", u.MaintenancePending))
 	}
-	return fmt.Sprintf("The upgrade is complete; %d articles still wait (%s). Review these %d against memory_upgrade.policy and each task's reasons, record maintenance:[{ref,reason}] with each maintenance_ref, then prepare again with this receipt and query memory-upgrade until nothing is left.", u.StructurePending+u.MaintenancePending, strings.Join(counts, ", "), batch)
+	return fmt.Sprintf("The upgrade is complete; %d articles still wait (%s). Review these %d against memory_upgrade.policy and each task's reasons, and record maintenance:[{ref,reason}] in a work record with each maintenance_ref (for an article you fixed with wiki patch or classify, the maintenance_ref of that reply). An article whose evidence you cannot check is sent as {ref,reason,blocked:true} and leaves the count. Then prepare again with this receipt and query memory-upgrade until nothing is left.", u.StructurePending+u.MaintenancePending, strings.Join(counts, ", "), batch)
 }
 
 // memoryUpgradeSummaryNext is the next action of a topic summary: while the upgrade is blocked it does not send the agent back to review.
@@ -89,7 +94,7 @@ func prepareMemoryUpgrade(book notebook.Book, w *workState, quoted map[string]st
 		quoted[ref] = planningArticleSource(p)
 		read = append(read, store.KnowledgeReference{ID: p.ID, Revision: p.Revision})
 		mref := "upgrade-" + task.PageID
-		w.Maintenance[mref] = notebook.MaintenanceReview{PageID: p.ID, Revision: p.Revision, Key: task.Key}
+		w.Maintenance[mref] = handedOut(task)
 		// Keep the shared semantic policy once in this response. The task still
 		// carries its pinned revision and current review reference.
 		task.NextAction = "Follow memory_upgrade.policy for this article; save maintenance with its latest maintenance_ref after any edits."

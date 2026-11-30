@@ -99,11 +99,28 @@ func (b *workRecordBatch) recordReflection(noteSources []string) {
 			reflection.Wiki = append(reflection.Wiki, notebook.Draft{Sources: sources})
 		}
 	}
+	var keys map[string]notebook.MaintenanceTask // the pages as they are now, read once when a ref of a patch or classify reply is sent
 	for _, m := range req.Maintenance {
 		review, ok := maintenanceBinding(w, m.Ref)
 		if !ok {
 			add(workItem{Ref: m.Ref, Kind: "maintenance", Error: unknownMaintenanceRef})
 			continue
+		}
+		if _, prepared := w.Maintenance[m.Ref]; !prepared {
+			if keys == nil {
+				var e error
+				if keys, e = book.MaintenanceKeys(); e != nil {
+					add(workItem{Ref: m.Ref, Kind: "maintenance", Error: e.Error()})
+					continue
+				}
+			}
+			if refusal, reread := reviewRefRefusal(w, review, keys); refusal != "" {
+				add(workItem{Ref: m.Ref, Kind: "maintenance", Error: refusal})
+				if reread && !slices.Contains(w.Reread, review.PageID) {
+					w.Reread = append(w.Reread, review.PageID)
+				}
+				continue
+			}
 		}
 		if m.Blocked {
 			// A page the agent cannot check is declared blocked, not reviewed: the batch moves on past it.

@@ -228,11 +228,36 @@ func TestAScoreWithoutASourceIDSaysWhatToSend(t *testing.T) {
 	_, trace := reviewSeed(t, st, scope, 1)
 	out := reflectCall(t, h, map[string]any{"operation": "submit", "reviews": []map[string]string{{"trace_id": trace, "truth": "unknown", "reason": "not shown"}}})
 	msg := reviewReceiptError(t, out)
-	if !strings.Contains(msg, "needs source_id") || !strings.Contains(msg, "sources[].source_material.id") || strings.Contains(msg, "no scoring target") {
-		t.Fatalf("a missing source_id is said as such, with where to read it:\n%s", msg)
+	if !strings.Contains(msg, "needs source_id") || !strings.Contains(msg, "sources[].targets[].source_id") || strings.Contains(msg, "source_material") || strings.Contains(msg, "no scoring target") {
+		t.Fatalf("a missing source_id is said as such, with where to read it (the targets[] item, as how_to_submit says):\n%s", msg)
 	}
 	if len(msg) > scoringRefusalMax {
 		t.Fatalf("within %d bytes: %d", scoringRefusalMax, len(msg))
+	}
+}
+
+// Every refusal that sends the agent to reflect query for the ids of a score points at the targets[] item (source_id and trace_id), the
+// place how_to_submit names, and not at the conversation's source_material, which reads as a second place to take the id from.
+func TestEveryScoreRefusalPointsAtTheTargetsItemForItsIDs(t *testing.T) {
+	st, scope, h := reviewFixture(t)
+	id, trace := reviewSeed(t, st, scope, 1)
+	for _, tc := range []struct{ name, source, trace string }{
+		{"neither", "", ""},
+		{"no source_id", "", trace},
+		{"a source_id the project does not have", "00000000000000ff", trace},
+		{"no trace_id", id, ""},
+		{"another trace_id", id, "00000000000000ee"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := reflectCall(t, h, map[string]any{"operation": "submit", "reviews": []map[string]string{{"source_id": tc.source, "trace_id": tc.trace, "truth": "unknown", "reason": "not shown"}}})
+			msg := reviewReceiptError(t, out)
+			if !strings.Contains(msg, "targets[]") || strings.Contains(msg, "source_material") {
+				t.Fatalf("the refusal names the targets[] item the ids are copied from, and not source_material:\n%s", msg)
+			}
+			if len(msg) > scoringRefusalMax {
+				t.Fatalf("within %d bytes: %d", scoringRefusalMax, len(msg))
+			}
+		})
 	}
 }
 

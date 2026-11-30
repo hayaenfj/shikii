@@ -31,7 +31,7 @@ var patchSchema = map[string]any{"type": "object", "additionalProperties": false
 		"field":  map[string]any{"type": "string", "enum": []string{"title", "lesson", "applies_to", "body", "rationale", "kind", "scene"}},
 		"before": map[string]any{"type": "string"}, "after": map[string]any{"type": "string"},
 	}, []string{"field", "before", "after"}...)},
-}, "description": "Exact edits of a read revision; before occurs once (empty fills an empty field). Atomic. sources: source ids, not {id,hash}; links-only: one the article already cites."}
+}, "description": "Exact edits of a read revision; before occurs once (empty fills an empty field). Atomic. sources: source ids, not {id,hash}; links-only: one that supports it or the article already cites."}
 
 var rationaleSchema = map[string]any{"type": "string", "description": "Source-backed conditions, choice, rejected alternatives and reasons, and observed outcome; unknown where unsupported. At most 1600 bytes. Omit to preserve; empty clears."}
 

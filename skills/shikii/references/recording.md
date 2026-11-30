@@ -294,15 +294,17 @@ For the optimization request, tidy each page before reviewing it, as tidy.md des
    maintenance with the `ref` from the latest prepare reply and a checked reason. A no-change
    review uses the original ref. A page fixed with `wiki patch` or `wiki classify` is
    recorded with the `maintenance_ref` in the reply of that call, which names the revision
-   it saved (the batch's ref names the revision before the fix and is refused); that ref is
-   refused too once the page, a page it links to, or its evidence changed again, and the
-   record then hands back new refs to read the pages again. One record takes the whole
-   batch; several record calls in one turn are fine.
+   it saved (the batch's ref names the revision before the fix and is refused); send it in
+   the `maintenance:[{ref,reason}]` of a work record. That ref is refused too for a page
+   this receipt did not hand out, and once a page the article links to or its evidence
+   changed after the batch was handed out or after the save; the record then hands back
+   new refs to read the pages again. One record takes the whole batch; several record
+   calls in one turn are fine.
 4. Prepare again with the same receipt and `query: memory-upgrade` for the next
    pages, and repeat from step 2 until `memory_upgrade.status` is no longer
    `upgrading`, `reviewed` reaches `total`, or only blocked pages remain. A complete upgrade that
    shows `memory_upgrade.structure_pending` or `memory_upgrade.maintenance_pending` above 0 still hands back,
-   ten at a time, first the pages that wait for a structural reason and then the pages the usual maintenance
+   ten at a time, first the pages that wait for a structural reason and then the pages the ordinary review
    waits for (never reviewed, changed since their review, new delivery evidence, or reviewed 30 days ago or
    more; a page is counted in one of the two, and a withdrawn page or one declared blocked is in neither): keep
    preparing and reviewing them until both fields are gone. The reply's `next_action` says how many are left,
@@ -310,7 +312,8 @@ For the optimization request, tidy each page before reviewing it, as tidy.md des
 5. A page whose original evidence cannot be read or does not support it is declared
    blocked, not reviewed: record its `maintenance` item with `"blocked": true` and a
    reason that says what blocks it (never delete material to finish). The batch then
-   moves on past that page; it returns when its revision changes. Record the turn's
+   moves on past that page, also after the upgrade is complete (the page leaves the
+   counts too); it returns when it changes. Record the turn's
    result once under the receipt: `result` names the pages reviewed, what was checked,
    and what remains, including the blocked refs. Stop early only when the person stops
    the work, or when only blocked pages remain (`status` is `blocked`).

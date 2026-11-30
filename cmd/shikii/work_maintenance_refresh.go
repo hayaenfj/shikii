@@ -53,7 +53,7 @@ func retainMaintenanceRefresh(w *workState, entries []any) {
 		reviews, _ := entry["maintenance_reviews"].([]workProcedureReview)
 		for _, review := range reviews {
 			if old, ok := w.Maintenance[review.Ref]; ok && old.PageID == review.PageID {
-				w.Maintenance[review.Ref] = notebook.MaintenanceReview{PageID: review.PageID, Revision: review.Revision, Key: review.Key}
+				w.Maintenance[review.Ref] = handedOut(review.MaintenanceTask)
 			}
 		}
 	}

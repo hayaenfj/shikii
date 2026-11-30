@@ -172,12 +172,17 @@ func runNotebook(root, scope string, req notebookRequest) (any, error) {
 	return nil, errors.New("usage: wiki query / consult / reuse / organize / reconcile / ingest / patch / diagnose / compare / capture / maintain / lint / handoff_list / handoff_read / handoff_write / handoff_append")
 }
 
+// beforeReviewRef runs between the save of a patch or a classify and the working out of its reply's ref (the save is done and its lock
+// is released by then). It is a variable so that a test can save something else at that point.
+var beforeReviewRef = func() {}
+
 // withReviewRef puts in the reply of a patch or a classify the ref that records the review of the article it saved. The agent that fixed an
 // article it was handed for review read the saved article in this very reply, so it records the review with this ref and is not refused
 // for the revision the batch gave (the batch's ref names the revision before the fix).
 func withReviewRef(b notebook.Book, res notebook.Result) notebook.Result {
+	beforeReviewRef()
 	if res.Page != nil {
-		res.MaintenanceRef = b.SavedReviewRef(res.Page.ID)
+		res.MaintenanceRef = b.SavedReviewRef(res.Page.ID, res.Page.Revision)
 	}
 	return res
 }

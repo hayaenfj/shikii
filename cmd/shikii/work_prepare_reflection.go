@@ -70,7 +70,7 @@ func prepareWorkReflection(book notebook.Book, w *workState, reflection reflectV
 			continue
 		}
 		ref := "maintenance" + strconv.Itoa(len(maintenance)+1)
-		w.Maintenance[ref] = notebook.MaintenanceReview{PageID: m.PageID, Revision: m.Revision, Key: m.Key}
+		w.Maintenance[ref] = handedOut(m)
 		maintenance = append(maintenance, map[string]any{"ref": ref, "task": m})
 	}
 	return pending, evidence, maintenance

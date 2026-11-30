@@ -1,6 +1,10 @@
 package notebook
 
-import "strings"
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+)
 
 // reviewRefPrefix opens the ref a wiki patch or wiki classify gives for the review of the article it just saved.
 const reviewRefPrefix = "review:"
@@ -8,8 +12,9 @@ const reviewRefPrefix = "review:"
 // ReviewRef is the ref that records the review of the task's article at the revision and key it has now: review:<id>@<revision>:<key>.
 // A patch or a classify gives it in its reply (maintenance_ref), so an agent that fixed an article it was handed for review records
 // that review with what it just saw, in one call. The ref carries what a prepared one holds on the receipt (page, revision, key), and
-// nothing more: Maintain still refuses it when the page, a page it links to, or its evidence changed since, so an article that someone
-// else changed is not marked as reviewed by it.
+// nothing more: Maintain still refuses it when the page, a page it links to, or its evidence changed since. What was there before the
+// ref was made is the work's to check against what it handed out (Surroundings.Allows): the key of the saved article covers the pages
+// it links to and its evidence as they are, so it cannot tell a change that came after the agent read the article from one that did not.
 func (t MaintenanceTask) ReviewRef() string {
 	return reviewRefPrefix + t.PageID + "@" + t.Revision + ":" + t.Key
 }
@@ -31,13 +36,75 @@ func ParseReviewRef(ref string) (MaintenanceReview, bool) {
 	return MaintenanceReview{PageID: id, Revision: revision, Key: key}, true
 }
 
-// SavedReviewRef is the ref for the review of article id as it is now, when the article still has a review to record: the one task the
-// maintenance holds for it. It is empty when none is pending or the maintenance cannot be worked out (the save is already done: a reply
-// without the ref is still right, and the agent reads the article again as before).
-func (b Book) SavedReviewRef(id string) string {
+// SavedReviewRef is the ref for the review of article id at revision, as it is now, when the article is at that revision and still has a
+// review to record: the one task the maintenance holds for it. It is empty when none is pending, when the maintenance cannot be worked out,
+// or when the article is at another revision (another save came between the save the caller made and this call: the ref names what the
+// caller's reply does not hold). The save is already done: a reply without the ref is still right, and the agent reads the article again.
+func (b Book) SavedReviewRef(id, revision string) string {
 	tasks, err := b.PendingForPages([]string{id})
-	if err != nil || len(tasks) != 1 {
+	if err != nil || len(tasks) != 1 || tasks[0].Revision != revision {
 		return ""
 	}
 	return tasks[0].ReviewRef()
+}
+
+// seenEvidenceMax is how many keys of evidence a work keeps of what it handed out (Kept). A task with more keeps the first ones: what is
+// left out can only make Allows refuse more, never less.
+const seenEvidenceMax = 32
+
+// Surroundings is what a task's key holds besides the article's own revision, as the work saw it when it handed the task out: the
+// revisions of the pages the article is linked with (the task's dependencies), the keys of the evidence it carries (delivery feedback,
+// missed deliveries, outcome reports) and the premise files that changed. A work remembers it with the refs it prepares. A review ref
+// of a patch or classify reply is taken for an article the work handed out only when Allows says that what came after the hand-out is the
+// article's own change, since the patch or classify was made on the article's revision and not on what it links to.
+type Surroundings struct {
+	Links    map[string]string `json:"links,omitempty"`    // page id -> revision of the pages the article links to or is linked from
+	Evidence []string          `json:"evidence,omitempty"` // the keys of the evidence of the task, sorted, at most seenEvidenceMax
+	Premises string            `json:"premises,omitempty"` // the hash of the premise files that changed; empty when none did
+	own      []string          // the pages the article itself links to (related, replaces): not part of what is kept
+}
+
+// Surroundings reads the task's surroundings.
+func (t MaintenanceTask) Surroundings() Surroundings {
+	s := Surroundings{Links: map[string]string{}, own: t.linksOut}
+	for id, revision := range t.Dependencies {
+		s.Links[id] = revision
+	}
+	s.Evidence = slices.Clone(t.FeedbackKeys)
+	slices.Sort(s.Evidence)
+	if len(t.ChangedFiles) > 0 {
+		data, _ := json.Marshal(t.ChangedFiles)
+		s.Premises = digest(data)[:16]
+	}
+	return s
+}
+
+// Kept is s as a work remembers it with the ref it hands out: the evidence cut to seenEvidenceMax keys.
+func (s Surroundings) Kept() Surroundings {
+	if len(s.Evidence) > seenEvidenceMax {
+		s.Evidence = s.Evidence[:seenEvidenceMax]
+	}
+	return s
+}
+
+// Allows says whether now holds nothing that s did not, but the article's own change: every page it was linked with has the revision it had
+// (a page it no longer links to is gone, which is the agent's own change of its links), a page it is linked with now and was not is one the
+// article itself links to (an addition of the agent's patch; a page that came to link to it is not), no evidence is there that was not,
+// and the premise files that changed are the same. The revision of the article itself is not compared: a patch or a classify changes it.
+func (s Surroundings) Allows(now Surroundings) bool {
+	for id, revision := range now.Links {
+		if had, ok := s.Links[id]; ok {
+			if had != revision {
+				return false
+			}
+		} else if !slices.Contains(now.own, id) {
+			return false
+		}
+	}
+	for _, key := range now.Evidence {
+		if !slices.Contains(s.Evidence, key) {
+			return false
+		}
+	}
+	return s.Premises == now.Premises
 }
