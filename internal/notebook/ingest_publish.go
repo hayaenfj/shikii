@@ -48,7 +48,7 @@ func (b Book) publishIngest(dir, sourceDir string, d Draft, result Result, raw, 
 	if err != nil {
 		return result, err
 	}
-	if err := writeFile(filepath.Join(dir, "index.md"), index(pages)); err != nil {
+	if err := writeFile(filepath.Join(dir, "index.md"), b.index(pages)); err != nil {
 		return result, err
 	}
 	key := "review " + strings.Join(unique(d.Sources), ",")

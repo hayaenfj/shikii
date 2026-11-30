@@ -33,6 +33,18 @@ func (b Book) LiveWhere(keep func(Page) bool) ([]Page, error) {
 	if err != nil {
 		return nil, err
 	}
+	live := b.liveOf(pages, keep)
+	for i := range live {
+		live[i].Recheck = b.premiseChanges(live[i])
+	}
+	return live, nil
+}
+
+// liveOf is the pages that are live among pages (all the pages of the wiki): not gone, not replaced by another page, and with their
+// sources intact. keep (nil keeps all) runs before the sources of a page are checked. Live, the index of the wiki and the topics the
+// session start gives all take their pages from here, so they never disagree on which articles are live. The premise check (Recheck) is
+// not made here.
+func (b Book) liveOf(pages []Page, keep func(Page) bool) []Page {
 	superseded := map[string]bool{}
 	for _, p := range pages {
 		for _, id := range p.Replaces {
@@ -43,11 +55,10 @@ func (b Book) LiveWhere(keep func(Page) bool) ([]Page, error) {
 	check := b.sourceCheck()
 	for _, p := range pages {
 		if !p.Gone() && !superseded[p.ID] && (keep == nil || keep(p)) && len(check.issues(p)) == 0 {
-			p.Recheck = b.premiseChanges(p)
 			live = append(live, p)
 		}
 	}
-	return live, nil
+	return live
 }
 
 // RecallCandidates is the cap on automatic-delivery candidates. 2 are delivered after the caller removes revisions it already delivered (audit 2026-10-23: cutting before removing lets them take the seats).

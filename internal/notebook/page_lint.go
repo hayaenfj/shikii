@@ -92,7 +92,7 @@ func (b Book) Lint() (Report, error) {
 	if cyclic(known) {
 		report.Issues = append(report.Issues, Issue{Kind: "cyclic-replacements"})
 	}
-	expected := index(pages)
+	expected := b.index(pages)
 	actual, err := readRegistry(filepath.Join(dir, "index.md"))
 	if err != nil || !bytes.Equal(actual, expected) {
 		if err := writeFile(filepath.Join(dir, "index.md"), expected); err != nil {

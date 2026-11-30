@@ -69,7 +69,7 @@ func TestKnowledgePatchReportsSavedRevisionAfterDerivedFailure(t *testing.T) {
 			_, sourceErr := os.Stat(sourcePath)
 			_, reviewedErr := os.Stat(filepath.Join(sourceDir, sourceID+".reviewed"))
 			indexData, indexErr := os.ReadFile(filepath.Join(dir, "index.md"))
-			indexHasNew := indexErr == nil && strings.Contains(string(indexData), " / 2 sources / ")
+			indexHasNew := indexErr == nil && strings.Contains(string(indexData), "lesson:"+now.ID)
 			logData, logErr := os.ReadFile(filepath.Join(dir, "log.md"))
 			logHasNew := logErr == nil && strings.Contains(string(logData), now.Revision)
 			t.Logf("new_source_before=%t; new_source_after=%t; new_source_reviewed=%t; index_contains_new=%t; log_contains_new=%t", priorSourceErr == nil, sourceErr == nil, reviewedErr == nil, indexHasNew, logHasNew)

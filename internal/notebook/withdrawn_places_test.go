@@ -171,18 +171,24 @@ func TestAGoneRenamedArticleKeepsItsTitlesFromANewLesson(t *testing.T) {
 	}
 }
 
-// The index names a withdrawn article as withdrawn even when another article names it in replaces; a live one that was replaced is
-// "updated by a later lesson".
-func TestTheIndexKeepsAWithdrawnArticleWithdrawnEvenWhenNamedInReplaces(t *testing.T) {
+// The index lists a live article and leaves out a withdrawn one even when another article names it in replaces, and a live one that was
+// replaced: neither is a lesson to read.
+func TestTheIndexLeavesOutAWithdrawnArticleEvenWhenNamedInReplaces(t *testing.T) {
 	pages := []Page{
-		{ID: "0000000000000001", Title: "Withdrawn", Status: StatusWithdrawn},
-		{ID: "0000000000000002", Title: "Live and replaced", Status: "hypothesis"},
-		{ID: "0000000000000003", Title: "The replacement", Status: "hypothesis", Replaces: []string{"0000000000000001", "0000000000000002"}},
+		{ID: "0000000000000001", Title: "Withdrawn", Status: StatusWithdrawn, Kind: "rule", Scene: "when testing"},
+		{ID: "0000000000000002", Title: "Live and replaced", Status: "hypothesis", Kind: "rule", Scene: "when testing"},
+		{ID: "0000000000000003", Title: "The replacement", Status: "hypothesis", Kind: "rule", Scene: "when testing", Replaces: []string{"0000000000000001", "0000000000000002"}},
+		{ID: "0000000000000004", Title: "Another live one", Status: "hypothesis", Kind: "rule", Scene: "when testing"},
 	}
-	got := string(index(pages))
-	for _, want := range []string{"[0000000000000001](0000000000000001.md) \u2014 \"Withdrawn\" / 0 sources / withdrawn\n", "\"Live and replaced\" / 0 sources / updated by a later lesson\n"} {
+	got := string(Book{Root: t.TempDir(), Scope: "/synthetic-project"}.index(pages))
+	for _, want := range []string{"## when testing (2)\n", "[The replacement](0000000000000003.md)", "[Another live one](0000000000000004.md)"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("the index lacks %q:\n%s", want, got)
+		}
+	}
+	for _, not := range []string{"0000000000000001", "0000000000000002", "Withdrawn", "Live and replaced"} {
+		if strings.Contains(got, not) {
+			t.Fatalf("the index lists %q, which is withdrawn or replaced:\n%s", not, got)
 		}
 	}
 }

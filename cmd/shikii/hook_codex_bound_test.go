@@ -129,7 +129,7 @@ func TestCodexIsGivenTheSessionBriefAndTheNoticeWithinItsLimit(t *testing.T) {
 	if err != nil || len(rules) != 8 {
 		t.Fatalf("precondition: 8 always rules: %d %v", len(rules), err)
 	}
-	if claude := briefOf(rules, "", "", hookBoundFor("claude"), 0); len(claude) < 11500 || strings.Contains(claude, "more rules") {
+	if claude := briefOf(rules, "", "", sessionTopics{}, hookBoundFor("claude"), 0); len(claude) < 11500 || strings.Contains(claude, "more rules") {
 		t.Fatalf("precondition: Claude Code is given all 8 rules, %d bytes, which Codex would cut: %.200s", len(claude), claude)
 	}
 

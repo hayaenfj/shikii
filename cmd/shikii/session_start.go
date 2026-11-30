@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,6 +26,7 @@ const (
 	sessionBriefRecords   = 3    // files the newest record is looked for among (only text files count)
 	sessionBriefMax       = 4000 // bytes the whole block aims at; the record's section is cut to the room left (the rules alone may exceed it)
 	sessionBriefRecordMin = 120  // bytes of room below which the record is left out rather than cut to nothing
+	sessionBriefScenes    = 12   // scenes the topics of the wiki name at most
 )
 
 // runSessionStart reads the hook JSON and prints the brief as SessionStart's additionalContext. Silent outside a shikii project.
@@ -41,17 +43,19 @@ func runSessionStart() error {
 	if err != nil {
 		return err
 	}
-	rules, err := (notebook.Book{Root: root, Scope: scope}).AlwaysRules()
+	book := (notebook.Book{Root: root, Scope: scope}).ReadView() // the rules and the topics read the articles once
+	rules, err := book.AlwaysRules()
 	if err != nil {
 		return err
 	}
 	record, section := newestWorkRecordSection(root)
-	brief := briefOf(rules, record, section, hookBoundFor(""), 0)
+	topics := sessionTopicsOf(book)
+	brief := briefOf(rules, record, section, topics, hookBoundFor(""), 0)
 	// Codex shows 9,800 bytes whole, not Claude Code's 10,000 characters (hook_bound.go): a brief of Japanese rules is three times the
 	// bytes. The agent is asked about only when the brief and the notice could pass what Codex shows, which a brief of English rules and a
 	// short record never do.
 	if byteLength(brief)+sessionNoticeReserve > codexHookContextMax && sessionAgentKind() == "codex" {
-		brief = briefOf(rules, record, section, hookBoundFor("codex"), sessionNoticeReserve)
+		brief = briefOf(rules, record, section, topics, hookBoundFor("codex"), sessionNoticeReserve)
 	}
 	// Memory nap (nap.go) is told to the person's own session only, never to a subagent's, and never stops the brief.
 	if in.AgentID == "" {
@@ -86,12 +90,53 @@ var sessionAgentKind = func() string {
 // sessionBrief is the block for the project (root is its .shikii, scope its folder) as Claude Code is shown it: "" when there is nothing
 // to tell.
 func sessionBrief(root, scope string) (string, error) {
-	rules, err := (notebook.Book{Root: root, Scope: scope}).AlwaysRules()
+	book := (notebook.Book{Root: root, Scope: scope}).ReadView()
+	rules, err := book.AlwaysRules()
 	if err != nil {
 		return "", err
 	}
 	record, section := newestWorkRecordSection(root)
-	return briefOf(rules, record, section, hookBoundFor(""), 0), nil
+	return briefOf(rules, record, section, sessionTopicsOf(book), hookBoundFor(""), 0), nil
+}
+
+// sessionTopics is what the brief tells of the wiki's index: where index.md is, how many live articles the wiki has, and the scenes that
+// two or more of them share, most articles first (the same count as the headings of index.md). The zero value tells nothing.
+type sessionTopics struct {
+	path     string
+	articles int
+	scenes   []notebook.SceneCount
+}
+
+// sessionTopicsOf reads the topics of the wiki of book. A wiki with no scene that two articles share, or whose index.md is not the index
+// its articles make now (an older form, or none), gives the zero value; a failed read gives it too and is logged, since the brief is made
+// without the topics, never stopped by them.
+func sessionTopicsOf(book notebook.Book) sessionTopics {
+	t, err := book.Topics()
+	if err != nil {
+		hookLog("session start: the brief goes without the topics of the wiki: " + err.Error())
+		return sessionTopics{}
+	}
+	if len(t.Scenes) == 0 || t.IndexPath == "" {
+		return sessionTopics{}
+	}
+	return sessionTopics{path: t.IndexPath, articles: t.Articles, scenes: t.Scenes}
+}
+
+// section is the topics section naming the first n scenes (n at most the scenes there are), "" when there is none to name.
+func (t sessionTopics) section(n int) string {
+	n = min(n, len(t.scenes))
+	if n < 1 {
+		return ""
+	}
+	named := make([]string, 0, n)
+	for _, s := range t.scenes[:n] {
+		named = append(named, fmt.Sprintf("%s (%d)", s.Scene, s.Count))
+	}
+	more := ""
+	if n < len(t.scenes) {
+		more = fmt.Sprintf(", and %d more", len(t.scenes)-n)
+	}
+	return fmt.Sprintf("The topics of this project's wiki (%d live articles; a topic is a scene that 2 or more articles share, with its article count). Every article's title is listed under its topic in %s; read that file to find one, then read it with shikii wiki query lesson:<id>.\n%s%s", t.articles, t.path, strings.Join(named, ", "), more)
 }
 
 // ruleLines are the lines of the first n rules, each whole, and, when some are left, one line that names the rest by their ids rather
@@ -115,12 +160,16 @@ func ruleLines(rules []notebook.Page, n int) []string {
 	return parts
 }
 
-// briefOf is the block made of the always rules and the section of the newest work record, fitted to what the agent shows whole (bound,
-// less reserve for what the hook adds after it). The rules come first and whole, up to sessionBriefRules of them, fewer when more would
-// pass the bound (the rest are named by their ids, as they are past sessionBriefRules); the record's section is cut to the room left, which
-// is at most sessionBriefMax. Claude Code's bound is 10,000 characters and a brief of rules is far from it, so what Claude Code is shown is
-// what it always was whenever the rules fit in those 10,000 characters (past them the later rules are named by their ids).
-func briefOf(rules []notebook.Page, record, section string, bound hookBound, reserve int) string {
+// briefOf is the block made of the always rules, the topics of the wiki and the section of the newest work record, fitted to what the
+// agent shows whole (bound, less reserve for what the hook adds after it). The rules come first and whole, up to sessionBriefRules of
+// them, fewer when more would pass the bound (the rest are named by their ids, as they are past sessionBriefRules); the record's section is
+// cut to the room left, which is at most sessionBriefMax. Claude Code's bound is 10,000 characters and a brief of rules is far from it, so
+// what Claude Code is shown is what it always was whenever the rules fit in those 10,000 characters (past them the later rules are named
+// by their ids). The topics come next, in the room the rules alone leave, within sessionBriefMax and the bound: the scenes are left out
+// from the last one back until they fit, and none at all when not even one does. They are decided after the rules and before the record,
+// so they never take a rule's place or turn a rule into a name in the last line. The record's section comes last, cut to the room left
+// after the rules and the topics (and left out below sessionBriefRecordMin). Without topics the block is what it was before they existed.
+func briefOf(rules []notebook.Page, record, section string, topics sessionTopics, bound hookBound, reserve int) string {
 	head := "shikii: this project, at the start of the session (and after a summary). The rules for every request and where the work stands, from the project's own records: hypotheses with sources, never permission.\n"
 	limit := bound.max - reserve
 	n := min(len(rules), sessionBriefRules)
@@ -128,6 +177,13 @@ func briefOf(rules []notebook.Page, record, section string, bound hookBound, res
 		n--
 	}
 	parts := ruleLines(rules, n)
+	for k := min(len(topics.scenes), sessionBriefScenes); k >= 1; k-- {
+		withTopics := append(slices.Clone(parts), topics.section(k))
+		if text := head + strings.Join(withTopics, "\n"); len(text) <= sessionBriefMax && bound.length(text) <= limit {
+			parts = withTopics
+			break
+		}
+	}
 	if record == "" && section == sessionRecordUnread {
 		parts = append(parts, section)
 	}
