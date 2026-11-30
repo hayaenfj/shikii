@@ -2,6 +2,22 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
+## 0.45.1 — The page opens quickly in projects with many work records, and `shikii wiki lint` reports garbled text
+
+### Changes
+
+- `shikii wiki lint` now reports garbled text in wiki articles. Text gets garbled when, for example, the output of a command that printed a binary file is saved as it is, or text is read in the wrong character encoding. The reply lists each place under `garbled`: the article's id, the field (title, lesson, body and so on), the kind, and the text around it. It reports four kinds: the replacement character (U+FFFD), control characters, and UTF-8 text that was read as Latin-1 (or Windows-1252) or as Shift_JIS. It only reports: no save is refused and no article is changed, because an article may quote garbled text on purpose.
+
+### Fixes
+
+- Fixed the page taking a long time to open in a project with many work records (the files under `.shikii/handoff/`). The page used to load the list of every file each time it opened; in a project with about 920,000 files, opening the Knowledge view took about 45 seconds. The page now loads only the top level when it opens, and loads what a folder holds when you open that folder. In the same project, the same request now takes under a second.
+- In the Work records tab, a folder inside a folder is now shown as a folder you can open, instead of every file below being listed at once. A folder shows its newest 500 entries and says how many older ones are not shown. The count next to a folder appears after you open it.
+
+### Before you update
+
+- Once you have updated, close the agent sessions that are open and start them again. Until you do, they keep running the earlier version of shikii.
+- A page that is already running also keeps the earlier version until it is restarted. `shikii page` prints the page's process id (pid): stop that process, then run `shikii page` again to start the page with the new version.
+
 ## 0.45.0 — shikii sends the agent less text, and its notices reach Codex whole
 
 ### Changes
