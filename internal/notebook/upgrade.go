@@ -333,11 +333,15 @@ func upgradeTask(task MaintenanceTask) MaintenanceTask {
 
 // addStructureReturns gives a complete upgrade, as Tasks, the articles it targets that are live and whose recorded review lacks a
 // structural reason they have now, at most one batch, in the order of their ids (MemoryUpgradeReview). The upgrade's own counts and
-// status stay as they were.
+// status stay as they were. A file of the wiki that cannot be read hands nothing back and is no failure: the upgrade is complete, and
+// before this looked at the wiki it answered from its checkpoint alone (wiki lint names the file).
 func (b Book) addStructureReturns(u *MemoryUpgrade, dir string, c memoryUpgradeCheckpoint) error {
 	pages, issues, err := b.pages()
-	if err != nil || len(issues) > 0 {
+	if err != nil {
 		return errors.New("inspect wiki files before upgrading memory")
+	}
+	if len(issues) > 0 {
+		return nil
 	}
 	tasks, err := b.readableMaintenanceTasks(pages)
 	if err != nil {

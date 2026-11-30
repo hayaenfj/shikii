@@ -206,3 +206,72 @@ func TestRunningUpgradeHandsBackAReviewedArticleWithANewStructuralReasonAfterThe
 		t.Fatalf("a recorded review settles the reason: %+v %v", u, err)
 	}
 }
+
+// handEdit appends a line to the file of an article, as a person editing the file by hand does: the wiki reads it as a changed page.
+func handEdit(t *testing.T, b Book, p Page) {
+	t.Helper()
+	dir, err := b.directory(false, "pages")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, p.ID+".md")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, append(data, "\nA line written by hand.\n"...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, issues, err := b.pages(); err != nil || !hasIssue(issues, "changed-page") {
+		t.Fatalf("precondition: the wiki reads the edited file as a changed page: %v %v", issues, err)
+	}
+}
+
+// A complete upgrade stays complete when a file of the wiki cannot be read: the review the memory nap asks for reads the wiki once more
+// to hand back the articles with a new structural reason, and it hands none back (the same reply the plain ask gives) instead of
+// refusing, as the upgrade did before it looked. A running upgrade still refuses, as it always did: it cannot say what is left.
+func TestACompleteUpgradeStaysCompleteWhenAnArticleFileCannotBeRead(t *testing.T) {
+	b, _ := structureWiki(t)
+	var edited Page
+	for round := 0; ; round++ {
+		u, err := b.MemoryUpgrade()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if u.Status == "complete" {
+			break
+		}
+		if round > 20 || len(u.Tasks) == 0 {
+			t.Fatalf("the upgrade does not settle: %+v", u)
+		}
+		if round == 0 {
+			// while it runs, an unreadable file still stops it (checked on a copy of the wiki: the same wiki must go on to complete)
+			running := Book{Root: t.TempDir(), Scope: b.Scope}
+			src := seed(t, running, 1)
+			handEdit(t, running, structureArticle(t, running, src, "Edited while it runs", "rule", "when running"))
+			if _, err := running.MemoryUpgrade(); err == nil || err.Error() != "inspect wiki files before upgrading memory" {
+				t.Fatalf("a running upgrade over a file it cannot read refuses as before: %v", err)
+			}
+		}
+		for _, task := range u.Tasks {
+			edited = Page{ID: task.PageID}
+			if _, err := b.Maintain(MaintenanceReview{PageID: task.PageID, Revision: task.Revision, Key: task.Key, Reason: "Checked the sources and the current policy."}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	done, err := b.MemoryUpgrade()
+	if err != nil || done.Status != "complete" {
+		t.Fatalf("precondition: the upgrade is complete: %+v %v", done, err)
+	}
+	handEdit(t, b, edited)
+	for name, ask := range map[string]func() (MemoryUpgrade, error){"plain ask": b.MemoryUpgrade, "review ask": b.MemoryUpgradeReview} {
+		u, err := ask()
+		if err != nil {
+			t.Fatalf("%s: a complete upgrade does not fail over a file it cannot read: %v", name, err)
+		}
+		if u.Status != "complete" || u.Total != done.Total || u.Reviewed != done.Reviewed || u.Message != done.Message || len(u.Tasks) != 0 {
+			t.Fatalf("%s: it answers as it did before the file was edited: %+v, want %+v", name, u, done)
+		}
+	}
+}

@@ -92,17 +92,20 @@ func limitWorkPreparation(book notebook.Book, w *workState, reply map[string]any
 	}
 	entries, _ := reply["knowledge"].([]any)
 	reuseWorkMetadata(w, reply, actualSize)
-	if size(reply) <= budget {
-		return suppliedPreparationReads(reply), nil
-	}
-	if nameFewerCoverageRows(reply, budget, size) {
+	// fitsAsWritten is the reply as it was written, without a word left out, or with fewer coverage rows named.
+	fitsAsWritten := func() bool { return size(reply) <= budget || nameFewerCoverageRows(reply, budget, size) }
+	if fitsAsWritten() {
 		return suppliedPreparationReads(reply), nil
 	}
 	limited = true
 	omitted := []string{}
-	if reply["how_to_record"] != continuedWorkHowTo {
-		reply["how_to_record"] = compactHowToRecord(w)
+	howToAsWritten := reply["how_to_record"]
+	shortHowTo := func() {
+		if howToAsWritten != continuedWorkHowTo {
+			reply["how_to_record"] = compactHowToRecord(w)
+		}
 	}
+	shortHowTo()
 	// output names what was left out. It is part of the reply, so it is made again each time a name is added.
 	update := func(names []string) bool {
 		omitted = names
@@ -116,6 +119,18 @@ func limitWorkPreparation(book notebook.Book, w *workState, reply map[string]any
 	// fits without the links. Only a reply that still does not fit goes on to the short forms.
 	var linksFit bool
 	omitted, linksFit = dropKnowledgeLinks(entries, omitted, update)
+	if !linksFit && len(omitted) > 0 {
+		// Every link is out and the reply does not fit with output, whose sentence about the links costs room too. What the articles say
+		// comes before that sentence: the reply that a wiki without links would have written (no output, how_to_record as written) is
+		// the one to send when it fits, so that a link never costs an article its text.
+		delete(reply, "output")
+		reply["how_to_record"], limited = howToAsWritten, false
+		if fitsAsWritten() {
+			return suppliedPreparationReads(reply), nil
+		}
+		limited = true
+		shortHowTo()
+	}
 	if !linksFit {
 		delete(reply, "output") // update made it to measure; the steps below measure the reply as it was
 		for _, raw := range entries {

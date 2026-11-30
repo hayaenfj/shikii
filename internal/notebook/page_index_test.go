@@ -490,6 +490,27 @@ func TestTheIndexEscapesTheSceneAndTheTitleTheSameWay(t *testing.T) {
 	}
 }
 
+// Two different texts never give one text in the index: a scene or a title that holds the escape of another ("&lt;q" beside "<q")
+// is written with its ampersand escaped, so the agent that reads the file as plain text can tell them apart. Before, "<q" and "&lt;q" both
+// came out as "&lt;q".
+func TestTheIndexWritesTwoDifferentScenesAndTitlesAsTwoDifferentTexts(t *testing.T) {
+	b := Book{Root: t.TempDir(), Scope: "/work/project"}
+	src := seed(t, b, 1)
+	indexArticle(t, b, src, "Angle <q", "fact", "<q")
+	indexArticle(t, b, src, "Angle &lt;q", "fact", "&lt;q")
+	indexArticle(t, b, src, "Amp &", "fact", "&")
+	indexArticle(t, b, src, "Amp &amp;", "fact", "&amp;")
+	index := readIndex(t, b)
+	for _, want := range []string{
+		"[Angle &lt;q](", "[Angle &amp;lt;q](", "[Amp &amp;](", "[Amp &amp;amp;](",
+		", scene: &lt;q\n", ", scene: &amp;lt;q\n", ", scene: &amp;\n", ", scene: &amp;amp;\n",
+	} {
+		if strings.Count(index, want) != 1 {
+			t.Fatalf("%q is written %d times, not once:\n%s", want, strings.Count(index, want), index)
+		}
+	}
+}
+
 // Every operation that changes which articles are live writes the index in the same save (publishIngest, under the page lock), so right
 // after it index.md is the index of the live articles and the session start can point at it: withdrawing, deleting, restoring and
 // editing an article, saving one that replaces another, patching a scene and classifying. A loop that looks at the file only after a later

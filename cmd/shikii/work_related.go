@@ -70,7 +70,8 @@ func attachRelatedArticles(book notebook.Book, entries []any, links map[string][
 // says the reply fits. fits is given the names output holds by then, omitted and, once a link has gone, omittedKnowledgeLinks (named
 // once); the links say where else to read, and what an article itself says is what the agent needs first, so this goes before any
 // entry loses its text. It returns the names and whether the reply fits. A reply whose entries name no link takes none of this (fits is
-// not asked, nothing is named); when the reply still does not fit with every link gone, the links stay out and the caller goes on.
+// not asked, nothing is named); when the reply still does not fit with every link gone, the links stay out and the caller goes on (it
+// tries the reply as written without them, and without output, before it shortens anything).
 func dropKnowledgeLinks(entries []any, omitted []string, fits func([]string) bool) ([]string, bool) {
 	for i := len(entries) - 1; i >= 0; i-- {
 		e := entries[i].(map[string]any)

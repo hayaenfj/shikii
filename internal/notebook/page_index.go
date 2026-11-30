@@ -189,12 +189,13 @@ func oneLine(s string) string {
 
 // indexText is s as text on one line of the index, whatever it holds: line breaks and runs of white space become one space, and what
 // could end the link text, start raw HTML or open a code span that runs from a title over the link to the scene of the same line gets
-// an escape (a backslash, a square bracket and a backtick a backslash before it, a less-than sign "&lt;"). An asterisk or an underscore
+// an escape (a backslash, a square bracket and a backtick a backslash before it, a less-than sign "&lt;", and an ampersand "&amp;" so that
+// a text that holds "&lt;" is not the text that holds "<"). An asterisk or an underscore
 // is left as it is: it cannot cross the end of the link text or of the line, so it only styles the words it is in, and the title stays
 // as the person wrote it for the agent that reads the file as plain text. The heading of a topic, the title of a line and the scene of a
 // line are all written through this, so one text is escaped one way wherever it stands.
 func indexText(s string) string {
-	return strings.NewReplacer(`\`, `\\`, "[", `\[`, "]", `\]`, "`", "\\`", "<", "&lt;").Replace(oneLine(s))
+	return strings.NewReplacer(`\`, `\\`, "[", `\[`, "]", `\]`, "`", "\\`", "<", "&lt;", "&", "&amp;").Replace(oneLine(s))
 }
 
 // indexTitle is the title of p as the text of a Markdown link on one line (indexText). The id stands in for a title that is empty.

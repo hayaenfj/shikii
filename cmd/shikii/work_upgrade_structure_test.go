@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -173,5 +175,118 @@ func TestTheArticlesAUpgradeHandsBackFillOneBatchAtATime(t *testing.T) {
 	}
 	if len(seen) != len(alone) {
 		t.Fatalf("every article that was left alone came back once: %d of %d", len(seen), len(alone))
+	}
+}
+
+// The query memory-upgrade of a preparation (what the memory nap sends the agent to) answers a complete upgrade with the upgrade as it
+// was, no pages, when a file of the wiki cannot be read; it does not fail the whole preparation over it. The plain ask of the hook
+// did not read the wiki, and the query reads it once more only to hand articles back.
+func TestTheQueryMemoryUpgradeOfACompleteUpgradeDoesNotFailOverAFileItCannotRead(t *testing.T) {
+	repo, root, b, alone, _ := structureUpgradeFixture(t, 1)
+	edited := 0
+	err := filepath.WalkDir(filepath.Join(root, "wiki"), func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || d.Name() != alone[0].ID+".md" {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if err == nil {
+			err = os.WriteFile(path, append(data, "\nA line written by hand.\n"...), 0o600)
+			edited++
+		}
+		return err
+	})
+	if err != nil || edited != 1 {
+		t.Fatalf("precondition: the file of the article is edited once: %d %v", edited, err)
+	}
+	_, bundle, ids, _ := upgradeBundle(t, repo, root, b, "unreadable-1")
+	if len(ids) != 0 || bundle["status"] != "complete" {
+		t.Fatalf("the upgrade is complete and hands no article back: %v %v", ids, bundle)
+	}
+}
+
+// An article whose link target lost its sources comes back for the structural reason it has (the target is not counted as gone, which
+// it is not: its sources are what is lost), and the agent can record that review through the bundle: the review is saved with the ref of
+// the bundle, the article does not come back in the next bundle, and the record's own item is not refused. The usual maintenance still
+// asks for the target's sources before it offers the article (MaintenanceForPages), so the reply of the record also carries that
+// refusal as procedure_reviews; the review is recorded all the same.
+func TestAnArticleThatLinksToABrokenSourceIsReviewedAndRecordedThroughTheBundle(t *testing.T) {
+	repo, root, _ := planningFixture(t)
+	b := notebook.Book{Root: root, Scope: feedbackScope(repo)}
+	capture := func(title string) string {
+		s, err := b.CaptureObserved(notebook.Observation{Kind: "test", Title: title, Content: "Keep existing evidence and current preferences.", Reference: "synthetic", Version: "1", ObservedAt: time.Now()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s.ID
+	}
+	own, targetSource := capture("Original rule"), capture("Evidence of the target")
+	target := loopPage(t, b, targetSource, map[string]any{"title": "Release rule target", "kind": "rule", "scene": "when releasing"})
+	loopPage(t, b, own, map[string]any{"title": "Release rule other", "kind": "rule", "scene": "when releasing"})
+	for i := 1; i <= 3; i++ {
+		loopPage(t, b, own, map[string]any{"title": fmt.Sprintf("Testing rule %d", i), "kind": "rule", "scene": "when testing"})
+	}
+	partner := loopPage(t, b, own, map[string]any{"title": "Pair rule b", "kind": "rule", "scene": "when pairing"})
+	linking := loopPage(t, b, own, map[string]any{"title": "Pair rule a", "kind": "rule", "scene": "when pairing", "related": []string{target.ID}})
+	for round := 0; ; round++ {
+		u, err := b.MemoryUpgrade()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if u.Status == "complete" {
+			break
+		}
+		if round > 20 || len(u.Tasks) == 0 {
+			t.Fatalf("the upgrade does not settle: %+v", u)
+		}
+		for _, task := range u.Tasks {
+			if _, err := b.Maintain(notebook.MaintenanceReview{PageID: task.PageID, Revision: task.Revision, Key: task.Key, Reason: "Checked the sources and the current policy."}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	// the partner goes (the linking article is alone in its scene now), and the target loses the file of its source
+	if _, err := b.Withdraw(notebook.Withdrawal{ID: partner.ID, Revision: partner.Revision, Sources: []string{own}, Reason: "the request was deleted"}); err != nil {
+		t.Fatal(err)
+	}
+	broken := 0
+	if err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && d.Name() == targetSource+".json" {
+			broken++
+			return os.WriteFile(path, []byte(`{"changed":true}`), 0o600)
+		}
+		return err
+	}); err != nil || broken != 1 {
+		t.Fatalf("precondition: the source file of the target is changed once: %d %v", broken, err)
+	}
+	reply, bundle, ids, refs := upgradeBundle(t, repo, root, b, "broken-link-1")
+	if !slices.Contains(ids, linking.ID) || refs[linking.ID] == "" {
+		t.Fatalf("the article that links to the broken source comes back for its structure: %v", ids)
+	}
+	for _, raw := range bundle["pages"].([]any) {
+		task := loopObject(t, loopObject(t, raw)["task"])
+		if task["page_id"] == linking.ID {
+			reasons := toStrings(task["reasons"])
+			if !slices.Contains(reasons, "scene-alone") || slices.Contains(reasons, "related-gone") {
+				t.Fatalf("it is alone in its scene, and its link is not gone: %v", reasons)
+			}
+		}
+	}
+	rec, err := workCall(t, b, "record", map[string]any{"receipt": reply["receipt"], "maintenance": []any{map[string]any{"ref": refs[linking.ID], "reason": "Read the article; its scene stays as it is."}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorded, _ := loopObject(t, rec["reflection"])["maintenance"].([]any)
+	if len(recorded) != 1 || loopObject(t, recorded[0])["page_id"] != linking.ID || loopObject(t, rec["reflection"])["complete"] != true {
+		t.Fatalf("the review of the article is recorded: %v", rec)
+	}
+	refused, _ := rec["errors"].([]any)
+	for _, raw := range refused {
+		if item := loopObject(t, raw); item["ref"] != "procedure_reviews" {
+			t.Fatalf("the review itself is not refused: %v", item)
+		}
+	}
+	_, _, ids, _ = upgradeBundle(t, repo, root, b, "broken-link-2")
+	if slices.Contains(ids, linking.ID) {
+		t.Fatalf("a recorded review settles the reason: the article does not come back: %v", ids)
 	}
 }
