@@ -11,7 +11,7 @@ Three words used below: an article's "scene" is the short line saying which situ
 ### Changes
 
 - Changing only the scene, the kind or the links of an article no longer sends the reviewed articles that link to it back to review. In 0.46.0 every such change did, so aligning scenes and adding links made the list of articles to review grow. A change to what the article says still sends them back.
-- The review now points out two more kinds of article, once each: an article whose text names another article (`lesson:<id>`) without linking to it, and an article that is one of the few of its kind in its topic, while another topic with a similar name consists mostly of articles of that kind.
+- The review now points out two more kinds of article, once each: an article whose text names another article (`lesson:<id>`) without linking to it, and an article whose kind makes up no more than half of its own topic, while another topic with a similar name holds most of the wiki's articles of that kind.
 - When shikii asks the agent to move an article to an existing topic, it lists the topics whose names share words with the article's scene first.
 - For a link to an article that is gone, shikii now says what became of that article (withdrawn, deleted or replaced), its title, and the article that replaced it.
 - `shikii nap` now shows how many articles wait for review because of their scene, kind or links, and tells the agent to continue until that number is zero. Before, the agent could not tell how many were left once the first full review of the wiki was finished.

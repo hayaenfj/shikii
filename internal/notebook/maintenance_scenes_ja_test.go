@@ -20,7 +20,7 @@ const (
 func japaneseTopics(t *testing.T, b Book, src string) map[string][]Page {
 	return topicWiki(t, b, src, []topicSpec{
 		{sceneVersion, map[string]int{"rule": 3, "history": 1}},
-		{sceneRecord, map[string]int{"history": 3}},
+		{sceneRecord, map[string]int{"history": 5}}, // five of the nine history articles of the wiki
 		{sceneRunTests, map[string]int{"rule": 2, "history": 3}},
 		{sceneDocument, map[string]int{"rule": 2}},
 		{sceneTests, map[string]int{"rule": 2}},
@@ -38,7 +38,7 @@ func TestJapaneseScenesOverlapByPairsOfCharacters(t *testing.T) {
 	if !ok || len(task.Scenes) != 6 || scenesOf(task)[0] != sceneRecord || scenesOf(task)[1] != sceneVersion {
 		t.Fatalf("the topics that share the word come first, the one that shares the ending of the scene too (the record topic) before the other: %v", scenesOf(task))
 	}
-	// the history article of the version topic: the record topic says the same thing and holds three history articles to its one
+	// the history article of the version topic: the record topic says the same thing and holds five history articles to its one
 	split, ok := taskOf(t, b, made[sceneVersion][3])
 	if !ok || !slices.Contains(split.Reasons, "scene-split") || scenesOf(split)[0] != sceneRecord {
 		t.Fatalf("a history article in one topic of a subject, with more history in the other: %+v", split)
@@ -166,5 +166,21 @@ func TestTwoTopicsThatEachHoldTheOthersMinorityAreNotToldToSwapThem(t *testing.T
 	})
 	if got := splitTitles(t, b); len(got) != 0 {
 		t.Fatalf("a rule of the howto topic would go to the rule topic and a howto of the rule topic to the howto topic, and neither is asked: %v", got)
+	}
+}
+
+// A few English scenes among Japanese ones: "when" and "using" are in two of the six topics, so the count of words keeps them, and they are
+// all the two scenes share. In English the other scenes are "when making a release", "when fixing a setting", "when writing a document" and
+// "when running an examination". The wiki keeps how-to articles in every topic, so the git topic is no place where they are gathered.
+func TestSceneSplitIsNotAskedForTwoEnglishScenesAmongJapaneseOnes(t *testing.T) {
+	specs := []topicSpec{
+		{"when using docker images", map[string]int{"rule": 3, "howto": 1}},
+		{"when using git hooks", map[string]int{"howto": 3}},
+	}
+	for _, scene := range []string{"\u30ea\u30ea\u30fc\u30b9\u3092\u4f5c\u308b\u6642", "\u8a2d\u5b9a\u3092\u76f4\u3059\u6642", "\u6587\u66f8\u3092\u66f8\u304f\u6642", "\u8a66\u9a13\u3092\u6d41\u3059\u6642"} {
+		specs = append(specs, topicSpec{scene, map[string]int{"rule": 2, "howto": 2}})
+	}
+	if split, scenes := howtoSplitOf(t, specs, "when using docker images"); split {
+		t.Fatalf("the topics share \"when\" and \"using\" only: %v", scenes)
 	}
 }

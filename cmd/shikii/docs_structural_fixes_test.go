@@ -107,7 +107,7 @@ func TestTheDocsSayWhenASaveSendsNeighboursBackAndWhatSceneSplitAndReplacedByCou
 	}{
 		{"../../skills/shikii/references/wiki.md", []string{
 			"at most half of the articles in its topic are of its kind",
-			"has more than half of its articles of that kind",
+			"has more than half of its articles of that kind, and holds more than half of the wiki's articles of that kind",
 			"remove the link when there is no `replaced_by`",
 			"`replaced_by` is always a live article",
 			"changes only its scene, kind, links, reason of change or sources does not send the articles linked with it, in either direction, back to review",
@@ -118,7 +118,7 @@ func TestTheDocsSayWhenASaveSendsNeighboursBackAndWhatSceneSplitAndReplacedByCou
 		}},
 		{"../../docs/guide.md", []string{
 			"at most half of the articles in the article's topic are of its kind",
-			"has more than half of its articles of that kind",
+			"has more than half of its articles of that kind and holds more than half of the wiki's articles of that kind",
 			"point the link at `replaced_by` (the live article that took the place of the old one; it is left out when none did)",
 			"so when a topic names the same situation, the scene is moved to that topic, in that topic's wording",
 			"sources different does not send the articles linked with it back to review (the ones that link to it and the ones it links to, one it was just linked to included)",
@@ -129,7 +129,7 @@ func TestTheDocsSayWhenASaveSendsNeighboursBackAndWhatSceneSplitAndReplacedByCou
 			"point the link at the article that replaced the old one",
 		}},
 		{"../../docs/guide.ja.md", []string{
-			"\u305d\u306e\u8a18\u4e8b\u3068\u540c\u3058\u7a2e\u985e\u306e\u8a18\u4e8b\u304c\u3001\u81ea\u5206\u306e\u30c6\u30fc\u30de\u3067\u306f\u534a\u5206\u4ee5\u4e0b\u306a\u306e\u306b\u3001\u540c\u3058\u7269\u3092\u6307\u3059\u5225\u306e\u30c6\u30fc\u30de\u3067\u306f\u534a\u5206\u3092\u8d85\u3048\u3066\u3044\u308b",
+			"\u305d\u306e\u8a18\u4e8b\u3068\u540c\u3058\u7a2e\u985e\u306e\u8a18\u4e8b\u304c\u3001\u81ea\u5206\u306e\u30c6\u30fc\u30de\u3067\u306f\u534a\u5206\u4ee5\u4e0b\u306a\u306e\u306b\u3001\u540c\u3058\u7269\u3092\u6307\u3059\u5225\u306e\u30c6\u30fc\u30de\u3067\u306f\u534a\u5206\u3092\u8d85\u3048\u3066\u3044\u308b\u3046\u3048\u3001wiki \u306e\u305d\u306e\u7a2e\u985e\u306e\u8a18\u4e8b\u306e\u534a\u5206\u3088\u308a\u591a\u304f\u304c\u305d\u306e\u30c6\u30fc\u30de\u306b\u96c6\u307e\u3063\u3066\u3044\u308b",
 			"`replaced_by` \u304c\u7121\u3051\u308c\u3070\u5916\u3057",
 			"\u540c\u3058\u5834\u9762\u306e\u30c6\u30fc\u30de\u304c\u3042\u308c\u3070\u305d\u306e\u30c6\u30fc\u30de\u306e\u66f8\u304d\u65b9\u306b\u305d\u308d\u3048\u307e\u3059",
 			"\u8a18\u4e8b\u3092 scene\u30fb\u7a2e\u985e\u30fb\u30ea\u30f3\u30af\u30fb\u5909\u66f4\u7406\u7531\u30fb\u51fa\u5178\u3060\u3051\u5909\u3048\u3066\u4fdd\u5b58\u3057\u76f4\u3057\u3066\u3082\u3001\u305d\u306e\u8a18\u4e8b\u3068\u7d50\u3070\u308c\u3066\u3044\u308b\u8a18\u4e8b(\u305d\u306e\u8a18\u4e8b\u306b\u30ea\u30f3\u30af\u3057\u3066\u3044\u308b\u8a18\u4e8b\u3068\u3001\u305d\u306e\u8a18\u4e8b\u304c\u30ea\u30f3\u30af\u3057\u3066\u3044\u308b\u8a18\u4e8b\u3002\u30ea\u30f3\u30af\u3092\u8db3\u3057\u305f\u76f8\u624b\u3082)\u306f\u898b\u76f4\u3057\u306b\u623b\u308a\u307e\u305b\u3093",
@@ -154,4 +154,65 @@ func TestTheDocsSayWhenASaveSendsNeighboursBackAndWhatSceneSplitAndReplacedByCou
 			}
 		}
 	}
+}
+
+// The release notes of 0.46.1 and the guide to recording say what the code does too, as the guide and wiki.md do: scene-split is asked
+// of an article whose kind is at most half of its own topic, while another topic holds more than half of the wiki's articles of that
+// kind (not "a few" of a kind and "mostly" made of it), and a reply names up to ten articles to read again, not every one. The older
+// sentences are gone from the section of 0.46.1 and from the guide to recording.
+func TestTheChangelogOf0461AndTheRecordingGuideSayWhatTheCodeDoes(t *testing.T) {
+	for _, c := range []struct {
+		path      string
+		has, gone []string
+	}{
+		{"../../CHANGELOG.md", []string{
+			"and an article whose kind makes up no more than half of its own topic, while another topic with a similar name holds most of the wiki's articles of that kind.",
+			"(up to 10 in one reply, with the number left)",
+		}, []string{
+			"one of the few",
+			"consists mostly",
+		}},
+		{"../../CHANGELOG_ja.md", []string{
+			"\u4eca\u3044\u308b\u30c6\u30fc\u30de\u3067\u306f\u540c\u3058\u7a2e\u985e\u306e\u8a18\u4e8b\u304c\u534a\u5206\u4ee5\u4e0b\u306a\u306e\u306b\u3001\u4f3c\u305f\u540d\u524d\u306e\u5225\u306e\u30c6\u30fc\u30de\u306b\u3001wiki \u306e\u305d\u306e\u7a2e\u985e\u306e\u8a18\u4e8b\u306e\u534a\u5206\u3088\u308a\u591a\u304f\u304c\u96c6\u307e\u3063\u3066\u3044\u308b\u8a18\u4e8b\u3067\u3059\u3002",
+			"(1 \u56de\u306e\u8fd4\u4e8b\u306b 10 \u4ef6\u307e\u3067",
+		}, []string{
+			"\u5c11\u6570",
+			"\u307b\u307c\u5360\u3081\u3089\u308c\u3066\u3044\u308b",
+		}},
+		{"../../skills/shikii/references/recording.md", []string{
+			"`article_query`, up to ten articles in one reply, and `next_action` opens with how many are left;",
+		}, []string{
+			"for every such article",
+		}},
+	} {
+		data, err := os.ReadFile(c.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(data)
+		if strings.HasPrefix(c.path, "../../CHANGELOG") {
+			text = changelogSection(t, text, "0.46.1")
+		}
+		for _, want := range c.has {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s lacks %q", c.path, want)
+			}
+		}
+		for _, old := range c.gone {
+			if strings.Contains(text, old) {
+				t.Errorf("%s still says %q", c.path, old)
+			}
+		}
+	}
+}
+
+// changelogSection is the section of a CHANGELOG that begins at the heading of the version, up to the next heading.
+func changelogSection(t *testing.T, text, version string) string {
+	t.Helper()
+	_, rest, ok := strings.Cut(text, "\n## "+version+" ")
+	if !ok {
+		t.Fatalf("no section for %s", version)
+	}
+	section, _, _ := strings.Cut(rest, "\n## ")
+	return section
 }

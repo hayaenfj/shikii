@@ -26,6 +26,7 @@ type topicScenes struct {
 	topics []topicGroup
 	terms  []map[string]int // for each topic, the terms of its scene that at most half of the topics share, with their weight
 	kinds  []map[string]int // for each topic, how many of its articles are of each kind
+	totals map[string]int   // for each kind, how many articles of it the topics hold in all
 }
 
 // sceneTerms are the terms of a scene as the search splits it, without the ones that carry no content (particles, hiragana only), each
@@ -63,13 +64,15 @@ func newTopicScenes(topics []topicGroup) topicScenes {
 		}
 	}
 	kinds := make([]map[string]int, len(topics))
+	totals := map[string]int{}
 	for i, t := range topics {
 		kinds[i] = map[string]int{}
 		for _, p := range t.pages {
 			kinds[i][p.Kind]++
+			totals[p.Kind]++
 		}
 	}
-	return topicScenes{topics: topics, terms: all, kinds: kinds}
+	return topicScenes{topics: topics, terms: all, kinds: kinds, totals: totals}
 }
 
 // overlapWith is how much of own (the terms of an article's scene) the topic i says: the weight of the distinctive terms they share.
@@ -157,6 +160,14 @@ func (ts topicScenes) collectionOf(i int, kind string) bool {
 	return ts.kinds[i][kind]*2 > len(ts.topics[i].pages)
 }
 
+// gathersTheKind reports whether topic i holds more than half of the articles of kind that the topics of the wiki hold: the wiki keeps that
+// kind of article there. The count of words that two scenes share can be fooled (a word most topics lack, however the scenes of a wiki
+// are phrased), so a topic is asked to take an article in only when it gathers the kind: in a wiki that keeps a kind in many topics, no
+// topic is where it belongs.
+func (ts topicScenes) gathersTheKind(i int, kind string) bool {
+	return ts.kinds[i][kind]*2 > ts.totals[kind]
+}
+
 // asks reports whether an article of kind in topic from is a candidate to move to topic to: the scenes of the two say the same thing in
 // the words that name something (at least sceneOverlapNeeded), the topic it would move to is a collection of the kind and holds more of
 // it, and the topic it is in is not a collection of the kind (the article is a minority there).
@@ -165,13 +176,14 @@ func (ts topicScenes) asks(from, to int, kind string) bool {
 		ts.nounOverlap(from, to) >= sceneOverlapNeeded
 }
 
-// splitsOf are the topics an article of kind in topic i is asked to move to (see asks), most overlap first and then the order of the
-// topics. Two topics that would each be asked to hand the other its minority (a rule of a how-to topic to the rule topic and a how-to
-// article of the rule topic to the how-to topic) are the collections of two kinds of one subject, and neither is asked.
+// splitsOf are the topics an article of kind in topic i is asked to move to (see asks) that gather the kind of the wiki (gathersTheKind),
+// most overlap first and then the order of the topics. Two topics that would each be asked to hand the other its minority (a rule of a
+// how-to topic to the rule topic and a how-to article of the rule topic to the how-to topic) are the collections of two kinds of one
+// subject, and neither is asked. That is decided by asks, before gathersTheKind, so the added condition only takes topics away.
 func (ts topicScenes) splitsOf(i int, kind string) []int {
 	out := []int{}
 	for j := range ts.topics {
-		if j == i || !ts.asks(i, j, kind) {
+		if j == i || !ts.asks(i, j, kind) || !ts.gathersTheKind(j, kind) {
 			continue
 		}
 		swap := false

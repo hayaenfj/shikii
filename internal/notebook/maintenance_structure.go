@@ -13,7 +13,7 @@ const (
 	reasonUnclassified   = "unclassified"    // a live article without a kind or a scene
 	reasonRelatedGone    = "related-gone"    // a live article that links to an article that is not live
 	reasonRelatedMissing = "related-missing" // a live article whose text names a live article (lesson:<id>) that its related does not hold
-	reasonSceneSplit     = "scene-split"     // a minority of its kind in a topic, while a topic that names the same things is mostly made of that kind (topicScenes.asks)
+	reasonSceneSplit     = "scene-split"     // a minority of its kind in a topic, while a topic that names the same things gathers the kind in the wiki (topicScenes.splitsOf)
 	maintenanceScenes    = 12                // how many topics a task names as the places to move an article to
 )
 

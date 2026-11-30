@@ -75,14 +75,14 @@ func TestAnArticleInATopicIsAskedToMoveWhenAnotherTopicOfTheSameSubjectHoldsMore
 	src := seed(t, b, 1)
 	made := topicWiki(t, b, src, []topicSpec{
 		{"when releasing a version", map[string]int{"rule": 2, "history": 1}},
-		{"when releasing version notes", map[string]int{"history": 3}},
+		{"when releasing version notes", map[string]int{"history": 5}}, // five of the nine history articles of the wiki
 		{"when writing docs", map[string]int{"rule": 2, "history": 3}},
 		{"when running tests", map[string]int{"rule": 2}},
 		{"when fixing bugs", map[string]int{"rule": 2}},
 	})
 	split := made["when releasing a version"][2] // the history article of the first topic
 	task, ok := taskOf(t, b, split)
-	if !ok || !slices.Contains(task.Reasons, "scene-split") || len(task.Scenes) == 0 || task.Scenes[0] != (SceneCount{Scene: "when releasing version notes", Count: 3}) {
+	if !ok || !slices.Contains(task.Reasons, "scene-split") || len(task.Scenes) == 0 || task.Scenes[0] != (SceneCount{Scene: "when releasing version notes", Count: 5}) {
 		t.Fatalf("a history article in a topic whose subject another topic has, with more history articles, is asked, with that topic first: %+v", task)
 	}
 	for name, p := range map[string]Page{
@@ -199,6 +199,67 @@ func TestSceneSplitIsAskedOnOneSharedIdentifierOrTwoSharedEnglishWords(t *testin
 				if !ok || !slices.Contains(task.Reasons, "scene-split") || len(task.Scenes) == 0 || task.Scenes[0].Scene != pair[1] {
 					t.Fatalf("%q and %q name the same things, and the other topic holds more how-to articles: %+v", pair[0], pair[1], task)
 				}
+			}
+		})
+	}
+}
+
+// howtoSplitOf builds the wiki and reports whether the maintenance of a how-to article of the topic from carries scene-split, and the
+// topics the task names.
+func howtoSplitOf(t *testing.T, specs []topicSpec, from string) (bool, []string) {
+	t.Helper()
+	b := Book{Root: t.TempDir(), Scope: "/work/project"}
+	src := seed(t, b, 1)
+	made := topicWiki(t, b, src, specs)
+	for _, p := range made[from] {
+		if p.Kind == "howto" {
+			task, ok := taskOf(t, b, p)
+			return ok && slices.Contains(task.Reasons, "scene-split"), scenesOf(task)
+		}
+	}
+	t.Fatalf("the topic %q holds no how-to article", from)
+	return false, nil
+}
+
+// The count of words can still be fooled by two scenes that share only how a scene is put (here "when" and "using", which most topics of a
+// wiki that phrases its scenes in many ways do not share, or which a few English scenes among Japanese ones do not). A topic is asked to
+// take an article in only when it is where the wiki gathers that kind: it holds more than half of the wiki's live articles of the kind.
+// In a wiki that keeps how-to articles in many topics, no one topic is that place.
+func TestSceneSplitIsNotAskedToATopicThatDoesNotGatherTheKindOfTheWiki(t *testing.T) {
+	specs := []topicSpec{
+		{"when using docker images", map[string]int{"rule": 3, "howto": 1}},
+		{"when using git hooks", map[string]int{"howto": 3}}, // three of the twelve how-to articles of the wiki
+	}
+	for _, scene := range []string{"before releasing", "before deploying", "after merging", "after tagging"} {
+		specs = append(specs, topicSpec{scene, map[string]int{"rule": 2, "howto": 2}})
+	}
+	if split, scenes := howtoSplitOf(t, specs, "when using docker images"); split {
+		t.Fatalf("the topics share \"when\" and \"using\" only, and the how-to articles of the wiki are in every topic: %v", scenes)
+	}
+}
+
+// Whatever the words, the topic an article is sent to holds more than half of the live articles of its kind in the wiki; exactly half is
+// not more. Here two scenes share two plain words and the other topic holds three how-to articles to one, and the rest of the wiki's how-to
+// articles decide.
+func TestSceneSplitIsAskedOnlyToTheTopicThatHoldsMoreThanHalfOfTheKindInTheWiki(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		elsewhere int // the how-to articles of the wiki outside the two topics
+		split     bool
+	}{
+		{"three of five", 1, true},
+		{"three of six is half", 2, false},
+		{"three of eight", 4, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			split, scenes := howtoSplitOf(t, []topicSpec{
+				{"when updating docker images", map[string]int{"rule": 3, "howto": 1}},
+				{"when scanning docker images", map[string]int{"howto": 3}},
+				{"when releasing", map[string]int{"rule": 2, "howto": tc.elsewhere}},
+				{"when deploying", map[string]int{"rule": 2}},
+			}, "when updating docker images")
+			if split != tc.split || (split && scenes[0] != "when scanning docker images") {
+				t.Fatalf("split %v (%v), want %v with the docker topic first", split, scenes, tc.split)
 			}
 		})
 	}
