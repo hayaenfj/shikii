@@ -129,7 +129,7 @@ func workArticleRef(w *workState, p notebook.Page) (string, error) {
 
 // A receipt-bearing preparation adds knowledge without replacing its nonce or
 // its earlier saves. Models and retrieval stay outside the session commit lock.
-func extendWork(root, scope string, req workRequest) (any, error) {
+func extendWork(root, scope string, req workRequest) (out any, err error) {
 	depth, err := preparationDepth(req.Reasoning)
 	if err != nil {
 		return nil, err
@@ -187,6 +187,9 @@ func extendWork(root, scope string, req workRequest) (any, error) {
 	if query == "" {
 		query = w.Query
 	}
+	// A refusal at the limit shows the prepare that goes on with the query in force, the one the work was started with when this call
+	// sent only a proposal or conditions, not the one this call sent.
+	defer func() { err = withPrepareForm(err, workRequest{Query: query}) }()
 	entries := []any{}
 	var sourceMaterial map[string]any
 	quoted := map[string]string{}

@@ -3,6 +3,7 @@ package notebook
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -223,7 +224,8 @@ func howtoSplitOf(t *testing.T, specs []topicSpec, from string) (bool, []string)
 
 // The count of words can still be fooled by two scenes that share only how a scene is put (here "when" and "using", which most topics of a
 // wiki that phrases its scenes in many ways do not share, or which a few English scenes among Japanese ones do not). A topic is asked to
-// take an article in only when it is where the wiki gathers that kind: it holds more than half of the wiki's live articles of the kind.
+// take an article in only when it is where the wiki gathers that kind: it holds more than half of the wiki's live articles of the kind (the
+// ones in a topic, alone in their scene and unclassified alike; see TestSceneSplitCountsEveryLiveArticleOfTheKindInTheWiki).
 // In a wiki that keeps how-to articles in many topics, no one topic is that place.
 func TestSceneSplitIsNotAskedToATopicThatDoesNotGatherTheKindOfTheWiki(t *testing.T) {
 	specs := []topicSpec{
@@ -261,6 +263,84 @@ func TestSceneSplitIsAskedOnlyToTheTopicThatHoldsMoreThanHalfOfTheKindInTheWiki(
 			if split != tc.split || (split && scenes[0] != "when scanning docker images") {
 				t.Fatalf("split %v (%v), want %v with the docker topic first", split, scenes, tc.split)
 			}
+		})
+	}
+}
+
+// withoutScene rewrites a live article to keep its kind and have no scene (the other half of what RewriteWithoutKindScene makes).
+func withoutScene(t *testing.T, b Book, id string) {
+	t.Helper()
+	p := currentOf(t, b, id)
+	p.Scene, p.Previous = "", ""
+	p.Revision = revision(p)
+	data, err := b.pageBytes(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := b.directory(false, "pages")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeFile(filepath.Join(dir, p.ID+".md"), data); err != nil {
+		t.Fatal(err)
+	}
+	if got := currentOf(t, b, id); got.Kind != p.Kind || got.Scene != "" {
+		t.Fatalf("the article keeps its kind and has no scene: %q %q", got.Kind, got.Scene)
+	}
+}
+
+// The wiki's articles of a kind are all its live articles of that kind, the ones that stand alone in their scene and the ones with a kind
+// and no scene as well as the ones in a topic; articles that are withdrawn, and ones that have no kind, are not. The docker topic holds
+// three of the four how-to articles that sit in topics, and the rest of the wiki decides whether that is more than half of them.
+func TestSceneSplitCountsEveryLiveArticleOfTheKindInTheWiki(t *testing.T) {
+	for _, tc := range []struct {
+		name                              string
+		alone, noScene, noKind, withdrawn int
+		split                             bool
+	}{
+		{name: "only the topics", split: true},
+		{name: "one how-to article alone in its scene: three of five", alone: 1, split: true},
+		{name: "two alone in their scenes: three of six is half", alone: 2},
+		{name: "four alone in their scenes: three of eight", alone: 4},
+		{name: "two with a kind and no scene: three of six is half", noScene: 2},
+		{name: "one alone and one with no scene: three of six is half", alone: 1, noScene: 1},
+		{name: "four with no kind are not how-to articles", noKind: 4, split: true},
+		{name: "four withdrawn how-to articles are not counted", withdrawn: 4, split: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := Book{Root: t.TempDir(), Scope: "/work/project"}
+			src := seed(t, b, 1)
+			made := topicWiki(t, b, src, []topicSpec{
+				{"when updating docker images", map[string]int{"rule": 3, "howto": 1}},
+				{"when scanning docker images", map[string]int{"howto": 3}},
+				{"when releasing", map[string]int{"rule": 2}},
+				{"when deploying", map[string]int{"rule": 2}},
+			})
+			for i := 0; i < tc.alone; i++ {
+				structureArticle(t, b, src, fmt.Sprintf("Lonely howto %d", i), "howto", fmt.Sprintf("when cleaning cache %d", i))
+			}
+			for i := 0; i < tc.noScene; i++ {
+				withoutScene(t, b, structureArticle(t, b, src, fmt.Sprintf("Sceneless howto %d", i), "howto", "when cleaning").ID)
+			}
+			for i := 0; i < tc.noKind; i++ {
+				if err := b.RewriteWithoutKindScene(structureArticle(t, b, src, fmt.Sprintf("Unfiled howto %d", i), "howto", "when cleaning").ID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for i := 0; i < tc.withdrawn; i++ {
+				withdraw(t, b, src, structureArticle(t, b, src, fmt.Sprintf("Withdrawn howto %d", i), "howto", "when releasing"))
+			}
+			for _, p := range made["when updating docker images"] {
+				if p.Kind != "howto" {
+					continue
+				}
+				task, ok := taskOf(t, b, p)
+				if got := ok && slices.Contains(task.Reasons, "scene-split"); got != tc.split {
+					t.Fatalf("scene-split %v (reasons %v), want %v", got, task.Reasons, tc.split)
+				}
+				return
+			}
+			t.Fatal("the docker topic holds no how-to article")
 		})
 	}
 }

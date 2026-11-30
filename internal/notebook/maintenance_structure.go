@@ -56,7 +56,7 @@ func addStructure(tasks []MaintenanceTask, pages, all []Page, retired map[string
 		stored[p.ID] = p
 	}
 	topics, alone, unclassified := groupTopics(live)
-	scenes := newTopicScenes(topics)
+	scenes := newTopicScenes(topics, alone, unclassified)
 	idsOf := func(group []Page) map[string]bool {
 		ids := make(map[string]bool, len(group))
 		for _, p := range group {

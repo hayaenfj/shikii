@@ -426,6 +426,9 @@ func runWork(root, scope, operation string, req workRequest) (any, error) {
 	switch operation {
 	case "prepare":
 		out, err := prepareWork(root, scope, req)
+		if req.Receipt != "" {
+			return out, err // extendWork has shown the prepare that goes on, with the query in force
+		}
 		return out, withPrepareForm(err, req)
 	case "record":
 		return recordWork(root, scope, req)

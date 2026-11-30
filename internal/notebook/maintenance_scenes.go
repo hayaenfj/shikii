@@ -1,6 +1,7 @@
 package notebook
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -26,7 +27,7 @@ type topicScenes struct {
 	topics []topicGroup
 	terms  []map[string]int // for each topic, the terms of its scene that at most half of the topics share, with their weight
 	kinds  []map[string]int // for each topic, how many of its articles are of each kind
-	totals map[string]int   // for each kind, how many articles of it the topics hold in all
+	totals map[string]int   // for each kind, how many live articles of it the wiki holds: the ones in the topics, alone in their scene, and unclassified
 }
 
 // sceneTerms are the terms of a scene as the search splits it, without the ones that carry no content (particles, hiragana only), each
@@ -47,7 +48,9 @@ func sceneTerms(scene string) map[string]int {
 	return out
 }
 
-func newTopicScenes(topics []topicGroup) topicScenes {
+// newTopicScenes is the topics with their distinctive terms. topics, alone and unclassified are the three groups groupTopics makes of the
+// live articles, so the wiki's articles of a kind are counted over all three, as every live article is in exactly one of them.
+func newTopicScenes(topics []topicGroup, alone, unclassified []Page) topicScenes {
 	all := make([]map[string]int, len(topics))
 	have := map[string]int{}
 	for i, t := range topics {
@@ -71,6 +74,9 @@ func newTopicScenes(topics []topicGroup) topicScenes {
 			kinds[i][p.Kind]++
 			totals[p.Kind]++
 		}
+	}
+	for _, p := range slices.Concat(alone, unclassified) {
+		totals[p.Kind]++
 	}
 	return topicScenes{topics: topics, terms: all, kinds: kinds, totals: totals}
 }
@@ -160,7 +166,7 @@ func (ts topicScenes) collectionOf(i int, kind string) bool {
 	return ts.kinds[i][kind]*2 > len(ts.topics[i].pages)
 }
 
-// gathersTheKind reports whether topic i holds more than half of the articles of kind that the topics of the wiki hold: the wiki keeps that
+// gathersTheKind reports whether topic i holds more than half of the live articles of kind that the wiki holds (totals): the wiki keeps that
 // kind of article there. The count of words that two scenes share can be fooled (a word most topics lack, however the scenes of a wiki
 // are phrased), so a topic is asked to take an article in only when it gathers the kind: in a wiki that keeps a kind in many topics, no
 // topic is where it belongs.
