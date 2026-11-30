@@ -3,6 +3,7 @@ package notebook
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -117,5 +118,68 @@ func TestMaintenanceSelectedRelatedArticleMustBeReadable(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// The pages among a selection that have a review to record are all named at once. MaintenanceForPages names two, so asking for the rest
+// again (the way it was done) works the whole maintenance out once for every two pages; PendingForPages gives the same pages in one.
+func TestPendingForPagesNamesEveryPageThatWaitsNotTwo(t *testing.T) {
+	b, _ := structureWiki(t) // five articles, none of them reviewed
+	live, err := b.Live()
+	if err != nil || len(live) != 5 {
+		t.Fatal(live, err)
+	}
+	ids := []string{}
+	for _, p := range live {
+		ids = append(ids, p.ID)
+	}
+	named := func(tasks []MaintenanceTask) []string {
+		out := []string{}
+		for _, task := range tasks {
+			out = append(out, task.PageID)
+		}
+		slices.Sort(out)
+		return out
+	}
+	byTwos := func(ids []string) []string { // what asking again for the rest gives
+		out, rest := map[string]bool{}, slices.Clone(ids)
+		for len(rest) > 0 {
+			tasks, err := b.MaintenanceForPages(rest)
+			if err != nil || len(tasks) == 0 {
+				break
+			}
+			for _, task := range tasks {
+				out[task.PageID] = true
+			}
+			rest = slices.DeleteFunc(rest, func(id string) bool { return out[id] })
+		}
+		got := []string{}
+		for id := range out {
+			got = append(got, id)
+		}
+		slices.Sort(got)
+		return got
+	}
+	if two, err := b.MaintenanceForPages(ids); err != nil || len(two) != 2 {
+		t.Fatalf("precondition: the list of a maintenance call holds two tasks: %d, %v", len(two), err)
+	}
+	all, err := b.PendingForPages(ids)
+	if err != nil || !slices.Equal(named(all), byTwos(ids)) || len(all) != 5 {
+		t.Fatalf("all five pages wait, as asking again gives them: %v %v", named(all), err)
+	}
+	// two of them reviewed: three are left, and they are the ones asking again gives too
+	first, _ := b.MaintenanceForPages(ids)
+	for _, task := range first {
+		reviewNoChange(t, b, task)
+	}
+	left, err := b.PendingForPages(ids)
+	if err != nil || len(left) != 3 || !slices.Equal(named(left), byTwos(ids)) {
+		t.Fatalf("three pages are left, as asking again gives them: %v %v", named(left), err)
+	}
+	if none, err := b.PendingForPages(nil); err != nil || len(none) != 0 {
+		t.Fatalf("no page selected, no review to record: %v %v", none, err)
+	}
+	if _, err := b.PendingForPages([]string{"0123456789abcdef"}); err == nil {
+		t.Fatal("a page that is not in the wiki is refused, as MaintenanceForPages refuses it")
 	}
 }

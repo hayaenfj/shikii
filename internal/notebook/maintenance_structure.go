@@ -125,35 +125,45 @@ func addStructure(tasks []MaintenanceTask, pages, all []Page, retired map[string
 }
 
 // goneLinkOf says what the article id, which a related list names, is now when it is not a live article: not in the wiki (missing),
-// replaced (by the live article that replaces it when there is one), or withdrawn or deleted. It is false for a live article, and for one
-// whose sources are only broken (it is in stored and not gone or retired, but not in live).
+// replaced (by the live article that took its place, when there is one), or withdrawn or deleted. It is false for a live article, and for
+// one whose sources are only broken (it is in stored and not gone or retired, but not in live).
 func goneLinkOf(id string, stored, live map[string]Page, retired map[string]bool) (GoneLink, bool) {
 	p, exists := stored[id]
 	switch {
 	case !exists:
 		return GoneLink{ID: id, Status: "missing"}, true
 	case retired[id]:
-		link := GoneLink{ID: id, Status: "replaced", Title: p.Title}
-		for other := range stored {
-			if !slices.Contains(stored[other].Replaces, id) {
-				continue
-			}
-			if _, alive := live[other]; alive && (link.ReplacedBy == "" || other < link.ReplacedBy) {
-				link.ReplacedBy = other
-			}
-		}
-		if link.ReplacedBy == "" { // no live article replaces it: the first of the ones that do, so the answer does not change from one run to the next
-			for other := range stored {
-				if slices.Contains(stored[other].Replaces, id) && (link.ReplacedBy == "" || other < link.ReplacedBy) {
-					link.ReplacedBy = other
-				}
-			}
-		}
-		return link, true
+		return GoneLink{ID: id, Status: "replaced", Title: p.Title, ReplacedBy: liveReplacement(id, stored, live)}, true
 	case p.Gone():
 		return GoneLink{ID: id, Status: p.Status, Title: p.Title}, true
 	}
 	return GoneLink{}, false
+}
+
+// liveReplacement is the live article that took the place of id: one that replaces it, or else one that replaces an article that replaces
+// it, and so on (the nearest ones first, the smallest id of them, so the answer does not change from one run to the next). It is empty
+// when no live article took its place: an article that is itself withdrawn or replaced is no place to link to. Each article is looked at
+// once, so replacements that go round in a circle end the search.
+func liveReplacement(id string, stored, live map[string]Page) string {
+	seen, level := map[string]bool{id: true}, []string{id}
+	for len(level) > 0 {
+		next, best := []string{}, ""
+		for other, p := range stored {
+			if seen[other] || !slices.ContainsFunc(level, func(old string) bool { return slices.Contains(p.Replaces, old) }) {
+				continue
+			}
+			seen[other] = true
+			next = append(next, other)
+			if _, alive := live[other]; alive && (best == "" || other < best) {
+				best = other
+			}
+		}
+		if best != "" {
+			return best
+		}
+		level = next
+	}
+	return ""
 }
 
 // namedArticle matches lesson:<id> (the id is 16 lowercase hexadecimal digits, or a longer run, which is no article), with or without

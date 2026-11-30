@@ -51,23 +51,22 @@ func maintenanceRef(w *workState, task notebook.MaintenanceTask) string {
 	return ref
 }
 
-// pendingReview tells which of the pages still have a review to record, by asking the maintenance of now. The list of a maintenance
-// call holds two tasks, so the pages it names are taken out and the rest asked again until it names none.
+// maintenanceOfPages asks the maintenance of now which of the pages have a review to record, all of them in one working out. It is a
+// variable so that a test can count how many times the maintenance is worked out.
+var maintenanceOfPages = func(book notebook.Book, ids []string) ([]notebook.MaintenanceTask, error) {
+	return book.PendingForPages(ids)
+}
+
+// pendingReview tells which of the pages still have a review to record, by asking the maintenance of now once. (A maintenance call
+// names two tasks; asking for the rest again until it named none worked the whole maintenance out once for every two pages.)
 func (b *workRecordBatch) pendingReview(ids []string) (map[string]bool, error) {
 	pending := map[string]bool{}
-	rest := slices.Clone(ids)
-	for len(rest) > 0 {
-		tasks, err := b.book.MaintenanceForPages(rest)
-		if err != nil {
-			return nil, err
-		}
-		if len(tasks) == 0 {
-			break
-		}
-		for _, task := range tasks {
-			pending[task.PageID] = true
-		}
-		rest = slices.DeleteFunc(rest, func(id string) bool { return pending[id] })
+	tasks, err := maintenanceOfPages(b.book, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, task := range tasks {
+		pending[task.PageID] = true
 	}
 	return pending, nil
 }

@@ -189,16 +189,37 @@ func (b Book) OutcomeMaintenance(ids []string) ([]MaintenanceTask, error) {
 	return b.maintenance(ids, true)
 }
 
+// PendingForPages is the pages among ids that have a review to record, all of them: MaintenanceForPages names two at a time, and asking
+// again for the rest works the whole maintenance out again. The tasks are as the maintenance makes them, but not made ready to be
+// handed out (the evidence of a delivery is not expanded), so a caller reads which pages they are for.
+func (b Book) PendingForPages(ids []string) ([]MaintenanceTask, error) {
+	if len(ids) == 0 {
+		return []MaintenanceTask{}, nil
+	}
+	pending, _, err := b.scopedRead().pendingMaintenance(ids, false)
+	return pending, err
+}
+
 func (b Book) maintenance(ids []string, outcomesOnly bool) ([]MaintenanceTask, error) {
 	b = b.scopedRead()
-	pages, issues, err := b.pages()
+	pending, valid, err := b.pendingMaintenance(ids, outcomesOnly)
 	if err != nil {
 		return nil, err
+	}
+	return b.listMaintenance(pending, valid), nil
+}
+
+// pendingMaintenance is every task that has a reason to be reviewed now, in the order they are handed out, with the pages the tasks were
+// made of (those whose sources check out). b is bound to its namespace (scopedRead).
+func (b Book) pendingMaintenance(ids []string, outcomesOnly bool) ([]MaintenanceTask, []Page, error) {
+	pages, issues, err := b.pages()
+	if err != nil {
+		return nil, nil, err
 	}
 	if ids != nil && !outcomesOnly {
 		// Maintain also rejects unreadable pages: their relationships are unknown.
 		if len(issues) > 0 {
-			return nil, fmt.Errorf("wiki page %s is unreadable or changed; restore it or inspect wiki lint before reviewing", issues[0].Page)
+			return nil, nil, fmt.Errorf("wiki page %s is unreadable or changed; restore it or inspect wiki lint before reviewing", issues[0].Page)
 		}
 		known := map[string]Page{}
 		for _, p := range pages {
@@ -207,7 +228,7 @@ func (b Book) maintenance(ids []string, outcomesOnly bool) ([]MaintenanceTask, e
 		for _, id := range ids {
 			p, exists := known[id]
 			if !exists {
-				return nil, fmt.Errorf("selected page %s is missing; restore its current article before reviewing", id)
+				return nil, nil, fmt.Errorf("selected page %s is missing; restore its current article before reviewing", id)
 			}
 			if p.Gone() {
 				continue
@@ -222,24 +243,24 @@ func (b Book) maintenance(ids []string, outcomesOnly bool) ([]MaintenanceTask, e
 			for _, relatedID := range required {
 				related, exists := known[relatedID]
 				if !exists {
-					return nil, fmt.Errorf("related page %s is missing; restore it before reviewing page %s", relatedID, id)
+					return nil, nil, fmt.Errorf("related page %s is missing; restore it before reviewing page %s", relatedID, id)
 				}
 				if len(b.sourceIssues(related)) > 0 {
-					return nil, fmt.Errorf("page %s has unreadable or changed sources; restore them before reviewing page %s", relatedID, id)
+					return nil, nil, fmt.Errorf("page %s has unreadable or changed sources; restore them before reviewing page %s", relatedID, id)
 				}
 			}
 		}
 	}
 	if len(pages) == 0 {
-		return []MaintenanceTask{}, nil
+		return []MaintenanceTask{}, nil, nil
 	}
 	dir, err := b.directory(false, "pages")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	checkpoints, err := readCheckpoints(dir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	valid := []Page{}
 	for _, p := range pages {
@@ -250,7 +271,7 @@ func (b Book) maintenance(ids []string, outcomesOnly bool) ([]MaintenanceTask, e
 	pending := []MaintenanceTask{}
 	tasks, err := b.maintenanceTasks(valid)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, task := range tasks {
 		if ids != nil && !slices.Contains(ids, task.PageID) || outcomesOnly && task.OutcomeTotal == 0 {
@@ -294,6 +315,11 @@ func (b Book) maintenance(ids []string, outcomesOnly bool) ([]MaintenanceTask, e
 		}
 		return checkpoints[a.PageID].At.Before(checkpoints[b.PageID].At)
 	})
+	return pending, valid, nil
+}
+
+// listMaintenance is the tasks of pending that one answer carries.
+func (b Book) listMaintenance(pending []MaintenanceTask, valid []Page) []MaintenanceTask {
 	// The list carries two tasks. One saved source that can no longer be read must not hide every other task: a task
 	// whose report cannot be checked stays listed, with that report named as unreadable. Such a task cannot be reviewed
 	// until its sources are recovered, so while other work waits it takes at most one of the two places.
@@ -320,7 +346,7 @@ func (b Book) maintenance(ids []string, outcomesOnly bool) ([]MaintenanceTask, e
 			listed = append(listed, task)
 		}
 	}
-	return listed, nil
+	return listed
 }
 
 // settleDelivery drops the delivery assessments a recorded review already settled. They are kept across revisions, so an edit or the

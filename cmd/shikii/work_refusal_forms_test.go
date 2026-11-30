@@ -121,3 +121,59 @@ func TestTheIdsRefusalShowsThePrepareThatNeedsNoIds(t *testing.T) {
 		t.Fatalf("a long query is left for the agent to write: %v", err)
 	}
 }
+
+// The refusals repeat the query the agent sent, and JSON makes some characters longer (a control character is six bytes, a quote or a
+// backslash two), so a query that is short as sent can make a refusal that is long. The length that counts is the query as the form shows
+// it. Each query is sent to both refusals: the one for a call that gives only one id, and the one for a work at its limit.
+func TestARefusalThatShowsAPrepareStaysShortWhateverTheQueryIsMadeOf(t *testing.T) {
+	b, _ := loopBook(t)
+	for _, c := range []struct {
+		name     string
+		query    string
+		repeated bool // the form repeats the query (at most 100 bytes as JSON shows it), else it leaves the query for the agent to write
+		direct   bool // only the refusal built from the request, not the one a call reaches (the call's JSON replaces a byte that is not UTF-8)
+	}{
+		{"control characters, 100 of them", strings.Repeat("\x01", 100), false, false},
+		{"control characters, 96 bytes as JSON", strings.Repeat("\x01", 16), true, false},
+		{"control characters, 102 bytes as JSON", strings.Repeat("\x01", 17), false, false},
+		{"quotes, 100 bytes as JSON", strings.Repeat(`"`, 50), true, false},
+		{"quotes, 200 bytes as JSON", strings.Repeat(`"`, 100), false, false},
+		{"backslashes, 200 bytes as JSON", strings.Repeat(`\`, 100), false, false},
+		{"line separators between letters, 139 bytes as JSON", strings.Repeat("x\u2028", 20) + "x", false, false},
+		{"characters HTML would escape, left as they are", strings.Repeat("<&>", 33), true, false},
+		{"Japanese, 99 bytes", strings.Repeat("\u3042", 33), true, false},
+		{"bytes that are not UTF-8", strings.Repeat("\xff", 100), false, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			refusals := map[string]string{"limit": withPrepareForm(errWorkArticleLimit, workRequest{Query: c.query}).Error()}
+			if !c.direct {
+				_, err := workCall(t, b, "prepare", map[string]any{"session_id": "subagent", "query": c.query})
+				if err == nil {
+					t.Fatal("a session_id without a turn_id is refused")
+				}
+				refusals["ids"] = err.Error()
+			}
+			for which, refusal := range refusals {
+				if len(refusal) > refusalFormMax {
+					t.Errorf("the %s refusal is %d bytes, over %d: %.200s", which, len(refusal), refusalFormMax, refusal)
+				}
+				form := refusedObject(t, refusal)
+				want := "<topic words>"
+				if c.repeated {
+					want = c.query
+				}
+				if form["query"] != want {
+					t.Errorf("the %s refusal shows the query %q, want %q", which, form["query"], want)
+				}
+			}
+			if form := refusedObject(t, refusals["limit"]); !c.direct {
+				if form["request"] == "<the task>" {
+					form["request"] = "Check the form that was sent."
+				}
+				if v, err := workCall(t, b, "prepare", form); err != nil || v["receipt"] == nil {
+					t.Errorf("the prepare the limit refusal shows is accepted as shown once its task is written: %v %v", v, err)
+				}
+			}
+		})
+	}
+}

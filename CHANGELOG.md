@@ -4,22 +4,24 @@
 
 ## 0.46.1 — Reviewing the wiki's articles takes fewer steps
 
-These changes come from an agent's first full run of the memory nap (`shikii nap`) on 0.46.0. They concern the reviews the agent does; there is nothing for you to do.
+These changes come from an agent's first full run of the memory nap (`shikii nap`) on 0.46.0. They concern the reviews the agent does of the wiki's articles. Apart from the usual restart after an update, there is nothing for you to do.
+
+Three words used below: an article's "scene" is the short line saying which situation it is about, its "kind" is what sort of article it is (a rule, a how-to, a fact and so on), and a "topic" is a scene that two or more articles share.
 
 ### Changes
 
 - Changing only the scene, the kind or the links of an article no longer sends the reviewed articles that link to it back to review. In 0.46.0 every such change did, so aligning scenes and adding links made the list of articles to review grow. A change to what the article says still sends them back.
-- The review now points out two more kinds of article, once each: an article whose text names another article (`lesson:<id>`) without linking to it, and an article that sits in one topic while a topic with a similar name holds most of the articles of its kind.
+- The review now points out two more kinds of article, once each: an article whose text names another article (`lesson:<id>`) without linking to it, and an article that is one of the few of its kind in its topic, while another topic with a similar name consists mostly of articles of that kind.
 - When shikii asks the agent to move an article to an existing topic, it lists the topics whose names share words with the article's scene first.
 - For a link to an article that is gone, shikii now says what became of that article (withdrawn, deleted or replaced), its title, and the article that replaced it.
-- After the memory upgrade is complete, `shikii nap` shows how many articles still wait for review, and tells the agent to continue until that number is zero.
-- `shikii wiki classify` now records what it changed (the scene or kind before and after) in the article's history.
-- A search by words (`shikii wiki query <words>`) returns the first 20 articles, the total, and how to get the rest. It used to return every matching article at once.
+- `shikii nap` now shows how many articles wait for review because of their scene, kind or links, and tells the agent to continue until that number is zero. Before, the agent could not tell how many were left once the first full review of the wiki was finished.
+- When `shikii wiki classify` changes an article's scene or kind, it now records the value before and after in the article's history. Filling in a scene or kind that was empty records nothing new.
+- A search by words (`shikii wiki query <words>`) returns the first 20 matching articles, the total, and how to get the rest. It used to list far more in one reply.
 
 ### Fixes
 
-- Fixed a review being reported as finished while articles still had to be read again. When several reviewed articles changed during a review, shikii returned only two of them; it now returns all of them and keeps the review open until they are recorded.
-- Two refusals now show the next call to send: the one for a work context that has read 64 article versions, and the one for a call without the request's ids.
+- Fixed a review being reported as finished while articles still had to be read again. When several reviewed articles changed during a review, shikii returned only two of them; it now lists them (up to 10 in one reply, with the number left) and keeps the review open until they are recorded.
+- Two refusals now show the next call to send: the one shown when a single piece of work has read too many articles, and the one for a call that carries only one of the request's two ids.
 - The help of `shikii wiki patch` now says that it can replace an article's links.
 
 ### Before you update

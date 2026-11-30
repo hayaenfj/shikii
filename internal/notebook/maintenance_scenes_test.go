@@ -137,6 +137,28 @@ func TestSceneSplitIsNotAskedOnAWeakOverlapOrAnEqualCount(t *testing.T) {
 			t.Fatalf("the other topic holds as many history articles as this one: %+v", task)
 		}
 	})
+	// A plain English word of any length is one coincidence, like a pair of Han characters: only an identifier (a digit or an underscore in
+	// it) is worth two terms. "using" and "release" are not identifiers.
+	t.Run("one shared plain English word is no overlap, however long", func(t *testing.T) {
+		for _, pair := range [][2]string{{"when using docker images", "when using git hooks"}, {"when writing release notes", "when testing release scripts"}} {
+			b := Book{Root: t.TempDir(), Scope: "/work/project"}
+			src := seed(t, b, 1)
+			made := topicWiki(t, b, src, []topicSpec{
+				{pair[0], map[string]int{"rule": 3, "howto": 1}},
+				{pair[1], map[string]int{"howto": 3}},
+				{"when releasing", map[string]int{"rule": 2}},
+				{"when deploying", map[string]int{"rule": 2}},
+			})
+			for _, p := range made[pair[0]] {
+				if p.Kind != "howto" {
+					continue
+				}
+				if task, ok := taskOf(t, b, p); !ok || slices.Contains(task.Reasons, "scene-split") {
+					t.Fatalf("%q and %q share one plain word, which says nothing of their subject: %+v", pair[0], pair[1], task)
+				}
+			}
+		}
+	})
 	t.Run("a word that most topics have says nothing", func(t *testing.T) {
 		b := Book{Root: t.TempDir(), Scope: "/work/project"}
 		src := seed(t, b, 1)
@@ -150,6 +172,36 @@ func TestSceneSplitIsNotAskedOnAWeakOverlapOrAnEqualCount(t *testing.T) {
 			t.Fatalf("every topic says \"checking\" and \"the\", so they do not tie these two topics together: %+v", task)
 		}
 	})
+}
+
+// One shared identifier is enough: a word with a digit or an underscore in it (a version, a name in code) names one thing, and two
+// plain English words that two scenes share are enough too.
+func TestSceneSplitIsAskedOnOneSharedIdentifierOrTwoSharedEnglishWords(t *testing.T) {
+	for name, pair := range map[string][2]string{
+		"a word with a digit":       {"when migrating oauth2", "when testing oauth2"},
+		"a word with an underscore": {"when changing max_retries", "when testing max_retries"},
+		"two plain words":           {"when updating docker images", "when scanning docker images"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := Book{Root: t.TempDir(), Scope: "/work/project"}
+			src := seed(t, b, 1)
+			made := topicWiki(t, b, src, []topicSpec{
+				{pair[0], map[string]int{"rule": 3, "howto": 1}},
+				{pair[1], map[string]int{"howto": 3}},
+				{"when releasing", map[string]int{"rule": 2}},
+				{"when deploying", map[string]int{"rule": 2}},
+			})
+			for _, p := range made[pair[0]] {
+				if p.Kind != "howto" {
+					continue
+				}
+				task, ok := taskOf(t, b, p)
+				if !ok || !slices.Contains(task.Reasons, "scene-split") || len(task.Scenes) == 0 || task.Scenes[0].Scene != pair[1] {
+					t.Fatalf("%q and %q name the same things, and the other topic holds more how-to articles: %+v", pair[0], pair[1], task)
+				}
+			}
+		})
+	}
 }
 
 func TestSceneSplitIsNotPartOfTheKey(t *testing.T) {

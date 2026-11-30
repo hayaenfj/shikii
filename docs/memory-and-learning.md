@@ -141,9 +141,9 @@ This comparison is with the public description of the memory feature as checked 
 | 0.44.1 | A save is also compared with the text from before the agent started dropping lines, so small cuts cannot add up. An agent adds with a patch first, and shikii learns from those additions too. |
 | 0.44.2 | When a save to an article is refused, the refusal shows the patch to send instead, filled in for that article, and a wrongly written patch is told what is wrong. |
 | 0.45.0 | The replies and notices given to the agent stop repeating what they already say elsewhere, with nothing dropped. In Codex, the notice at the start of a session, the notice before a request and the memory nap arrive whole. |
-| 0.46.1 | Tidying articles no longer makes the review longer: a change to an article's scene, kind or links leaves the articles that link to it reviewed. The review gains two reasons, and its replies say what is left. |
-| 0.46.0 | The wiki has an index by topic that the agent is told about at the start of a session, articles that define one word, and the titles of linked articles in what the agent is given. Existing articles are brought into this shape as they are reviewed. |
 | 0.45.1 | The page opens quickly with hundreds of thousands of files below the work-record folders. `shikii wiki lint` reports garbled text in articles. |
+| 0.46.0 | The wiki has an index by topic that the agent is told about at the start of a session, articles that define one word, and the titles of linked articles in what the agent is given. Existing articles are brought into this shape as they are reviewed. |
+| 0.46.1 | A change to an article's scene, kind or links leaves the articles that link to it reviewed, so tidying articles sends far fewer of them back to review. The review gains two reasons, and its replies say what is left. |
 
 What was thought at each version is under "Looking back at each version" at the end. Details of each change are in the [changelog](../CHANGELOG.md), how to use shikii is in the [guide](guide.md), and how knowledge is handed over through MCP is in [MCP knowledge delivery](mcp-knowledge.md).
 

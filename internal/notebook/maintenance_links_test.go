@@ -99,6 +99,62 @@ func TestRelatedGoneSaysWhatEachLinkIsNow(t *testing.T) {
 	}
 }
 
+// replaced_by is where the link can point now: the live article that replaced the other end, or the live article that replaced that
+// one in turn. When no live article took its place there is none, and the link has to go: naming an article that is itself withdrawn or
+// replaced would send the review to link a dead end again.
+func TestRelatedGoneNamesTheLiveArticleThatTookThePlaceOrNone(t *testing.T) {
+	cases := map[string]struct {
+		change func(t *testing.T, b Book, src string, target Page) (replacedBy string)
+	}{
+		"the replacement was withdrawn": {func(t *testing.T, b Book, src string, target Page) string {
+			withdraw(t, b, src, replace(t, b, src, target, "when testing"))
+			return ""
+		}},
+		"the replacement was replaced in turn": {func(t *testing.T, b Book, src string, target Page) string {
+			second := replace(t, b, src, replace(t, b, src, target, "when testing"), "when testing")
+			return second.ID
+		}},
+		"the replacement was replaced twice": {func(t *testing.T, b Book, src string, target Page) string {
+			third := replace(t, b, src, replace(t, b, src, replace(t, b, src, target, "when testing"), "when testing"), "when testing")
+			return third.ID
+		}},
+		"the last replacement was withdrawn": {func(t *testing.T, b Book, src string, target Page) string {
+			withdraw(t, b, src, replace(t, b, src, replace(t, b, src, target, "when testing"), "when testing"))
+			return ""
+		}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			b, src := structureWiki(t)
+			target := structureArticle(t, b, src, "Link target", "rule", "when testing")
+			linking := structureArticle(t, b, src, "Links to the target", "rule", "when testing", target.ID)
+			settle(t, b)
+			want := c.change(t, b, src, target)
+			got := relatedGoneOf(t, b, linking)
+			if len(got) != 1 || got[0] != (GoneLink{ID: target.ID, Status: "replaced", Title: target.Title, ReplacedBy: want}) {
+				t.Fatalf("the link is to an article that was replaced, and replaced_by is %q: %+v", want, got)
+			}
+		})
+	}
+}
+
+// Replacements that go round in a circle (a wiki written by hand can hold them; a save refuses them) end the search, and name none.
+func TestGoneLinkOfStopsWhenReplacementsGoRoundInACircle(t *testing.T) {
+	a, bb, c := "aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb", "cccccccccccccccc"
+	stored := map[string]Page{a: {ID: a, Replaces: []string{c}}, bb: {ID: bb, Replaces: []string{a}}, c: {ID: c, Replaces: []string{bb}}}
+	retired := map[string]bool{a: true, bb: true, c: true}
+	link, gone := goneLinkOf(a, stored, map[string]Page{}, retired)
+	if !gone || link.Status != "replaced" || link.ReplacedBy != "" {
+		t.Fatalf("no live article in the circle: %+v", link)
+	}
+	live := "dddddddddddddddd"
+	stored[live] = Page{ID: live, Replaces: []string{c}}
+	link, _ = goneLinkOf(a, stored, map[string]Page{live: stored[live]}, retired)
+	if link.ReplacedBy != live {
+		t.Fatalf("the live article that took the place of the circle is found: %+v", link)
+	}
+}
+
 func TestAnArticleThatNamesAnotherIsAskedToLinkIt(t *testing.T) {
 	named := func(t *testing.T, b Book, src string) (Page, Page) {
 		target := structureArticle(t, b, src, "Moved section", "rule", "when testing")

@@ -230,3 +230,30 @@ func TestAReviewRecordedWithTheNewRefLeavesTheListForGood(t *testing.T) {
 		t.Errorf("nothing is left to read again: %q, review_complete %v", next, after["review_complete"])
 	}
 }
+
+// The pages left to read again are checked for a review still to record by working out the maintenance once for all of them, not once
+// for every two: the cost of a record does not grow with the number of pages that are left. The test counts how many times the record
+// asks for the maintenance of the pages (maintenanceOfPages), for three pages and for six.
+func TestTheMaintenanceIsWorkedOutOnceForTheArticlesLeftToReadAgain(t *testing.T) {
+	asked := func(spokes int) (asks, stale int) {
+		f := newRereadFixture(t, spokes)
+		f.editHub(t)
+		original := maintenanceOfPages
+		maintenanceOfPages = func(book notebook.Book, ids []string) ([]notebook.MaintenanceTask, error) {
+			asks++
+			return original(book, ids)
+		}
+		defer func() { maintenanceOfPages = original }()
+		r := f.record(t, f.oldRefs())
+		return asks, len(reviewRefs(t, r))
+	}
+	for _, spokes := range []int{2, 5, 9} {
+		asks, stale := asked(spokes)
+		if stale != spokes+1 {
+			t.Fatalf("every page of the batch is stale and comes back with a new ref: %d of %d", stale, spokes+1)
+		}
+		if asks != 1 {
+			t.Errorf("%d pages are left to read again and the maintenance was worked out %d times for them, not once", spokes+1, asks)
+		}
+	}
+}

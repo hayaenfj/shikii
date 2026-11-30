@@ -25,7 +25,13 @@ func structureArticle(t *testing.T, b Book, source, title, kind, scene string, r
 // structureWiki is a wiki with two topics: "when testing" (3 articles) and "when releasing" (2).
 func structureWiki(t *testing.T) (b Book, source string) {
 	t.Helper()
-	b = Book{Root: t.TempDir(), Scope: "/work/project"}
+	return structureWikiAt(t, "/work/project")
+}
+
+// structureWikiAt is structureWiki for a project at scope (a folder that exists, when an article watches a file in it).
+func structureWikiAt(t *testing.T, scope string) (b Book, source string) {
+	t.Helper()
+	b = Book{Root: t.TempDir(), Scope: scope}
 	source = seed(t, b, 1)
 	for i := 1; i <= 3; i++ {
 		structureArticle(t, b, source, fmt.Sprintf("Testing rule %d", i), "rule", "when testing")

@@ -13,7 +13,8 @@ import (
 // like any others: runWork adds the prepare that goes on (withPrepareForm).
 var errWorkArticleLimit = errors.New("this work has reached its 64 article-revision limit; prepare a new context")
 
-// prepareFormQueryMax is the longest query a refusal repeats in the form it shows; a longer one is left for the agent to write.
+// prepareFormQueryMax is the longest query a refusal repeats in the form it shows, counted as the form shows it (JSON writes a control
+// character in six bytes and a quote in two, so the length as sent says little); a longer one is left for the agent to write.
 const prepareFormQueryMax = 100
 
 // upgradeRequest is the task a refusal writes into the prepare that goes on with the memory upgrade.
@@ -31,15 +32,18 @@ func prepareForm(query string, goOn bool) string {
 		if goOn {
 			form["query"] = "memory-upgrade"
 		}
-	case query == "" || len(query) > prepareFormQueryMax:
+	case query == "" || len(formJSON(query))-2 > prepareFormQueryMax: // the two quotes around the text are not the query
 		form["query"] = "<topic words>"
 	}
+	return formJSON(form)
+}
+
+// formJSON is v (a string, or a map of strings) as JSON, as a refusal shows it.
+func formJSON(v any) string {
 	var out bytes.Buffer
 	enc := json.NewEncoder(&out)
 	enc.SetEscapeHTML(false) // "<the task>" stays as it reads
-	if err := enc.Encode(form); err != nil {
-		return `{"query":"<topic words>","request":"<the task>"}`
-	}
+	_ = enc.Encode(v)        // a string and a map of strings always encode
 	return strings.TrimSpace(out.String())
 }
 

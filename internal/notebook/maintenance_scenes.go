@@ -2,6 +2,7 @@ package notebook
 
 import (
 	"sort"
+	"strings"
 	"unicode"
 )
 
@@ -14,8 +15,8 @@ import (
 // counted over the topics of the wiki at hand, not listed: another wiki, another language, another way of phrasing a scene, the same rule.
 const (
 	// sceneOverlapNeeded is the overlap below which two scenes are not said to be about the same thing: a single shared term of the
-	// ordinary kind (one pair of Han characters, one short word) is a coincidence as often as not, so scene-split asks for at least two of
-	// them, or one identifier (a long word of letters and digits, which weighs identifierWeight).
+	// ordinary kind (one pair of Han characters, one English word, however long) is a coincidence as often as not, so scene-split asks for
+	// at least two of them, or one identifier (a word with a digit or an underscore in it, which weighs identifierWeight).
 	sceneOverlapNeeded = 2
 	identifierWeight   = 2
 )
@@ -28,7 +29,9 @@ type topicScenes struct {
 }
 
 // sceneTerms are the terms of a scene as the search splits it, without the ones that carry no content (particles, hiragana only), each
-// with its weight: an identifier says more than a pair of characters.
+// with its weight: an identifier says more than a pair of characters or an English word. The search calls every long word of letters
+// and digits an identifier, but a scene is a sentence, and "using" or "release" in it is a plain word, so here only a word with a digit
+// or an underscore in it is one (a version, a name in code).
 func sceneTerms(scene string) map[string]int {
 	out := map[string]int{}
 	for term := range searchTerms(scene) {
@@ -36,7 +39,7 @@ func sceneTerms(scene string) map[string]int {
 			continue
 		}
 		out[term] = 1
-		if isIdentifierTerm(term) {
+		if isIdentifierTerm(term) && strings.ContainsFunc(term, func(r rune) bool { return r == '_' || unicode.IsDigit(r) }) {
 			out[term] = identifierWeight
 		}
 	}

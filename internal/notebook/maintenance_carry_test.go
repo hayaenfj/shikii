@@ -22,7 +22,13 @@ type carryWiki struct {
 
 func newCarryWiki(t *testing.T) carryWiki {
 	t.Helper()
-	b, src := structureWiki(t)
+	return newCarryWikiAt(t, "/work/project")
+}
+
+// newCarryWikiAt is newCarryWiki for a project at scope (a folder that exists, when the hub watches a file in it).
+func newCarryWikiAt(t *testing.T, scope string) carryWiki {
+	t.Helper()
+	b, src := structureWikiAt(t, scope)
 	hub := structureArticle(t, b, src, "Hub rule", "rule", "when testing")
 	w := carryWiki{b: b, src: src, hub: hub}
 	w.linked = []Page{
@@ -158,6 +164,46 @@ func TestChangingTheTextBringsTheLinkedArticlesBack(t *testing.T) {
 		}
 		if got := pendingAmong(t, w.b, w.neighbours()...); len(got) != 3 {
 			t.Fatalf("a save that changes the text too is not carried: %v", got)
+		}
+	})
+}
+
+// What an article cites and what it watches are read by the articles around it too. A save that changes only them (not the text, not
+// the scene) still sends the linked articles back to review, whichever way it comes in: a patch of the passages, an ingest that names
+// the files to watch.
+func TestChangingThePassagesOrTheWatchedFilesBringsTheLinkedArticlesBack(t *testing.T) {
+	t.Run("the passages of a patch", func(t *testing.T) {
+		w := newCarryWiki(t)
+		body := "The hub holds when the model starts."
+		if _, err := w.b.Patch(Patch{ID: w.hub.ID, Revision: w.hub.Revision, Sources: []string{w.src}, ChangeReason: "the text", Edits: []TextEdit{{Field: "body", After: body}}}); err != nil {
+			t.Fatal(err)
+		}
+		settle(t, w.b)
+		hub := currentOf(t, w.b, w.hub.ID)
+		passages := []KnowledgePassage{{Role: "current", Quote: body, Conditions: "when the model starts", Reason: "the body says so"}}
+		if _, err := w.b.Patch(Patch{ID: hub.ID, Revision: hub.Revision, Sources: []string{w.src}, ChangeReason: "the passage", Passages: &passages}); err != nil {
+			t.Fatal(err)
+		}
+		if got := pendingAmong(t, w.b, w.neighbours()...); len(got) != 3 {
+			t.Fatalf("a hub that now cites a passage is read again by the articles that link to it: %v", got)
+		}
+	})
+	t.Run("the files an ingest watches", func(t *testing.T) {
+		scope := t.TempDir()
+		if err := os.WriteFile(filepath.Join(scope, "routing.txt"), []byte("tenant-one"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		w := newCarryWikiAt(t, scope)
+		d := draft(w.src, w.hub.Title)
+		d.ID, d.Kind, d.Scene, d.Watch = w.hub.ID, "rule", "when testing", &[]string{"routing.txt"}
+		if _, err := w.b.Ingest(d); err != nil {
+			t.Fatal(err)
+		}
+		if got := currentOf(t, w.b, w.hub.ID); len(got.Premises) != 1 {
+			t.Fatalf("precondition: the hub watches the file now: %+v", got.Premises)
+		}
+		if got := pendingAmong(t, w.b, w.neighbours()...); len(got) != 3 {
+			t.Fatalf("a hub that now watches a file is read again by the articles that link to it: %v", got)
 		}
 	})
 }
