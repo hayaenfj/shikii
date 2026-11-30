@@ -14,10 +14,11 @@ What grows is the project, not the model, so its knowledge remains when you chan
 [![Tests](https://img.shields.io/badge/tests-3070%20go%20tests%20%2B%20CI-00ADD8?style=flat-square)](.github/workflows/test.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue?style=flat-square)](LICENSE)
 [![Status](https://img.shields.io/badge/status-prototype-orange?style=flat-square)](docs/decision-ops-framework.md)
-[![Version](https://img.shields.io/badge/version-0.45.1-00ADD8?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.46.0-00ADD8?style=flat-square)](CHANGELOG.md)
 
 **Recent versions**
 
+- **0.46**: The wiki gets an index by topic, and at the start of a session the agent is told which topics the project already has articles on and where the index is. An article can define one word of the project, and it reaches the agent whenever that word appears in a request, however long the request is. Each article shikii gives the agent names the articles linked to it. Existing wikis are brought into this shape a few articles at a time, as the agent reviews them.
 - **0.45**: shikii sends the agent less text: the replies and notices no longer repeat what they already say elsewhere, and nothing they said is dropped. In Codex, the notice at the start of a session and the memory nap now arrive in projects with many records, and the notice before a request is no longer cut off in projects written mostly in Japanese. From 0.45.1 the page opens quickly in a project with hundreds of thousands of files below its work-record folders, and `shikii wiki lint` reports garbled text in wiki articles.
 - **0.44**: A save that would wipe out an article, when the agent meant only to add a few sentences, is refused. So is a run of saves that each cut a little, once together they would drop half or more of the text from before the cuts began, and the agent is told to add at the end with `shikii wiki patch` first; the refusal shows that patch, filled in for the article.
 - **0.42–0.43**: The memory nap (`shikii nap`). At most once a day, the agent reviews its memory: it rereads articles whose underlying files changed and adds the corrections of yours that the wiki missed. `shikii status` shows how many it caught.
@@ -132,7 +133,7 @@ export PATH="$HOME/.local/bin:$PATH"
 shikii hook install --yes
 ```
 
-Keep `~/.local/bin` on PATH in your shell settings, then initialize the projects you choose in step 3. To install a specific release, replace `@latest` in both commands with a tag such as `@v0.45.1`.
+Keep `~/.local/bin` on PATH in your shell settings, then initialize the projects you choose in step 3. To install a specific release, replace `@latest` in both commands with a tag such as `@v0.46.0`.
 
 If the hooks stop working after you upgrade Go or move the binary, run the installer command above again: the binary itself is often what is gone (with a Go version manager such as mise, a Go upgrade removes the per-version folder `go install` put it in). When `shikii` still runs, `shikii doctor` checks whether the hooks or the Codex registration point to a shikii that cannot run, and says how to fix it.
 
