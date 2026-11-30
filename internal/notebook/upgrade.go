@@ -171,7 +171,18 @@ func saveMemoryUpgrade(dir string, c memoryUpgradeCheckpoint) error {
 // The target inventory is fixed at the start of this shipped policy epoch.
 // Reviews are revision-checked by Maintain. Ordinary later writes do not start
 // another upgrade; regular maintenance still watches their current conditions.
-func (b Book) MemoryUpgrade() (MemoryUpgrade, error) {
+// While the upgrade is complete this reads only its checkpoint (the hook asks it on every request).
+func (b Book) MemoryUpgrade() (MemoryUpgrade, error) { return b.memoryUpgrade(false) }
+
+// MemoryUpgradeReview is MemoryUpgrade for an explicit request to review (the memory nap, the query memory-upgrade of a preparation). It is
+// the same, and it also hands back, as Tasks, the articles of the upgrade whose recorded review lacks a structural reason they have now
+// (scene-alone, unclassified, related-gone), at most one batch, after the articles that wait for the upgrade itself. A complete upgrade
+// stays complete (the same status, message and counts): it reads the wiki once more to find them, which the hook's own ask never does.
+// What is remembered is the recorded review's structure, the same record the usual maintenance reads: a review, from either side, settles
+// the reason for both.
+func (b Book) MemoryUpgradeReview() (MemoryUpgrade, error) { return b.memoryUpgrade(true) }
+
+func (b Book) memoryUpgrade(review bool) (MemoryUpgrade, error) {
 	b = b.scopedRead()
 	u := MemoryUpgrade{Epoch: MemoryUpgradeEpoch, Status: "upgrading", Message: "\u8a18\u61b6\u3092\u66f4\u65b0\u3057\u3066\u3044\u307e\u3059\u2026", Policy: MemoryUpgradePolicy}
 	dir, err := b.directory(true, "pages")
@@ -192,6 +203,11 @@ func (b Book) MemoryUpgrade() (MemoryUpgrade, error) {
 		u.Total, u.Withdrawn = len(c.Targets), len(c.Withdrawn)
 		u.Reviewed = u.Total - u.Withdrawn
 		u.Status, u.Message, u.Policy = "complete", upgradeCompletionMessage(u), ""
+		if review {
+			if err := b.addStructureReturns(&u, dir, c); err != nil {
+				return u, err
+			}
+		}
 		return u, nil
 	}
 	pages, issues, err := b.pages()
@@ -219,13 +235,7 @@ func (b Book) MemoryUpgrade() (MemoryUpgrade, error) {
 			return u, err
 		}
 	}
-	valid := []Page{}
-	for _, p := range pages {
-		if len(b.sourceIssues(p)) == 0 {
-			valid = append(valid, p)
-		}
-	}
-	tasks, err := b.maintenanceTasks(valid)
+	tasks, err := b.readableMaintenanceTasks(pages)
 	if err != nil {
 		return u, err
 	}
@@ -244,6 +254,7 @@ func (b Book) MemoryUpgrade() (MemoryUpgrade, error) {
 		return u, err
 	}
 	withdrawn := map[string]string{}
+	returned := []MaintenanceTask{} // reviewed for the upgrade, with a structural reason the recorded review lacks
 	for _, id := range ids {
 		p, live := inventory[id]
 		// Supersession is not a semantic review. Frozen targets retain their
@@ -264,7 +275,12 @@ func (b Book) MemoryUpgrade() (MemoryUpgrade, error) {
 		if task, ok := byID[id]; ok {
 			previous, seen := checkpoints[id]
 			if c.Reviews[id] == task.Key || seen && c.Reviews[id] == previous.Key && sameMaintenanceContent(previous, task) && !hasNewFeedback(task.FeedbackKeys, previous.FeedbackKeys) {
+				// Still reviewed for the upgrade (the progress does not go back); it comes back once for a structural reason its
+				// recorded review lacks, after the articles that wait for the upgrade.
 				u.Reviewed++
+				if hasNewStructure(task.structure, previous.Structure) {
+					returned = append(returned, task)
+				}
 				continue
 			}
 		}
@@ -275,9 +291,12 @@ func (b Book) MemoryUpgrade() (MemoryUpgrade, error) {
 			continue
 		}
 		if task, ok := byID[id]; ok && len(u.Tasks) < MemoryUpgradeBatch {
-			task.Reasons = append(append([]string{"memory-upgrade"}, task.Reasons...), task.structure...)
-			task.NextAction = MemoryUpgradePolicy
-			u.Tasks = append(u.Tasks, task)
+			u.Tasks = append(u.Tasks, upgradeTask(task))
+		}
+	}
+	for _, task := range returned {
+		if len(u.Tasks) < MemoryUpgradeBatch {
+			u.Tasks = append(u.Tasks, upgradeTask(task))
 		}
 	}
 	changed := !maps.Equal(c.Withdrawn, withdrawn)
@@ -288,6 +307,9 @@ func (b Book) MemoryUpgrade() (MemoryUpgrade, error) {
 			return u, err
 		}
 		u.Status, u.Message, u.Policy = "complete", upgradeCompletionMessage(u), ""
+		if len(u.Tasks) > 0 {
+			u.Policy = MemoryUpgradePolicy // the articles handed back are reviewed by it
+		}
 	} else {
 		if len(u.Tasks) == 0 && len(u.Blocked) > 0 {
 			u.Status = "blocked"
@@ -300,6 +322,44 @@ func (b Book) MemoryUpgrade() (MemoryUpgrade, error) {
 		}
 	}
 	return u, nil
+}
+
+// upgradeTask is the maintenance task of an article as the upgrade hands it out: the reasons it has, the upgrade first, and the policy.
+func upgradeTask(task MaintenanceTask) MaintenanceTask {
+	task.Reasons = append(append([]string{"memory-upgrade"}, task.Reasons...), task.structure...)
+	task.NextAction = MemoryUpgradePolicy
+	return task
+}
+
+// addStructureReturns gives a complete upgrade, as Tasks, the articles it targets that are live and whose recorded review lacks a
+// structural reason they have now, at most one batch, in the order of their ids (MemoryUpgradeReview). The upgrade's own counts and
+// status stay as they were.
+func (b Book) addStructureReturns(u *MemoryUpgrade, dir string, c memoryUpgradeCheckpoint) error {
+	pages, issues, err := b.pages()
+	if err != nil || len(issues) > 0 {
+		return errors.New("inspect wiki files before upgrading memory")
+	}
+	tasks, err := b.readableMaintenanceTasks(pages)
+	if err != nil {
+		return err
+	}
+	checkpoints, err := readCheckpoints(dir)
+	if err != nil {
+		return err
+	}
+	sort.Slice(tasks, func(i, j int) bool { return tasks[i].PageID < tasks[j].PageID })
+	for _, task := range tasks {
+		if len(u.Tasks) == MemoryUpgradeBatch {
+			break
+		}
+		if c.Targets[task.PageID] != "" && hasNewStructure(task.structure, checkpoints[task.PageID].Structure) {
+			u.Tasks = append(u.Tasks, upgradeTask(task))
+		}
+	}
+	if len(u.Tasks) > 0 {
+		u.Policy = MemoryUpgradePolicy
+	}
+	return nil
 }
 
 // Called while Maintain owns the wiki lock. A retry after a partial write must

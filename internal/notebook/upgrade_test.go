@@ -3,6 +3,7 @@ package notebook
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -156,5 +157,52 @@ func TestUpgradeCompletionMessageIsJapanese(t *testing.T) {
 	}
 	if got := upgradeCompletionMessage(MemoryUpgrade{Withdrawn: 1, Reviewed: 2}); got != "\u8a18\u61b6\u306e\u66f4\u65b0\u304c\u5b8c\u4e86\u3057\u307e\u3057\u305f\u3002\u524a\u9664\u5bfe\u8c61\u3092\u9664\u5916: 1 \u4ef6\u3001\u898b\u76f4\u3057: 2 \u4ef6\u3002" {
 		t.Fatal("completion with deleted targets must be Japanese:", got)
+	}
+}
+
+// While the upgrade is still running, an article that was reviewed for it and has a structural reason its recorded review lacks is
+// handed back too, after the articles that wait for the upgrade; the progress does not go back (it still counts as reviewed), and a
+// review that is recorded settles the reason.
+func TestRunningUpgradeHandsBackAReviewedArticleWithANewStructuralReasonAfterTheWaitingOnes(t *testing.T) {
+	b := Book{Root: t.TempDir(), Scope: "/project"}
+	src := seed(t, b, 1)
+	a := structureArticle(t, b, src, "Pair a", "rule", "when pairing")
+	partner := structureArticle(t, b, src, "Pair b", "rule", "when pairing")
+	c1 := structureArticle(t, b, src, "Shared c1", "rule", "when sharing")
+	c2 := structureArticle(t, b, src, "Shared c2", "rule", "when sharing")
+	u, err := b.MemoryUpgrade()
+	if err != nil || u.Total != 4 || len(u.Tasks) != 4 {
+		t.Fatalf("four articles wait: %+v %v", u, err)
+	}
+	for _, task := range u.Tasks {
+		if task.PageID == a.ID || task.PageID == partner.ID {
+			if _, err := b.Maintain(MaintenanceReview{PageID: task.PageID, Revision: task.Revision, Key: task.Key, Reason: "Checked the sources and the current policy."}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	withdraw(t, b, src, partner) // the article a is alone in its scene now, with the key it was reviewed with
+	u, err = b.MemoryUpgrade()
+	if err != nil || u.Status != "upgrading" || u.Total != 4 || u.Reviewed != 1 || u.Withdrawn != 1 {
+		t.Fatalf("the progress does not go back: %+v %v", u, err)
+	}
+	ids := []string{}
+	for _, task := range u.Tasks {
+		ids = append(ids, task.PageID)
+	}
+	waiting := []string{c1.ID, c2.ID}
+	slices.Sort(waiting)
+	if want := append(waiting, a.ID); !slices.Equal(ids, want) {
+		t.Fatalf("the two articles that wait come first, then the reviewed one with the new reason:\nwant %v\n got %v", want, ids)
+	}
+	last := u.Tasks[2]
+	if !slices.Equal(last.Reasons, []string{"memory-upgrade", "scene-alone"}) || last.NextAction != MemoryUpgradePolicy {
+		t.Fatalf("it carries the upgrade and the structural reason: %+v", last)
+	}
+	if _, err := b.Maintain(MaintenanceReview{PageID: last.PageID, Revision: last.Revision, Key: last.Key, Reason: "Read the article; its scene stays as it is."}); err != nil {
+		t.Fatal(err)
+	}
+	if u, err = b.MemoryUpgrade(); err != nil || len(u.Tasks) != 2 || u.Reviewed != 1 {
+		t.Fatalf("a recorded review settles the reason: %+v %v", u, err)
 	}
 }

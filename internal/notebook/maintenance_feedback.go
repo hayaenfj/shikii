@@ -10,6 +10,18 @@ import (
 	"github.com/hayaenfj/shikii/internal/store"
 )
 
+// readableMaintenanceTasks is maintenanceTasks of the pages whose sources check out: the pages the query and Maintain compute their keys
+// over (a page whose related page lost its source could otherwise never be reviewed).
+func (b Book) readableMaintenanceTasks(pages []Page) ([]MaintenanceTask, error) {
+	valid := []Page{}
+	for _, p := range pages {
+		if len(b.sourceIssues(p)) == 0 {
+			valid = append(valid, p)
+		}
+	}
+	return b.maintenanceTasks(valid)
+}
+
 // Feedback asks the agent to inspect applicability and sources; it never edits a lesson or supplies a human truth.
 func (b Book) maintenanceTasks(pages []Page) ([]MaintenanceTask, error) {
 	tasks := maintenanceTasks(pages)
@@ -41,7 +53,7 @@ func (b Book) maintenanceTasks(pages []Page) ([]MaintenanceTask, error) {
 	if len(tasks) == 0 {
 		return tasks, nil
 	}
-	addStructure(tasks, pages, retired)
+	addStructure(tasks, pages, all, retired)
 	assessments, err := (store.Store{Dir: b.Root}).MemoryAssessments(b.Scope)
 	if err != nil {
 		return nil, err

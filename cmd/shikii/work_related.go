@@ -1,6 +1,8 @@
 package main
 
 import (
+	"slices"
+
 	"github.com/hayaenfj/shikii/internal/notebook"
 )
 
@@ -18,7 +20,7 @@ type relatedArticle struct {
 // related_articles, when they are live: not withdrawn or deleted, not replaced, with their sources intact (Book.LiveWhere, which the
 // search uses too), whatever their kind. At most relatedArticlesMax, and an entry with no live link has no key. links says, by the
 // ref of each entry, the ids its article names. One read of the wiki serves every entry. limitWorkPreparation leaves the key out
-// before any text of an entry (lightenKnowledge), so the links never cost a summary or a condition.
+// before it shortens any entry (dropKnowledgeLinks), so the links never cost the text, a summary or a condition of an article.
 func attachRelatedArticles(book notebook.Book, entries []any, links map[string][]string) error {
 	wanted := map[string]bool{}
 	for _, ids := range links {
@@ -62,4 +64,26 @@ func attachRelatedArticles(book notebook.Book, entries []any, links map[string][
 		}
 	}
 	return nil
+}
+
+// dropKnowledgeLinks leaves the links of the entries (related_articles) out, the last entry first and one entry at a time, until fits
+// says the reply fits. fits is given the names output holds by then, omitted and, once a link has gone, omittedKnowledgeLinks (named
+// once); the links say where else to read, and what an article itself says is what the agent needs first, so this goes before any
+// entry loses its text. It returns the names and whether the reply fits. A reply whose entries name no link takes none of this (fits is
+// not asked, nothing is named); when the reply still does not fit with every link gone, the links stay out and the caller goes on.
+func dropKnowledgeLinks(entries []any, omitted []string, fits func([]string) bool) ([]string, bool) {
+	for i := len(entries) - 1; i >= 0; i-- {
+		e := entries[i].(map[string]any)
+		if _, named := e["related_articles"]; !named {
+			continue
+		}
+		delete(e, "related_articles")
+		if !slices.Contains(omitted, omittedKnowledgeLinks) {
+			omitted = append(omitted, omittedKnowledgeLinks)
+		}
+		if fits(omitted) {
+			return omitted, true
+		}
+	}
+	return omitted, false
 }

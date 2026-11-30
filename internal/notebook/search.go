@@ -286,7 +286,10 @@ func rankPagesWith(pages []Page, query string, recall bool, shared *pageTerms) (
 	// The request-side count for the automatic-delivery gate (runs of content words) does not depend on the page, so count it once before the loop (audit R4: performance)
 	queryText := searchText(query)
 	queryRunes := []rune(queryText)
-	rare := func(term string) bool { return len(docs) == 1 || frequency[term]*2 <= len(docs) }
+	// inHalfOrFewer: the term is in at most half of the pages. rare is that, and every term of a wiki of one page too (a page has nothing to be
+	// compared with there); the term path of a one-word title takes the plain count, so the only article of a wiki does not deliver its word.
+	inHalfOrFewer := func(term string) bool { return frequency[term]*2 <= len(docs) }
+	rare := func(term string) bool { return len(docs) == 1 || inHalfOrFewer(term) }
 	requestContent, rareRequest := map[string]bool{}, map[string]bool{}
 	for term := range terms {
 		if isContentTerm(term) {
@@ -369,7 +372,7 @@ func rankPagesWith(pages []Page, query string, recall bool, shared *pageTerms) (
 			}
 			// A term article (kind fact, titled by one word) whose word stands in the request is a candidate whatever the length of the request. It is
 			// compared by the same score as the others, and the one matched term it needs is the word itself (see search_term_article.go).
-			if termArticleStands(d.page, d.fields[0], queryText, rare) {
+			if termArticleStands(d.page, d.fields[0], queryText, inHalfOrFewer) {
 				coverage, minMatched = threshold, 1
 			}
 			if len(matched) < minMatched || coverage < threshold {

@@ -142,6 +142,21 @@ func TestRecallDoesNotDeliverATermArticleWhoseWordIsInMoreThanHalfTheWiki(t *tes
 	}
 }
 
+// A wiki of one article has nothing to compare the word with: the gate counts every term of a one-page wiki as rare, but the term path
+// needs the word in at most half of the pages, and a word in the only page is in all of them. With a second page that does not name the
+// word it is in one of two, which is exactly half, and the article is delivered.
+func TestRecallDoesNotDeliverATermArticleOfAOneArticleWiki(t *testing.T) {
+	request := termArticleRequest("在庫")
+	only := []Page{{ID: "term", Title: "在庫", Lesson: "その語の定義", AppliesTo: termArticleScene, Kind: "fact"}}
+	if termArticleDelivered(only, request) {
+		t.Error("the only article of the wiki is a term article, and its word, which is in every page, is delivered to a long request")
+	}
+	pair := append(only, Page{ID: "f3", Title: "画面の色", AppliesTo: "画面の色や幅を決める時", Kind: "rule"})
+	if !termArticleDelivered(pair, request) {
+		t.Error("a word in one page of two is in at most half of the pages, and its term article is not delivered")
+	}
+}
+
 // The path belongs to the automatic delivery only: a search by words (a wiki query) does not take the article for a long text,
 // and the explanation of the match names the title.
 func TestTermArticlePathIsOnlyForTheAutomaticDelivery(t *testing.T) {

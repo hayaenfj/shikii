@@ -43,13 +43,7 @@ func (b Book) BlockMemoryUpgrade(pageID, revision, key, reason string) error {
 	if err != nil || len(issues) > 0 {
 		return errors.New("cannot check the state of the page")
 	}
-	valid := []Page{}
-	for _, p := range pages {
-		if len(b.sourceIssues(p)) == 0 {
-			valid = append(valid, p)
-		}
-	}
-	tasks, err := b.maintenanceTasks(valid)
+	tasks, err := b.readableMaintenanceTasks(pages)
 	if err != nil {
 		return err
 	}

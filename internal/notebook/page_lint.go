@@ -95,7 +95,7 @@ func (b Book) Lint() (Report, error) {
 	expected := b.index(pages)
 	actual, err := readRegistry(filepath.Join(dir, "index.md"))
 	if err != nil || !bytes.Equal(actual, expected) {
-		if err := writeFile(filepath.Join(dir, "index.md"), expected); err != nil {
+		if err := writeIndex(dir, expected); err != nil {
 			return report, err
 		}
 		report.Repaired = append(report.Repaired, "index")

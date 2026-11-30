@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -247,8 +248,10 @@ func TestRelatedArticlesLeaveOutWhatIsNoLongerLiveAndStopAtFour(t *testing.T) {
 }
 
 // Under a bound that the reply does not fit, the links go before anything the article says: the last entries first, their
-// related_articles, and only then (a smaller bound) the summary and the conditions with the rest of the text. No entry holds its
-// links without its summary and conditions, at any bound, and output names the links that went.
+// related_articles, then (a smaller bound) the article page of an entry, which leaves its summary and conditions, and only then
+// (a smaller one still) those too. No entry holds its links once any entry has lost its article page, at any bound, and output names
+// the links that went. A short form (no article page, only the summary and the conditions) counts as text gone: the text of an
+// entry is its article page.
 func TestRelatedArticlesGoBeforeTheSummaryAndTheConditionsUnderABound(t *testing.T) {
 	b, source := loopBook(t)
 	links := []string{}
@@ -258,10 +261,11 @@ func TestRelatedArticlesGoBeforeTheSummaryAndTheConditionsUnderABound(t *testing
 	for i := 1; i <= 2; i++ {
 		loopPage(t, b, source, map[string]any{"title": fmt.Sprintf("Ledger approval rule %d", i), "lesson": strings.Repeat(fmt.Sprintf("Ask owner %d before the ledger is approved. ", i), 40), "applies_to": strings.Repeat(fmt.Sprintf("When ledger approval %d is checked. ", i), 27), "rationale": strings.Repeat(fmt.Sprintf("Owner %d approval was skipped once. ", i), 40), "kind": "rule", "body": strings.Repeat("Owner approval is required.\n\n", 200), "related": links})
 	}
+	fullSize, _, _, _ := ledgerSize(t, b, 64<<10)
 	seen := map[string]bool{}
-	// the bound that the reply fits as it is, and then the bounds from 16 KiB down to the smallest, where the reply has to be lightened
-	bounds := []int{40 << 10}
-	for bound := 16 << 10; bound >= workMinBudget; bound -= 512 {
+	// the bound that the reply fits as it is, and then the bounds from there down to the smallest, where the reply has to be lightened
+	bounds := []int{fullSize + 512}
+	for bound := fullSize; bound >= workMinBudget; bound -= 512 {
 		bounds = append(bounds, bound)
 	}
 	for _, bound := range bounds {
@@ -273,12 +277,14 @@ func TestRelatedArticlesGoBeforeTheSummaryAndTheConditionsUnderABound(t *testing
 		if len(entries) != 2 {
 			t.Fatalf("bound %d: the search supplies its two articles: %d", bound, len(entries))
 		}
-		withLinks, withoutText := 0, 0
+		withLinks, withoutArticle, withoutSummary := 0, 0, 0
 		for _, raw := range entries {
 			e := loopObject(t, raw)
-			// the text of an entry: its article page, or the summary and the conditions of its shortened form
-			if e["article"] == nil && (e["summary"] == nil || e["applies_to"] == nil) {
-				withoutText++
+			if e["article"] == nil {
+				withoutArticle++
+				if e["summary"] == nil || e["applies_to"] == nil {
+					withoutSummary++
+				}
 			}
 			if e["related_articles"] != nil {
 				withLinks++
@@ -287,29 +293,120 @@ func TestRelatedArticlesGoBeforeTheSummaryAndTheConditionsUnderABound(t *testing
 				}
 			}
 		}
-		if bound == 40<<10 && withLinks != 2 {
+		if bound == fullSize+512 && withLinks != 2 {
 			t.Fatalf("precondition: a reply that fits as it is names the links of both entries: %d", withLinks)
 		}
-		// no link outlasts a text: when any entry has lost its summary and conditions, no entry names its links
-		if withoutText > 0 && withLinks > 0 {
-			t.Fatalf("bound %d: %d entries lost their text while %d still name their links", bound, withoutText, withLinks)
+		// no link outlasts a text: when any entry has lost its article page, no entry names its links
+		if withoutArticle > 0 && withLinks > 0 {
+			t.Fatalf("bound %d: %d entries lost their article page while %d still name their links", bound, withoutArticle, withLinks)
 		}
 		if withLinks < 2 && !strings.Contains(fmt.Sprint(reply["output"]), "knowledge[].related_articles") {
 			t.Fatalf("bound %d: links went and output does not name them: %v", bound, reply["output"])
 		}
-		t.Logf("bound %d: entries %d, with links %d, without text %d", bound, len(entries), withLinks, withoutText)
+		t.Logf("bound %d: entries %d, with links %d, without article %d, without summary %d", bound, len(entries), withLinks, withoutArticle, withoutSummary)
 		switch {
-		case withLinks == 2 && withoutText == 0:
+		case withLinks == 2 && withoutArticle == 0:
 			seen["links and text"] = true
-		case withLinks < 2 && withoutText == 0:
+		case withLinks < 2 && withoutArticle == 0:
 			seen["links gone, text kept"] = true
-		case withoutText > 0:
-			seen["text gone"] = true
+		case withoutArticle > 0 && withoutSummary == 0:
+			seen["article page gone, summary kept"] = true
+		case withoutSummary > 0:
+			seen["summary gone"] = true
 		}
 	}
-	for _, stage := range []string{"links and text", "links gone, text kept", "text gone"} {
+	for _, stage := range []string{"links and text", "links gone, text kept", "article page gone, summary kept", "summary gone"} {
 		if !seen[stage] {
 			t.Errorf("the sweep of bounds never meets a reply with %s: the test does not see the order the links go in (%v)", stage, seen)
 		}
+	}
+}
+
+// linkedLedger is a wiki of two long "Ledger approval rule" articles that each link to the same four notes (long titles, so the links
+// weigh about 1.7 KB of a reply). The notes share none of the rule's words, so only the link brings them into a preparation.
+func linkedLedger(t *testing.T) (notebook.Book, []notebook.Page) {
+	t.Helper()
+	b, source := loopBook(t)
+	notes := []notebook.Page{}
+	ids := []string{}
+	for i := 1; i <= 4; i++ {
+		note := loopPage(t, b, source, map[string]any{"title": fmt.Sprintf("Quartz parser note %d %s", i, strings.Repeat("x", 150)), "lesson": "The quartz parser keeps its checks.", "applies_to": fmt.Sprintf("quartz parser %d", i), "kind": "howto", "body": "The parser note body."})
+		notes, ids = append(notes, note), append(ids, note.ID)
+	}
+	for i := 1; i <= 2; i++ {
+		loopPage(t, b, source, map[string]any{"title": fmt.Sprintf("Ledger approval rule %d", i), "lesson": "Ask owner before the ledger is approved.", "applies_to": "When ledger approval is checked.", "kind": "rule", "body": strings.Repeat("Owner approval is required.\n\n", 60), "related": ids})
+	}
+	return b, notes
+}
+
+// ledgerSize prepares the search for the two rules under max_bytes and reads how the reply stands: its size, how many entries still
+// carry their article page (the text), how many name their links, and what output says was left out.
+func ledgerSize(t *testing.T, b notebook.Book, bound int) (size, articles, withLinks int, output string) {
+	t.Helper()
+	reply, err := workCall(t, b, "prepare", map[string]any{"request": "Check the ledger approval.", "query": "Ledger approval rule", "max_bytes": bound})
+	if err != nil {
+		t.Fatalf("bound %d: %v", bound, err)
+	}
+	entries, _ := reply["knowledge"].([]any)
+	if len(entries) != 2 {
+		t.Fatalf("bound %d: the search supplies its two rules: %d", bound, len(entries))
+	}
+	for _, raw := range entries {
+		e := loopObject(t, raw)
+		if e["article"] != nil {
+			articles++
+		}
+		if e["related_articles"] != nil {
+			withLinks++
+		}
+	}
+	raw, _ := json.Marshal(reply)
+	return len(raw), articles, withLinks, fmt.Sprint(reply["output"])
+}
+
+// A reply that is over its bound by less than its links weigh loses its links and keeps the text of every article. The control is the
+// same wiki with the notes withdrawn (the rules keep their related ids, but none is live, so no entry names a link): wherever the
+// control keeps the text of both rules under a bound, the linked wiki keeps it too, and only its links go. Before, the first thing to go
+// was the article page of every entry (down to its summary), and the links stayed beside the short forms.
+func TestPreparationOverItsBoundByTheLinksLeavesOutTheLinksAndKeepsTheText(t *testing.T) {
+	b, notes := linkedLedger(t)
+	fullSize, fullArticles, fullLinks, _ := ledgerSize(t, b, 64<<10)
+	if fullArticles != 2 || fullLinks != 2 {
+		t.Fatalf("precondition: a reply that fits as it is carries two articles and two sets of links: %d, %d", fullArticles, fullLinks)
+	}
+	bounds := []int{}
+	for bound := fullSize + 200; bound >= fullSize-3000; bound -= 64 {
+		bounds = append(bounds, bound)
+	}
+	type stand struct{ size, articles, withLinks int }
+	linked := map[int]stand{}
+	for _, bound := range bounds {
+		size, articles, withLinks, _ := ledgerSize(t, b, bound)
+		linked[bound] = stand{size, articles, withLinks}
+	}
+	for _, note := range notes {
+		if _, err := b.Withdraw(notebook.Withdrawal{ID: note.ID, Revision: note.Revision, Sources: []string{note.Sources[0].ID}, Reason: "the control wiki has no live link"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	linksOnly := 0
+	for _, bound := range bounds {
+		size, controlArticles, controlLinks, _ := ledgerSize(t, b, bound)
+		if controlLinks != 0 {
+			t.Fatalf("bound %d: the control names no link: %d", bound, controlLinks)
+		}
+		got := linked[bound]
+		if got.size > bound {
+			t.Errorf("bound %d: the linked reply is %d bytes, over its bound", bound, got.size)
+		}
+		if controlArticles == 2 && got.articles != 2 {
+			t.Errorf("bound %d: the same rules without links keep their text (%d bytes), but with links %d of 2 kept it (links on %d): the links must go first", bound, size, got.articles, got.withLinks)
+		}
+		if got.articles == 2 && got.withLinks < 2 {
+			linksOnly++
+		}
+	}
+	if linksOnly == 0 {
+		t.Errorf("the sweep of bounds never meets a reply that left its links out and kept the text of both articles: %v", linked)
 	}
 }

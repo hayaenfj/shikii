@@ -12,24 +12,9 @@ import (
 // each entry; a caller that wants every entry lightened passes a fits that is never true). A lesson first keeps its title beside its
 // references (a bare id tells an agent nothing about whether to read it), and loses the title too only when that still does not fit.
 // One lesson at a time: before, every lesson lost its text at once, and a reply could use half of its bound with all of them down to
-// their titles (audit of 0.31.0). It returns omitted with what it named.
+// their titles (audit of 0.31.0). It returns omitted with what it named. The links of the entries (related_articles) are already out
+// by then: dropKnowledgeLinks goes first, before any entry is shortened.
 func lightenKnowledge(entries []any, quoted map[string]string, omitted []string, fits func() bool) []string {
-	// The links an entry names (related_articles) go before any text of an entry: they say where else to read, and what the article itself
-	// says (its summary, its conditions, the rest of its text) is what the agent needs first. The last entries first, one at a time. A
-	// reply whose entries name no link takes none of this (no check, no name in omitted).
-	for i := len(entries) - 1; i >= 0; i-- {
-		e := entries[i].(map[string]any)
-		if _, named := e["related_articles"]; !named {
-			continue
-		}
-		delete(e, "related_articles")
-		if !slices.Contains(omitted, omittedKnowledgeLinks) {
-			omitted = append(omitted, omittedKnowledgeLinks)
-		}
-		if fits() {
-			return omitted
-		}
-	}
 	for _, keep := range []string{"title", ""} {
 		name := "knowledge[] text and summaries, the last entries first (each query reads its lesson whole)"
 		if keep == "" {

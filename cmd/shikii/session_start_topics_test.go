@@ -98,6 +98,35 @@ func TestSessionStartTellsTheTopicsOfTheWikiAndWhereToReadThem(t *testing.T) {
 	}
 }
 
+// A SessionStart that carries an agent_id (a subagent's or a child thread's) is not given the topics of the wiki or the path of index.md:
+// the topics are for the person's own session, as the notice of the memory nap is. It still gets the rules and the work record the
+// session start has always given it.
+func TestSessionStartWithAnAgentIDIsNotGivenTheTopics(t *testing.T) {
+	st, scope, _, draft, _ := memoryEffectFixture(t)
+	book := notebook.Book{Root: st.Dir, Scope: scope}
+	source := topicSource(t, book)
+	topicArticles(t, book, source, "when releasing", 3)
+	always := draft
+	always.ID, always.Title, always.Lesson, always.Kind, always.Scene, always.AppliesTo = "", "Visible text is Japanese", "Every visible sentence is written in Japanese.", "rule", "\u3044\u3064\u3082", "every request"
+	if _, err := book.Ingest(always); err != nil {
+		t.Fatal(err)
+	}
+	path := indexPathOf(t, st.Dir)
+	own := noticeContext(t, startSession(t, scope, nil))
+	if !strings.Contains(own, path) || !strings.Contains(own, "when releasing (3)") {
+		t.Fatalf("precondition: the person's own session start is given the topics:\n%s", own)
+	}
+	child := noticeContext(t, startSession(t, scope, map[string]any{"agent_id": "child-1", "agent_type": "general-purpose"}))
+	if !strings.Contains(child, "Every visible sentence is written in Japanese.") {
+		t.Fatalf("the start with an agent_id is still given the always rules:\n%s", child)
+	}
+	for _, not := range []string{path, "index.md", "when releasing", "topics of this project"} {
+		if strings.Contains(child, not) {
+			t.Fatalf("the start with an agent_id is given the topics (%q):\n%s", not, child)
+		}
+	}
+}
+
 // At most 12 scenes are named, the rest counted: of 13 scenes with two articles each (tied, so in the order of their letters) the 13th is
 // left out.
 func TestSessionStartNamesAtMostTwelveTopics(t *testing.T) {

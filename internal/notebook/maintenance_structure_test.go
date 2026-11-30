@@ -258,17 +258,53 @@ func TestMaintenanceStructureCountsOnlyLiveArticles(t *testing.T) {
 			t.Fatal("an article that is withdrawn is not reviewed, so it carries no structural reason")
 		}
 	})
-	t.Run("a link to an article whose source is gone is gone", func(t *testing.T) {
+	t.Run("a link to an article whose source is only broken is not gone", func(t *testing.T) {
+		// The article is not withdrawn, deleted or replaced: restoring its source brings it back, and until then the review of the
+		// article that links to it is refused for the source (MaintenanceForPages). Naming the link gone would send the agent to
+		// remove a link that is fine, and to a review that cannot be recorded.
 		b, src := structureWiki(t)
 		lostSource := seed(t, b, 2)
 		target := structureArticle(t, b, lostSource, "Link target lost", "rule", "when testing")
-		structureArticle(t, b, src, "Links to lost", "rule", "when testing", target.ID)
+		linking := structureArticle(t, b, src, "Links to lost", "rule", "when testing", target.ID)
 		settle(t, b)
 		removeSource(t, b, lostSource)
 		tasks, err := b.Maintenance()
-		if err != nil || len(tasks) != 1 || !slices.Contains(tasks[0].Reasons, "related-gone") || !slices.Equal(tasks[0].RelatedGone, []string{target.ID}) {
-			t.Fatalf("%+v %v", tasks, err)
+		if err != nil || len(tasks) != 1 || tasks[0].PageID != linking.ID || slices.Contains(tasks[0].Reasons, "related-gone") || tasks[0].RelatedGone != nil {
+			t.Fatalf("the link to an article whose source is broken is not related-gone: %+v %v", tasks, err)
 		}
+		if _, err := b.MaintenanceForPages([]string{linking.ID}); err == nil || !strings.Contains(err.Error(), "sources") {
+			t.Fatalf("the review is still refused, for the source the agent has to restore: %v", err)
+		}
+	})
+	t.Run("a link to an article that is missing from the wiki is gone, and removing the link makes the review recordable", func(t *testing.T) {
+		b, src := structureWiki(t)
+		target := structureArticle(t, b, src, "Link target missing", "rule", "when testing")
+		linking := structureArticle(t, b, src, "Links to missing", "rule", "when testing", target.ID)
+		settle(t, b)
+		dir, err := b.directory(false, "pages")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(filepath.Join(dir, target.ID+".md")); err != nil {
+			t.Fatal(err)
+		}
+		tasks, err := b.Maintenance()
+		if err != nil || len(tasks) != 1 || tasks[0].PageID != linking.ID || !slices.Contains(tasks[0].Reasons, "related-gone") || !slices.Equal(tasks[0].RelatedGone, []string{target.ID}) {
+			t.Fatalf("the link to an article that is not in the wiki is related-gone: %+v %v", tasks, err)
+		}
+		if _, err := b.MaintenanceForPages([]string{linking.ID}); err == nil || !strings.Contains(err.Error(), "is missing") {
+			t.Fatalf("the review is refused while the link leads to a page that is not there: %v", err)
+		}
+		// the agent removes the link first (wiki patch with related), and then the review can be recorded
+		none := []string{}
+		if _, err := b.Patch(Patch{ID: linking.ID, Revision: linking.Revision, Sources: []string{src}, ChangeReason: "the linked article is gone", Related: &none}); err != nil {
+			t.Fatal(err)
+		}
+		task, ok := taskOf(t, b, linking)
+		if !ok || slices.Contains(task.Reasons, "related-gone") {
+			t.Fatalf("after the link is removed the article is offered without related-gone: %+v", task)
+		}
+		reviewNoChange(t, b, task)
 	})
 }
 

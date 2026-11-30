@@ -14,11 +14,14 @@ const (
 
 // addStructure gives every task of a live article the structural reasons it has now, with what the review needs to fix them: the topics
 // of the wiki (Scenes, for scene-alone and unclassified) and the links that lead nowhere (RelatedGone). pages are the pages whose sources
-// check out and retired the ids another page replaces, so the live pages are the ones liveOf gives (not gone, not replaced, sources
-// intact) without reading the sources a second time. The topics and the lonely and unfiled articles are the ones groupTopics makes of
-// them, as the index does, so the index and the reasons never disagree. A wiki with no topic gives no scene-alone: with few articles every
-// one would stand alone. Tasks of articles that are not live (a retired article an upgrade still reviews) get nothing.
-func addStructure(tasks []MaintenanceTask, pages []Page, retired map[string]bool) {
+// check out, all every stored page, and retired the ids another page replaces, so the live pages are the ones liveOf gives (not gone, not
+// replaced, sources intact) without reading the sources a second time. The topics and the lonely and unfiled articles are the ones
+// groupTopics makes of them, as the index does, so the index and the reasons never disagree. A link leads nowhere when its article is
+// withdrawn, deleted, replaced or not in the wiki; an article that only has broken sources does not count (restoring the sources brings it
+// back, and the review is refused for them, so telling the agent to remove the link would send it to a review it cannot record). A wiki
+// with no topic gives no scene-alone: with few articles every one would stand alone. Tasks of articles that are not live (a retired
+// article an upgrade still reviews) get nothing.
+func addStructure(tasks []MaintenanceTask, pages, all []Page, retired map[string]bool) {
 	live := make([]Page, 0, len(pages))
 	byID := make(map[string]Page, len(pages))
 	for _, p := range pages {
@@ -26,6 +29,14 @@ func addStructure(tasks []MaintenanceTask, pages []Page, retired map[string]bool
 			live = append(live, p)
 			byID[p.ID] = p
 		}
+	}
+	stored := make(map[string]Page, len(all))
+	for _, p := range all {
+		stored[p.ID] = p
+	}
+	leadsNowhere := func(id string) bool {
+		p, exists := stored[id]
+		return !exists || p.Gone() || retired[id]
 	}
 	topics, alone, unclassified := groupTopics(live)
 	scenes := sceneCounts(topics)
@@ -54,7 +65,7 @@ func addStructure(tasks []MaintenanceTask, pages []Page, retired map[string]bool
 			task.Scenes = slices.Clone(scenes)
 		}
 		for _, id := range p.Related {
-			if _, linkLive := byID[id]; !linkLive && !slices.Contains(task.RelatedGone, id) {
+			if leadsNowhere(id) && !slices.Contains(task.RelatedGone, id) {
 				task.RelatedGone = append(task.RelatedGone, id)
 			}
 		}

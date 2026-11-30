@@ -83,9 +83,9 @@ func continuesWord(kind int, r rune) bool {
 }
 
 // termArticleStands reports whether p is a term article whose word stands in the request (text in the form searchText gives): of kind fact, titled by one word,
-// the word in the request as a word, and every term of the title rare in this wiki (rare is the gate's own test, so a word used all over the wiki does not deliver).
-// titleTerms are the terms of the title as the gate split them.
-func termArticleStands(p Page, titleTerms map[string]bool, text string, rare func(string) bool) bool {
+// the word in the request as a word, and every term of the title in at most half of the pages of this wiki (inHalfOrFewer says so, so a word used all over the wiki does not
+// deliver; the gate's rare is not used, because it counts every term of a wiki of one page as rare). titleTerms are the terms of the title as the gate split them.
+func termArticleStands(p Page, titleTerms map[string]bool, text string, inHalfOrFewer func(string) bool) bool {
 	if p.Kind != "fact" || len(titleTerms) == 0 {
 		return false
 	}
@@ -94,7 +94,7 @@ func termArticleStands(p Page, titleTerms map[string]bool, text string, rare fun
 		return false
 	}
 	for term := range titleTerms {
-		if !rare(term) {
+		if !inHalfOrFewer(term) {
 			return false
 		}
 	}

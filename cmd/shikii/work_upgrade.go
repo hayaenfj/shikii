@@ -36,7 +36,13 @@ func prepareMemoryUpgrade(book notebook.Book, w *workState, quoted map[string]st
 	if projectInitVersion(book.Root) == 0 {
 		return nil, nil, nil
 	}
-	u, err := book.MemoryUpgrade()
+	// Only an explicit request to review (the query memory-upgrade, which the memory nap sends the agent to) also gets the articles a
+	// complete upgrade hands back for a structural reason; every other preparation reads the checkpoint alone.
+	ask := book.MemoryUpgrade
+	if includeComplete {
+		ask = book.MemoryUpgradeReview
+	}
+	u, err := ask()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -76,7 +82,7 @@ func prepareMemoryUpgrade(book notebook.Book, w *workState, quoted map[string]st
 	value := map[string]any{"epoch": u.Epoch, "status": u.Status, "message": u.Message, "total": u.Total, "reviewed": u.Reviewed, "withdrawn": u.Withdrawn, "pages": pages, "unavailable_sources": u.Blocked, "unavailable_reasons": u.BlockedReasons, "policy": u.Policy}
 	if u.Status == "blocked" {
 		value["next_action"] = memoryUpgradeBlockedNext
-	} else if u.Status != "complete" {
+	} else if u.Status != "complete" || len(pages) > 0 {
 		value["next_action"] = memoryUpgradeNext
 	}
 	if w.Reasoning.Reading == nil {

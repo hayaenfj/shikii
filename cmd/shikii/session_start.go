@@ -49,7 +49,12 @@ func runSessionStart() error {
 		return err
 	}
 	record, section := newestWorkRecordSection(root)
-	topics := sessionTopicsOf(book)
+	// The topics of the wiki are for the person's own session, like the notice of the memory nap below: a start that carries an agent_id (a
+	// subagent's or a child thread's) is given the rules and the record, and the zero value of the topics says nothing.
+	topics := sessionTopics{}
+	if in.AgentID == "" {
+		topics = sessionTopicsOf(book)
+	}
 	brief := briefOf(rules, record, section, topics, hookBoundFor(""), 0)
 	// Codex shows 9,800 bytes whole, not Claude Code's 10,000 characters (hook_bound.go): a brief of Japanese rules is three times the
 	// bytes. The agent is asked about only when the brief and the notice could pass what Codex shows, which a brief of English rules and a

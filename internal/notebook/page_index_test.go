@@ -417,3 +417,150 @@ func TestTopicsGiveThePathOfTheIndexOnlyWhileItIsTheIndexTheArticlesMake(t *test
 		t.Fatalf("saving an article writes the index and the path comes back: %+v %v", got, err)
 	}
 }
+
+// Scenes that differ only in the spaces inside them (two spaces, an ideographic space) are one topic: the index has one heading, the
+// session start's counts have one entry, and a maintenance task offers one place to move an article to, all with the same name. The
+// scene of a saved article is not rewritten.
+func TestScenesThatDifferOnlyInSpaceAreOneTopicInTheIndexTheCountsAndTheMaintenance(t *testing.T) {
+	b := Book{Root: t.TempDir(), Scope: "/work/project"}
+	src := seed(t, b, 1)
+	scenes := []string{"when naming", "when naming", "when  naming", "when  naming", "when\u3000naming"}
+	for i, scene := range scenes {
+		indexArticle(t, b, src, fmt.Sprintf("Naming rule %d", i), "rule", scene)
+	}
+	lonely := indexArticle(t, b, src, "Lonely rule", "rule", "when lonely")
+	if headings := indexHeadings(readIndex(t, b)); !slices.Equal(headings, []string{"## when naming (5)", "## Other topics (1)"}) {
+		t.Fatalf("one heading for the spellings of a scene: %q\n%s", headings, readIndex(t, b))
+	}
+	got, err := b.Topics()
+	if want := []SceneCount{{Scene: "when naming", Count: 5}}; err != nil || !slices.Equal(got.Scenes, want) {
+		t.Fatalf("the counts of the session start have one entry: %+v %v", got, err)
+	}
+	task, ok := taskOf(t, b, lonely)
+	if want := []SceneCount{{Scene: "when naming", Count: 5}}; !ok || !slices.Equal(task.Scenes, want) {
+		t.Fatalf("a maintenance task offers the one topic: %+v", task)
+	}
+	stored, err := b.Query("lesson:" + lonely.ID)
+	if err != nil || len(stored.Lessons) != 1 {
+		t.Fatal(err)
+	}
+	for _, p := range live(t, b) {
+		if strings.HasPrefix(p.Title, "Naming rule") && !slices.Contains(scenes, p.Scene) {
+			t.Fatalf("the scene of a saved article is kept as written: %q", p.Scene)
+		}
+	}
+}
+
+func live(t *testing.T, b Book) []Page {
+	t.Helper()
+	pages, err := b.Live()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pages
+}
+
+// A scene and a title are text of one line, not Markdown: what could start raw HTML, end the link text, or open a code span that reaches
+// from the title over the link to the scene (backslash, square brackets, backtick, a less-than sign) is escaped alike in a heading, in
+// the title of a line and in the scene of a line of Other topics. The same articles give the same bytes.
+func TestTheIndexEscapesTheSceneAndTheTitleTheSameWay(t *testing.T) {
+	b := Book{Root: t.TempDir(), Scope: "/work/project"}
+	src := seed(t, b, 1)
+	odd := "[x](u) `c` <b>b</b> <!-- h \\"
+	indexArticle(t, b, src, "alone `title` <!-- hidden", "fact", odd)
+	indexArticle(t, b, src, "Shared one", "rule", odd+" s")
+	indexArticle(t, b, src, "Shared two", "rule", odd+" s")
+	first := readIndex(t, b)
+	want := `\[x\](u) \` + "`c\\` &lt;b>b&lt;/b> &lt;!-- h \\\\"
+	if !strings.Contains(first, "## "+want+" s (2)\n") {
+		t.Fatalf("the heading of a topic has its scene escaped:\n%s", first)
+	}
+	if !strings.Contains(first, ", scene: "+want+"\n") || !strings.Contains(first, "[alone \\`title\\` &lt;!-- hidden](") {
+		t.Fatalf("the scene and the title of a line of Other topics are escaped the same way:\n%s", first)
+	}
+	// nothing of the scene or a title is left raw: no unescaped backtick or less-than sign outside the fixed text of the index
+	raw := regexp.MustCompile("\\\\.").ReplaceAllString(first, "")
+	for _, l := range strings.Split(raw, "\n") {
+		if (strings.HasPrefix(l, "## ") || strings.HasPrefix(l, "- [")) && strings.ContainsAny(l, "`<") {
+			t.Fatalf("a backtick or a less-than sign is left raw in %q", l)
+		}
+	}
+	if second := string(indexOf(live(t, b))); second != first {
+		t.Fatalf("the same articles give the same bytes:\n%s\n%s", first, second)
+	}
+}
+
+// Every operation that changes which articles are live writes the index in the same save (publishIngest, under the page lock), so right
+// after it index.md is the index of the live articles and the session start can point at it: withdrawing, deleting, restoring and
+// editing an article, saving one that replaces another, patching a scene and classifying. A loop that looks at the file only after a later
+// save (as an earlier test of this file does) would hide a path that leaves the file as it was.
+func TestTheIndexIsTheIndexOfTheLiveArticlesRightAfterEveryOperationThatChangesWhichAreLive(t *testing.T) {
+	b := Book{Root: t.TempDir(), Scope: "/work/project"}
+	src := seed(t, b, 1)
+	check := func(step string) {
+		t.Helper()
+		if got, want := readIndex(t, b), string(indexOf(live(t, b))); got != want {
+			t.Fatalf("%s: index.md is not the index of the live articles:\n%s\nwant\n%s", step, got, want)
+		}
+		if got, err := b.Topics(); err != nil || got.IndexPath == "" {
+			t.Fatalf("%s: the session start has no index to point at: %+v %v", step, got, err)
+		}
+	}
+	var arts []Page
+	for i := 0; i < 6; i++ {
+		arts = append(arts, indexArticle(t, b, src, fmt.Sprintf("Listing rule %d", i), "rule", "when listing"))
+	}
+	check("saves")
+	if _, err := b.Withdraw(Withdrawal{ID: arts[0].ID, Revision: arts[0].Revision, Sources: []string{src}, Reason: "the request was deleted"}); err != nil {
+		t.Fatal(err)
+	}
+	check("withdraw")
+	if strings.Contains(readIndex(t, b), arts[0].ID) {
+		t.Fatal("a withdrawn article is still in the index")
+	}
+	withdrawn, err := b.Query("lesson:" + arts[0].ID)
+	if err != nil || len(withdrawn.Lessons) != 1 {
+		t.Fatalf("%v %v", withdrawn, err)
+	}
+	if _, err := b.Manage(Change{ID: arts[0].ID, Revision: withdrawn.Lessons[0].Revision, Action: "restore"}); err != nil {
+		t.Fatal(err)
+	}
+	check("restore")
+	if !strings.Contains(readIndex(t, b), arts[0].ID) {
+		t.Fatal("a restored article is not in the index")
+	}
+	if _, err := b.Manage(Change{ID: arts[1].ID, Revision: arts[1].Revision, Action: "delete"}); err != nil {
+		t.Fatal(err)
+	}
+	check("delete")
+	if strings.Contains(readIndex(t, b), arts[1].ID) {
+		t.Fatal("a deleted article is still in the index")
+	}
+	if _, err := b.Manage(Change{ID: arts[2].ID, Revision: arts[2].Revision, Action: "edit", Title: "Listing rule 2 edited", Lesson: arts[2].Lesson, AppliesTo: arts[2].AppliesTo, Body: "", Kind: "howto", Scene: "when editing"}); err != nil {
+		t.Fatal(err)
+	}
+	check("edit")
+	d := draft(src, "Listing rule 3 again")
+	d.Scene, d.Replaces = "when listing", []string{arts[3].ID}
+	if _, err := b.Ingest(d); err != nil {
+		t.Fatal(err)
+	}
+	check("save that replaces")
+	if strings.Contains(readIndex(t, b), arts[3].ID) {
+		t.Fatal("a replaced article is still in the index")
+	}
+	if _, err := b.Patch(Patch{ID: arts[4].ID, Revision: arts[4].Revision, Sources: []string{src}, ChangeReason: "move the article", Edits: []TextEdit{{Field: "scene", Before: "when listing", After: "when patching"}}}); err != nil {
+		t.Fatal(err)
+	}
+	check("patch")
+	if err := b.RewriteWithoutKindScene(arts[5].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Lint(); err != nil { // the file of a legacy article is written by hand in this test; the operation under test comes next
+		t.Fatal(err)
+	}
+	if _, err := b.Classify(arts[5].ID, "rule", "when listing"); err != nil {
+		t.Fatal(err)
+	}
+	check("classify")
+}

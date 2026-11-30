@@ -6,15 +6,17 @@
 
 ### Changes
 
-- The wiki now has an index by topic. `index.md` in the wiki's folder lists the articles under the topic they belong to. A topic is a "scene" (the situation an article is about) that two or more articles share. At the start of a session, shikii tells the agent the topics, how many articles each has, and where that file is, so the agent can see what the project already knows before it searches.
-- An article can now define one word of the project. Write an article of kind `fact` whose title is that word alone, and put the definition in its lesson. Whenever the word appears in a request, shikii offers the article to the agent, however long the request is. Until now, an article that matched a request by one word reached the agent only when the request was very short.
-- When shikii prepares a request, each article it gives the agent now names the articles linked to it, by title and id (up to 4). Links between articles were already saved, but the agent was rarely shown them.
-- Existing wikis are brought into this shape a few articles at a time. When the agent reviews articles, in its usual review and in the memory nap (`shikii nap`), shikii now points out an article that is alone in its topic, has no kind or scene, or links to an article that was withdrawn, together with what is needed to fix it. An article that was already reviewed comes back once for this. There is nothing for you to do.
+- The wiki now has an index by topic. Every article has a "scene", a short line saying which situation it is about, and a scene that two or more articles share is a topic. `index.md` in the wiki's folder lists the articles under their topics. At the start of a session, shikii tells the agent the topics, how many articles each has, and where that file is, so the agent can see what the project already knows before it searches.
+- The start of a session now carries a shorter excerpt of the newest work record, because the topics come before it. The rules shikii always delivers are not shortened.
+- An article can now define one word of the project. Give the article the kind `fact` (the kind for a premise or a current fact), make its title that word alone, and write the definition in the article's lesson (its one- or two-sentence summary). The word must be written in kanji or katakana, or in letters and digits; a title containing hiragana or a space is not treated as a word. When the word appears in a request, the article becomes a candidate to give the agent, however long the request is. Until now, an article that matched a request by one word was a candidate only when the request was short.
+- When shikii prepares a request, each article it gives the agent now names the articles that article links to, by title and id (up to 4). Links between articles were already saved, but the agent was rarely shown them.
+- Existing wikis are brought into this shape a few articles at a time. When the agent reviews articles, in its usual review and in the memory nap (`shikii nap`), shikii now points out three kinds of article, with what is needed to fix each: an article whose scene no other article has, an article with no kind or no scene, and an article that links to an article that was withdrawn.
+- An article that was already reviewed comes back once for this review. There is nothing for you to do.
 
 ### Before you update
 
 - Once you have updated, close the agent sessions that are open and start them again. Until you do, they keep running the earlier version of shikii.
-- The index is rewritten in the new form the first time an article is saved, or `shikii wiki lint` runs, after the update. Until then, the start of a session does not mention the topics.
+- The index is rewritten in the new form the first time an article is saved after the update, when `shikii wiki lint` runs, or at shikii's own daily check of the wiki. Until then, the start of a session does not mention the topics.
 
 ## 0.45.1 — The page opens quickly in projects with many work records, and `shikii wiki lint` reports garbled text
 

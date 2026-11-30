@@ -103,101 +103,6 @@ func limitWorkPreparation(book notebook.Book, w *workState, reply map[string]any
 	if reply["how_to_record"] != continuedWorkHowTo {
 		reply["how_to_record"] = compactHowToRecord(w)
 	}
-	for _, raw := range entries {
-		e := raw.(map[string]any)
-		if e["reused"] == true {
-			continue
-		}
-		p, ok := e["article"].(notebook.Page)
-		if !ok {
-			v, err := book.Query("lesson:" + e["id"].(string) + "@" + e["revision"].(string))
-			if err != nil || len(v.Lessons) != 1 {
-				return nil, errors.New("recover the pinned article before shortening its response")
-			}
-			p = v.Lessons[0]
-		}
-		orientation := notebook.Orient(p, w.Query, 300)
-		ref := e["ref"].(string)
-		if w.Loop != nil {
-			delete(w.Loop.Bodies, p.ID+"@"+p.Revision)
-			delete(w.Loop.Excerpts, p.ID+"@"+p.Revision)
-		}
-		short := map[string]any{"ref": ref, "id": p.ID, "revision": p.Revision, "title": p.Title, "summary": p.Lesson, "applies_to": p.AppliesTo, "rationale": p.Rationale, "body_included": false, "attention_limited": true, "query": e["query"], "reading_notice": "Incomplete original text. Check conditions, history, counterexamples and changed premises through this exact revision query before relying on missing material."}
-		if links, ok := e["related_articles"]; ok { // the links stay with the summary; lightenKnowledge leaves them out before it
-			short["related_articles"] = links
-		}
-		for key := range e {
-			delete(e, key)
-		}
-		for key, value := range short {
-			e[key] = value
-		}
-		// The orientation is written against the candidate as it is when written: the summary, conditions, id and revision it
-		// repeats stay out only while the candidate holds them (workOrientation).
-		bindOrientation(e, orientation)
-		quoted[ref] = workArticleSource(p, true, orientation.Excerpts())
-	}
-	// Original conversations, evidence and reflection remain recoverable by
-	// their source IDs. Do not return shortened text with a scoring reference.
-	for _, field := range []string{"pending", "observations"} {
-		list, _ := reply[field].([]any)
-		for i, raw := range list {
-			e, ok := raw.(map[string]any)
-			if !ok || workContextSize(e) < 1500 {
-				continue
-			}
-			// An initial partial source has no writable alias. Fit its first
-			// part inside this complete response instead of relying on unused
-			// space left by the notebook's independent paging algorithm.
-			if fitPreparedSource(book, reply, e, budget, size) {
-				continue
-			}
-			ref, _ := e["ref"].(string)
-			id := w.Sources[ref]
-			if id == "" {
-				continue
-			}
-			list[i] = map[string]any{"incomplete": true, "source_query": map[string]any{"operation": "prepare", "work": map[string]any{"receipt": reply["receipt"], "query": id}}, "next_action": "Read the original source before assessing it; no full-text assessment ref is supplied here."}
-		}
-	}
-	for _, field := range []string{"reflection_context", "collective", "knowledge_context", "context_notice", "memory_upgrade", "conversation", "conversation_context"} {
-		if size(reply) <= budget {
-			break
-		}
-		if field == "knowledge_context" {
-			// the search candidates go in steps, the top of the ranking last; the whole list only when even that does not fit
-			if taken, fits := trimKnowledgeCandidates(w, reply, budget-1000, size); fits {
-				omitted = append(omitted, taken...)
-				continue
-			}
-		}
-		if field == "memory_upgrade" {
-			// the pages of the batch go without their bodies before the batch goes whole
-			if taken, fits := trimMemoryUpgrade(reply, quoted, budget-1000, size); fits {
-				omitted = append(omitted, taken...)
-				continue
-			}
-		}
-		if reply[field] != nil {
-			delete(reply, field)
-			omitted = append(omitted, field)
-		}
-	}
-	if size(reply) > budget {
-		omitted = lightenKnowledge(entries, quoted, omitted, func() bool { return size(reply) <= budget })
-	}
-	if size(reply) > budget-1000 {
-		for _, field := range []string{"reasoning", "reading", "attention", "coverage", "earlier_search", "found_alone", "pending", "observations"} {
-			if size(reply) <= budget-1000 {
-				break
-			}
-			if _, exists := reply[field]; !exists {
-				continue
-			}
-			delete(reply, field)
-			omitted = append(omitted, field)
-		}
-	}
 	// output names what was left out. It is part of the reply, so it is made again each time a name is added.
 	update := func(names []string) bool {
 		omitted = names
@@ -206,6 +111,105 @@ func limitWorkPreparation(book notebook.Book, w *workState, reply map[string]any
 			hinted["next_action"] = workPreparationNext // the hint is the first thing a tight bound leaves out
 		}
 		return size(reply) <= budget
+	}
+	// The links an entry names (related_articles) go before anything an article says: the text of every article stays while the reply
+	// fits without the links. Only a reply that still does not fit goes on to the short forms.
+	var linksFit bool
+	omitted, linksFit = dropKnowledgeLinks(entries, omitted, update)
+	if !linksFit {
+		delete(reply, "output") // update made it to measure; the steps below measure the reply as it was
+		for _, raw := range entries {
+			e := raw.(map[string]any)
+			if e["reused"] == true {
+				continue
+			}
+			p, ok := e["article"].(notebook.Page)
+			if !ok {
+				v, err := book.Query("lesson:" + e["id"].(string) + "@" + e["revision"].(string))
+				if err != nil || len(v.Lessons) != 1 {
+					return nil, errors.New("recover the pinned article before shortening its response")
+				}
+				p = v.Lessons[0]
+			}
+			orientation := notebook.Orient(p, w.Query, 300)
+			ref := e["ref"].(string)
+			if w.Loop != nil {
+				delete(w.Loop.Bodies, p.ID+"@"+p.Revision)
+				delete(w.Loop.Excerpts, p.ID+"@"+p.Revision)
+			}
+			short := map[string]any{"ref": ref, "id": p.ID, "revision": p.Revision, "title": p.Title, "summary": p.Lesson, "applies_to": p.AppliesTo, "rationale": p.Rationale, "body_included": false, "attention_limited": true, "query": e["query"], "reading_notice": "Incomplete original text. Check conditions, history, counterexamples and changed premises through this exact revision query before relying on missing material."}
+			for key := range e {
+				delete(e, key)
+			}
+			for key, value := range short {
+				e[key] = value
+			}
+			// The orientation is written against the candidate as it is when written: the summary, conditions, id and revision it
+			// repeats stay out only while the candidate holds them (workOrientation).
+			bindOrientation(e, orientation)
+			quoted[ref] = workArticleSource(p, true, orientation.Excerpts())
+		}
+		// Original conversations, evidence and reflection remain recoverable by
+		// their source IDs. Do not return shortened text with a scoring reference.
+		for _, field := range []string{"pending", "observations"} {
+			list, _ := reply[field].([]any)
+			for i, raw := range list {
+				e, ok := raw.(map[string]any)
+				if !ok || workContextSize(e) < 1500 {
+					continue
+				}
+				// An initial partial source has no writable alias. Fit its first
+				// part inside this complete response instead of relying on unused
+				// space left by the notebook's independent paging algorithm.
+				if fitPreparedSource(book, reply, e, budget, size) {
+					continue
+				}
+				ref, _ := e["ref"].(string)
+				id := w.Sources[ref]
+				if id == "" {
+					continue
+				}
+				list[i] = map[string]any{"incomplete": true, "source_query": map[string]any{"operation": "prepare", "work": map[string]any{"receipt": reply["receipt"], "query": id}}, "next_action": "Read the original source before assessing it; no full-text assessment ref is supplied here."}
+			}
+		}
+		for _, field := range []string{"reflection_context", "collective", "knowledge_context", "context_notice", "memory_upgrade", "conversation", "conversation_context"} {
+			if size(reply) <= budget {
+				break
+			}
+			if field == "knowledge_context" {
+				// the search candidates go in steps, the top of the ranking last; the whole list only when even that does not fit
+				if taken, fits := trimKnowledgeCandidates(w, reply, budget-1000, size); fits {
+					omitted = append(omitted, taken...)
+					continue
+				}
+			}
+			if field == "memory_upgrade" {
+				// the pages of the batch go without their bodies before the batch goes whole
+				if taken, fits := trimMemoryUpgrade(reply, quoted, budget-1000, size); fits {
+					omitted = append(omitted, taken...)
+					continue
+				}
+			}
+			if reply[field] != nil {
+				delete(reply, field)
+				omitted = append(omitted, field)
+			}
+		}
+		if size(reply) > budget {
+			omitted = lightenKnowledge(entries, quoted, omitted, func() bool { return size(reply) <= budget })
+		}
+		if size(reply) > budget-1000 {
+			for _, field := range []string{"reasoning", "reading", "attention", "coverage", "earlier_search", "found_alone", "pending", "observations"} {
+				if size(reply) <= budget-1000 {
+					break
+				}
+				if _, exists := reply[field]; !exists {
+					continue
+				}
+				delete(reply, field)
+				omitted = append(omitted, field)
+			}
+		}
 	}
 	if !update(omitted) {
 		// The fields it could not shrink go too (work_budget_tail.go), but only when the caller says its other ways are used up: a
