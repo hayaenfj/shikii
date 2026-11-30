@@ -26,12 +26,12 @@ var patchSchema = map[string]any{"type": "object", "additionalProperties": false
 	"sources":       map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "string"}},
 	"change_reason": map[string]any{"type": "string"},
 	"passages":      asTopLevel(passagesSchema, "passages", ""),
-	"learning":      asTopLevel(learningSchema, "learning", ""), "requires": articleReferencesSchema, "related": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+	"learning":      asTopLevel(learningSchema, "learning", ""), "requires": articleReferencesSchema, "related": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Whole new list; [] clears. No edits needed."},
 	"edits": map[string]any{"type": "array", "maxItems": 16, "items": schemaObject(map[string]any{
 		"field":  map[string]any{"type": "string", "enum": []string{"title", "lesson", "applies_to", "body", "rationale", "kind", "scene"}},
 		"before": map[string]any{"type": "string"}, "after": map[string]any{"type": "string"},
 	}, []string{"field", "before", "after"}...)},
-}, "description": "Exact text edits of a read revision; each before must occur once (empty only fills an empty field). Atomic, source-backed and conflict checked. Used by patch to save, or compare to preview without saving."}
+}, "description": "Exact text edits of a read revision; each before must occur once (empty only fills an empty field). Atomic, source-backed and conflict checked."}
 
 var rationaleSchema = map[string]any{"type": "string", "description": "Source-backed conditions, choice, rejected alternatives and reasons, and observed outcome; unknown where unsupported. At most 1600 bytes. Omit to preserve; empty clears."}
 

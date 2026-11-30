@@ -1,6 +1,8 @@
 package main
 
 import (
+	"strings"
+
 	"github.com/hayaenfj/shikii/internal/notebook"
 )
 
@@ -33,10 +35,15 @@ func finishWorkRecordReply(book notebook.Book, w *workState, req workRequest, se
 		if len(result.ProcedureReviews) == 0 {
 			next = "Article review remains incomplete. Resolve the reported maintenance error, then retry with this receipt."
 		}
-		if result.NextAction != "" {
-			result.NextAction += " "
+		if result.rereadLeft > 0 {
+			// the pages that changed after they were read come first, and say what the general sentence says: it is not said twice
+			result.NextAction = strings.TrimSpace(rereadNext(result.rereadLeft) + " " + result.NextAction)
+		} else {
+			if result.NextAction != "" {
+				result.NextAction += " "
+			}
+			result.NextAction += next
 		}
-		result.NextAction += next
 	}
 	if result.gradeNext != "" && result.Complete {
 		// only a whole record: one that is retried by its failed refs is not sent again whole

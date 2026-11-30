@@ -1,0 +1,53 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// errWorkArticleLimit is the refusal of a work that holds 64 article revisions. The articles a work reads are kept in its session
+// record with their text (retainWorkKnowledge), so the count is what keeps that record small, and the batches of a memory upgrade count
+// like any others: runWork adds the prepare that goes on (withPrepareForm).
+var errWorkArticleLimit = errors.New("this work has reached its 64 article-revision limit; prepare a new context")
+
+// prepareFormQueryMax is the longest query a refusal repeats in the form it shows; a longer one is left for the agent to write.
+const prepareFormQueryMax = 100
+
+// upgradeRequest is the task a refusal writes into the prepare that goes on with the memory upgrade.
+const upgradeRequest = "Review the next batch of the memory upgrade."
+
+// prepareForm is a prepare that starts a work of its own, as one JSON object: no ids and no receipt. It repeats the query the agent sent
+// and leaves the task for the agent to write, except for the memory upgrade, whose task is known. A form that goes on with a work (goOn)
+// asks the upgrade to continue, never to start again: the query memory-optimize reviews every article again.
+func prepareForm(query string, goOn bool) string {
+	query = strings.TrimSpace(query)
+	form := map[string]string{"query": query, "request": "<the task>"}
+	switch {
+	case isMemoryUpgradeQuery(query):
+		form["request"] = upgradeRequest
+		if goOn {
+			form["query"] = "memory-upgrade"
+		}
+	case query == "" || len(query) > prepareFormQueryMax:
+		form["query"] = "<topic words>"
+	}
+	var out bytes.Buffer
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false) // "<the task>" stays as it reads
+	if err := enc.Encode(form); err != nil {
+		return `{"query":"<topic words>","request":"<the task>"}`
+	}
+	return strings.TrimSpace(out.String())
+}
+
+// withPrepareForm adds to the refusal of a work that holds as many article revisions as it may the prepare that goes on, with the values
+// the work knows. The memory upgrade keeps its progress on its own, so the new context takes up where the old one stopped.
+func withPrepareForm(err error, req workRequest) error {
+	if !errors.Is(err, errWorkArticleLimit) {
+		return err
+	}
+	return fmt.Errorf("%w: send prepare with %s and no receipt; its reply gives the receipt of the new context", err, prepareForm(req.Query, true))
+}

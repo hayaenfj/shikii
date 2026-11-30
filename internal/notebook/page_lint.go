@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -282,10 +283,26 @@ func (b Book) Classify(id, kind, scene string) (Result, error) {
 			sources = append(sources, s.ID)
 		}
 		classifyRead()
-		// Leave the change reason empty to inherit the previous reason (audit 0.9.0 D1). Carry the base revision and compare it inside the lock (B1)
-		return b.Ingest(Draft{ID: p.ID, Title: p.Title, Lesson: p.Lesson, AppliesTo: p.AppliesTo, Sources: sources, Kind: kind, Scene: scene, baseRevision: p.Revision})
+		// A classify that changes nothing leaves the change reason empty, to inherit the previous reason (audit 0.9.0 D1); one that changes the kind
+		// or the scene says so. Carry the base revision and compare it inside the lock (B1)
+		return b.Ingest(Draft{ID: p.ID, Title: p.Title, Lesson: p.Lesson, AppliesTo: p.AppliesTo, Sources: sources, Kind: kind, Scene: scene, ChangeReason: classifyReason(p.Kind, p.Scene, kind, scene), baseRevision: p.Revision})
 	}
 	return Result{}, errors.New("the page to classify is not a live lesson in this project")
+}
+
+// classifyReason is the change reason of a classify: each of kind and scene that was set and is changed, before and after, in one fixed
+// form (kind: "a" -> "b"; scene: "c" -> "d"), so that the history keeps what a scene was before it was made to match another. It is empty
+// when neither changed, and when the page had neither set (a page from before 0.9.0 is only given them): the reason it has stays, as
+// the audit of 0.9.0 asked (D1).
+func classifyReason(oldKind, oldScene, kind, scene string) string {
+	changes := []string{}
+	if oldKind != "" && oldKind != kind {
+		changes = append(changes, fmt.Sprintf("kind: %q -> %q", oldKind, kind))
+	}
+	if oldScene != "" && oldScene != scene {
+		changes = append(changes, fmt.Sprintf("scene: %q -> %q", oldScene, scene))
+	}
+	return strings.Join(changes, "; ")
 }
 
 // RewriteWithoutKindScene rewrites a page into the form without kind and scene (a page from before the upgrade). Used only to reproduce

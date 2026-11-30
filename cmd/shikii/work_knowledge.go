@@ -120,7 +120,7 @@ func workArticleRef(w *workState, p notebook.Page) (string, error) {
 		}
 	}
 	if len(w.Articles) >= 64 {
-		return "", errors.New("this work has reached its 64 article-revision limit; prepare a new context")
+		return "", errWorkArticleLimit
 	}
 	ref := "knowledge" + strconv.Itoa(len(w.Articles)+1)
 	w.Articles[ref] = store.KnowledgeReference{ID: p.ID, Revision: p.Revision}

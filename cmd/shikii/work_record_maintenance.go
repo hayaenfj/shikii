@@ -3,7 +3,6 @@ package main
 import (
 	"errors"
 	"slices"
-	"strconv"
 
 	"github.com/hayaenfj/shikii/internal/notebook"
 )
@@ -27,7 +26,20 @@ func (b *workRecordBatch) prepareProcedureReviews() {
 			ids = append(ids, old.PageID)
 		}
 	}
-	if len(ids) == 0 {
+	before := slices.Clone(w.Reread)
+	keys, e := b.trackReread()
+	if e != nil {
+		notDone := false
+		result.ReviewComplete = &notDone
+		add(workItem{Ref: "procedure_reviews", Kind: "maintenance", Error: e.Error()})
+		return
+	}
+	if len(ids) == 0 && len(w.Reread) == 0 {
+		if !slices.Equal(before, w.Reread) {
+			if e = save(); e != nil {
+				add(workItem{Ref: "procedure_reviews", Kind: "maintenance", Error: e.Error()})
+			}
+		}
 		return
 	}
 	slices.Sort(ids)
@@ -53,23 +65,20 @@ func (b *workRecordBatch) prepareProcedureReviews() {
 			add(workItem{Ref: "procedure_reviews", Kind: "maintenance", Error: e.Error()})
 			continue
 		}
-		ref := ""
-		for key, old := range w.Maintenance {
-			if old.PageID == task.PageID && old.Revision == task.Revision && old.Key == task.Key {
-				ref = key
-				break
-			}
-		}
-		if ref == "" {
-			ref = "maintenance" + strconv.Itoa(len(w.Maintenance)+1)
-			w.Maintenance[ref] = notebook.MaintenanceReview{PageID: task.PageID, Revision: task.Revision, Key: task.Key}
-		}
-		result.ProcedureReviews = append(result.ProcedureReviews, workProcedureReview{MaintenanceTask: task, Ref: ref, Article: &view.Lessons[0]})
+		result.ProcedureReviews = append(result.ProcedureReviews, workProcedureReview{MaintenanceTask: task, Ref: maintenanceRef(w, task), Article: &view.Lessons[0]})
 	}
-	if len(result.ProcedureReviews) > 0 {
+	left := b.listReread(keys)
+	if len(result.ProcedureReviews) > 0 || left > 0 || !slices.Equal(before, w.Reread) {
 		if e = save(); e != nil {
 			add(workItem{Ref: "procedure_reviews", Kind: "maintenance", Error: e.Error()})
 		}
 	}
+	// the pages left to read again keep the review open, whether or not the usual maintenance lists them too
+	for _, id := range w.Reread {
+		if !slices.ContainsFunc(tasks, func(t notebook.MaintenanceTask) bool { return t.PageID == id }) {
+			pending++
+		}
+	}
+	result.rereadLeft = left
 	complete = pending == 0
 }

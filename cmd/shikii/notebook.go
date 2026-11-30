@@ -110,10 +110,11 @@ func runNotebook(root, scope string, req notebookRequest) (any, error) {
 			}
 			return page, err
 		}
-		view, err := b.QueryPage(req.Query, req.Cursor)
+		view, after, err := b.QueryPageCursors(req.Query, req.Cursor)
 		if err != nil {
 			return nil, err
 		}
+		view = firstCandidatesOf(view, after, req)
 		view.Lookup, err = b.RecordLookup(req.Query, view.Lessons)
 		if err != nil {
 			return view, err
@@ -167,6 +168,23 @@ func runNotebook(root, scope string, req notebookRequest) (any, error) {
 		return runHandoff(root, req)
 	}
 	return nil, errors.New("usage: wiki query / consult / reuse / organize / reconcile / ingest / patch / diagnose / compare / capture / maintain / lint / handoff_list / handoff_read / handoff_write / handoff_append")
+}
+
+// wikiQueryFirstCandidates is how many candidates the first reply of a word search names. A search of a word that most articles hold
+// named every one of them with its applies_to (132 in one measured reply), which an agent had to read to find the few it wanted.
+const wikiQueryFirstCandidates = 20
+
+// firstCandidatesOf cuts the first reply of a word search of the wiki (the command line, MCP and HTTP: runNotebook) to its first
+// candidates. search.total still says how many articles matched and next_cursor reads on, as it did when a reply was over its byte
+// bound: the page that follows is whole, by its bytes, not by this number. The search a preparation makes (QueryPageCursors in work
+// prepare), the read of one article (lesson:<id>), of sources and the list without words are not cut: they are not word searches here.
+func firstCandidatesOf(view notebook.View, after func(kept int) string, req notebookRequest) notebook.View {
+	if req.Cursor != "" || req.Query == "" || notebook.IsNamedRead(req.Query) || view.Search == nil || len(view.Search.Candidates) <= wikiQueryFirstCandidates {
+		return view
+	}
+	view.Search = &notebook.SearchResult{Total: view.Search.Total, Candidates: view.Search.Candidates[:wikiQueryFirstCandidates]}
+	view.NextCursor = after(wikiQueryFirstCandidates)
+	return view
 }
 
 // Lessons are kept in the project's .shikii/, the same as the hook. Only the calling project is handled.

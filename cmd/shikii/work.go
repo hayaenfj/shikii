@@ -196,6 +196,7 @@ type workState struct {
 	Reviews         map[string]workReviewRef              `json:"reviews"`
 	Memory          map[string]workMemoryRef              `json:"memory"`
 	Maintenance     map[string]notebook.MaintenanceReview `json:"maintenance"`
+	Reread          []string                              `json:"reread,omitempty"` // pages whose review was refused because they changed after they were read, and not recorded since (work_record_reread.go)
 	Captures        map[string]workCapture                `json:"captures"`
 	Saved           map[string]workItem                   `json:"saved"`
 	Pending         map[string]notebook.Draft             `json:"pending"`
@@ -230,6 +231,7 @@ type workResult struct {
 	LessonsToAssess  *workLessonsToAssess      `json:"lessons_to_assess,omitempty"` // lessons delivered during this request and not assessed yet
 	Coverage         *workCoverageReply        `json:"coverage,omitempty"`          // the coverage rows of the recorded result, or how to send one when it left something in remaining
 	MissedSearches   *workMissedSearches       `json:"missed_searches,omitempty"`   // searches of the wiki that found nothing since the work was prepared (work_missed.go)
+	rereadLeft       int                       // how many pages still have to be read again (work_record_reread.go); next_action says so, never in the reply by itself
 	gradeNext        string                    // what next_action adds for a grade left out of a complete record (workGradeNote.Next); never in the reply by itself
 }
 
@@ -423,7 +425,8 @@ func runWork(root, scope, operation string, req workRequest) (any, error) {
 	}
 	switch operation {
 	case "prepare":
-		return prepareWork(root, scope, req)
+		out, err := prepareWork(root, scope, req)
+		return out, withPrepareForm(err, req)
 	case "record":
 		return recordWork(root, scope, req)
 	}
@@ -464,7 +467,7 @@ func prepareWork(root, scope string, req workRequest) (out any, err error) {
 	defer dir.Close()
 	standalone := req.SessionID == "" && req.TurnID == ""
 	if !standalone && (req.SessionID == "" || len(req.TurnID) != 16) {
-		return nil, errors.New("pass both session_id and turn_id from this request's hook")
+		return nil, fmt.Errorf("pass both session_id and turn_id from this request's hook, or leave both out and send %s", prepareForm(req.Query, false))
 	}
 	if standalone {
 		req.SessionID = "work-" + store.NewTraceID()

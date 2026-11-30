@@ -2,6 +2,30 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
+## 0.46.1 — Reviewing the wiki's articles takes fewer steps
+
+These changes come from an agent's first full run of the memory nap (`shikii nap`) on 0.46.0. They concern the reviews the agent does; there is nothing for you to do.
+
+### Changes
+
+- Changing only the scene, the kind or the links of an article no longer sends the reviewed articles that link to it back to review. In 0.46.0 every such change did, so aligning scenes and adding links made the list of articles to review grow. A change to what the article says still sends them back.
+- The review now points out two more kinds of article, once each: an article whose text names another article (`lesson:<id>`) without linking to it, and an article that sits in one topic while a topic with a similar name holds most of the articles of its kind.
+- When shikii asks the agent to move an article to an existing topic, it lists the topics whose names share words with the article's scene first.
+- For a link to an article that is gone, shikii now says what became of that article (withdrawn, deleted or replaced), its title, and the article that replaced it.
+- After the memory upgrade is complete, `shikii nap` shows how many articles still wait for review, and tells the agent to continue until that number is zero.
+- `shikii wiki classify` now records what it changed (the scene or kind before and after) in the article's history.
+- A search by words (`shikii wiki query <words>`) returns the first 20 articles, the total, and how to get the rest. It used to return every matching article at once.
+
+### Fixes
+
+- Fixed a review being reported as finished while articles still had to be read again. When several reviewed articles changed during a review, shikii returned only two of them; it now returns all of them and keeps the review open until they are recorded.
+- Two refusals now show the next call to send: the one for a work context that has read 64 article versions, and the one for a call without the request's ids.
+- The help of `shikii wiki patch` now says that it can replace an article's links.
+
+### Before you update
+
+- Once you have updated, close the agent sessions that are open and start them again. Until you do, they keep running the earlier version of shikii.
+
 ## 0.46.0 — The wiki gets an index by topic, articles that define a word, and links the agent can follow
 
 ### Changes
