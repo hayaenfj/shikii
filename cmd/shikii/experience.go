@@ -19,6 +19,7 @@ type experienceCheck struct {
 	ModelExcluded      bool                            `json:"model_excluded,omitempty"`
 	Outcomes           []notebook.ProcedureOutcomeView `json:"outcomes,omitempty"`
 	Learning           *notebook.LearningContext       `json:"learning_context,omitempty"`
+	related            []string                        // the ids the article links to, for the entry of the preparation that carries this check (related_articles)
 }
 
 // Keep the useful knowledge up front. A revision reference lets the agent read
@@ -40,6 +41,7 @@ type experiencePage struct {
 func compactExperienceCheck(c notebook.AssistanceCheck) experienceCheck {
 	p := c.Page
 	v := experienceCheck{Page: experiencePage{ID: p.ID, Revision: p.Revision, Title: p.Title, Lesson: p.Lesson, AppliesTo: p.AppliesTo, Kind: p.Kind, Rationale: p.Rationale, Body: p.Body, Recheck: p.Recheck, Sources: []string{}}, Relation: c.Relation, From: c.From, BodyOmitted: c.BodyOmitted, BodyExcerpts: c.BodyExcerpts}
+	v.related = p.Related
 	for _, source := range p.Sources {
 		v.Page.Sources = append(v.Page.Sources, source.ID)
 	}

@@ -544,7 +544,7 @@ func TestKeptFieldsStayWithinTheirCaps(t *testing.T) {
 	for i := 1; i <= 64; i++ {
 		gone = append(gone, limitShapeEntry(i, 100))
 	}
-	names := []string{omittedMaintenanceDetails, omittedKnowledgeSentences, omittedCarried, omittedMaintenance, omittedEntriesName(63, gone, omittedLessonsListed), "knowledge[] text and summaries, the last entries first (each query reads its lesson whole)", "knowledge[] titles, the last entries first"}
+	names := []string{omittedKnowledgeLinks, omittedMaintenanceDetails, omittedKnowledgeSentences, omittedCarried, omittedMaintenance, omittedEntriesName(63, gone, omittedLessonsListed), "knowledge[] text and summaries, the last entries first (each query reads its lesson whole)", "knowledge[] titles, the last entries first"}
 	for field, spec := range workReplyFields {
 		if !spec.Kept && field != "knowledge" && field != "maintenance" && field != "carried" {
 			names = append(names, field)

@@ -53,6 +53,7 @@ func focusWorkKnowledge(book notebook.Book, entries []any, query, context string
 		budget, perArticle = attention.TotalBytes, attention.ExcerptBytes
 	}
 	spent := 0
+	links := map[string][]string{}
 	for _, raw := range entries {
 		e := raw.(map[string]any)
 		id, _ := e["id"].(string)
@@ -79,6 +80,7 @@ func focusWorkKnowledge(book notebook.Book, entries []any, query, context string
 			return err
 		}
 		e["recheck"] = p.Recheck
+		links[e["ref"].(string)] = p.Related
 		if attention != nil && len(p.Recheck) > 0 {
 			attention.changedPremise()
 			budget, perArticle = attention.TotalBytes-spent, attention.ExcerptBytes
@@ -108,7 +110,7 @@ func focusWorkKnowledge(book notebook.Book, entries []any, query, context string
 		quoted[e["ref"].(string)] = workArticleSource(p, true, e["body_excerpts"].([]notebook.TextExcerpt))
 		e["reading_notice"] = "Exact passages of this revision, not a complete body. Check conditions, reasons and exceptions; read query only when a material condition remains unresolved. Excerpts do not establish support or permission."
 	}
-	return nil
+	return attachRelatedArticles(book, entries, links)
 }
 
 func workArticleRef(w *workState, p notebook.Page) (string, error) {
@@ -229,6 +231,7 @@ func extendWork(root, scope string, req workRequest) (any, error) {
 		reply["experience"] = view
 		// Reuse the exact payload supplied by consult, including omitted-body
 		// state; do not add a second copy of each passage to the response.
+		links := map[string][]string{}
 		for i, c := range view.Checks {
 			p := notebook.Page{ID: c.Page.ID, Revision: c.Page.Revision}
 			ref, e := workArticleRef(w, p)
@@ -249,6 +252,10 @@ func extendWork(root, scope string, req workRequest) (any, error) {
 				learningPath = "experience.checks[" + strconv.Itoa(i) + "].learning_context.learning"
 			}
 			entries = append(entries, map[string]any{"ref": ref, "id": p.ID, "revision": p.Revision, "experience_check": i, "recheck": c.Page.Recheck, "learning_evidence": learningPath, "collective_excluded": c.ModelExcluded, "body_included": !c.BodyOmitted, "query": map[string]any{"operation": "query", "query": "lesson:" + p.ID + "@" + p.Revision}})
+			links[ref] = c.related
+		}
+		if e = attachRelatedArticles(book, entries, links); e != nil {
+			return nil, e
 		}
 	} else if len(query) == 16 && strings.Trim(query, "0123456789abcdef") == "" {
 		budget, e := workOutputBudget(req.MaxBytes)

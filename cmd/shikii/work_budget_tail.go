@@ -14,6 +14,22 @@ import (
 // One lesson at a time: before, every lesson lost its text at once, and a reply could use half of its bound with all of them down to
 // their titles (audit of 0.31.0). It returns omitted with what it named.
 func lightenKnowledge(entries []any, quoted map[string]string, omitted []string, fits func() bool) []string {
+	// The links an entry names (related_articles) go before any text of an entry: they say where else to read, and what the article itself
+	// says (its summary, its conditions, the rest of its text) is what the agent needs first. The last entries first, one at a time. A
+	// reply whose entries name no link takes none of this (no check, no name in omitted).
+	for i := len(entries) - 1; i >= 0; i-- {
+		e := entries[i].(map[string]any)
+		if _, named := e["related_articles"]; !named {
+			continue
+		}
+		delete(e, "related_articles")
+		if !slices.Contains(omitted, omittedKnowledgeLinks) {
+			omitted = append(omitted, omittedKnowledgeLinks)
+		}
+		if fits() {
+			return omitted
+		}
+	}
 	for _, keep := range []string{"title", ""} {
 		name := "knowledge[] text and summaries, the last entries first (each query reads its lesson whole)"
 		if keep == "" {
@@ -46,6 +62,7 @@ const maintenanceHeadNext = "Details left out to fit the bound: read this task w
 
 // The names output gives to the fields leaveOutLastFields leaves out. Each says how to read what went.
 const (
+	omittedKnowledgeLinks     = "knowledge[].related_articles, the last entries first (the query lesson:<id>@<revision> reads an article with the ids it links to)"
 	omittedMaintenanceDetails = "maintenance[].task details (reflect query lists each task whole)"
 	omittedKnowledgeSentences = "knowledge[].query and reading_notice (the query lesson:<id>@<revision> reads each article whole)"
 	omittedCarried            = "carried (the references of the interrupted request stay valid with this receipt, as that request's preparation named them)"
