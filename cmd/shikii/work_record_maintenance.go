@@ -22,7 +22,7 @@ func (b *workRecordBatch) prepareProcedureReviews() {
 		}
 	}
 	for _, review := range req.Maintenance {
-		if old, ok := w.Maintenance[review.Ref]; ok {
+		if old, ok := maintenanceBinding(w, review.Ref); ok {
 			ids = append(ids, old.PageID)
 		}
 	}

@@ -144,6 +144,7 @@ This comparison is with the public description of the memory feature as checked 
 | 0.45.1 | The page opens quickly with hundreds of thousands of files below the work-record folders. `shikii wiki lint` reports garbled text in articles. |
 | 0.46.0 | The wiki has an index by topic that the agent is told about at the start of a session, articles that define one word, and the titles of linked articles in what the agent is given. Existing articles are brought into this shape as they are reviewed. |
 | 0.46.1 | A change to an article's scene, kind or links leaves the articles that link to it reviewed, so tidying articles sends far fewer of them back to review. The review gains two reasons, and its replies say what is left. |
+| 0.46.2 | The memory nap also covers the ordinary review of articles and hands it out until none waits. Refusals at the end of a request name what is missing. |
 
 What was thought at each version is under "Looking back at each version" at the end. Details of each change are in the [changelog](../CHANGELOG.md), how to use shikii is in the [guide](guide.md), and how knowledge is handed over through MCP is in [MCP knowledge delivery](mcp-knowledge.md).
 
@@ -560,3 +561,9 @@ The fix keeps the rule that decides when an article must be read again and chang
 The other changes are of the same kind: say what is left (how many articles wait, every article that must be read again, the next call after a refusal), and give the material a decision needs (what became of a linked article, the topics that share words with a scene). One addition was wrong at first. The reason for an article that sits in the wrong one of two similar topics fired on 39 articles of this wiki, and most were unrelated topics that only shared the ending of a phrase. It was narrowed until it named the release records that really were split across two topics, and the pairs it had wrongly named became tests.
 
 What this shows is that a description of how the agent should work is not checked until an agent works that way. Whether the narrowed reasons fit wikis written in other styles is not known yet.
+
+### In 0.46.2, the nap finishes what it starts
+
+With 0.46.1 an agent ran the memory nap again. It saved fourteen changes to scenes and links, and none of them sent another article back to review; in 0.46.0, removing two links had sent seven back. The run also showed that the nap said nothing was left while the ordinary review still had articles waiting: the nap and the review between requests were two separate queues, and only the agent that asked the second one knew it existed. 0.46.2 puts both under the nap, so one command ends with nothing waiting.
+
+The other changes are about replies that made the agent send the same thing twice. An edit during a review used to make the next record fail once; a refusal at the end of a request said that something was missing without saying what. Each reply now carries what the next call needs. Whether the ordinary review of a large wiki fits in one nap has not been measured; this project's wiki had two articles waiting.

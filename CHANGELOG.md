@@ -2,6 +2,28 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
+## 0.46.2 — The memory nap finishes the whole review, and refusals say what is missing
+
+These changes come from an agent's run of the memory nap (`shikii nap`) on 0.46.1, and from the records an agent sends at the end of each request. Apart from the usual restart after an update, there is nothing for you to do.
+
+### Changes
+
+- The memory nap now also covers the ordinary review of the wiki's articles: the articles that were never reviewed, that changed since their review, or whose review is old. `shikii nap` shows how many of them wait and hands them to the agent ten at a time until none is left. Before, the nap said nothing was left while these articles still waited, and they were reviewed only two at a time between requests. That review between requests continues as before.
+- When the agent edits an article it is reviewing, the reply to the edit now carries what the agent needs to record the review. Before, the first record of every edited article was refused, and the agent had to send it a second time.
+- After the first full review of the wiki is finished, the reply to each batch now says how many articles are left and what to do next, or that nothing is left.
+
+### Fixes
+
+- When the record at the end of a request is incomplete, the error now names what is still missing: which conversation needs a score, and which delivered lessons still need an assessment. It used to say only that items remained.
+- A refused score now says why: the conversation's id is missing, the conversation is not one that waits for a score, or the target does not belong to that conversation. It lists the ids that would be accepted. All three used to get the same message.
+- Each item the agent is asked to score now carries the id of its conversation, so the agent can copy the item into its score.
+- When `shikii wiki patch` is refused because of its sources, the refusal now says what to write there, including for a change to an article's links only.
+
+### Before you update
+
+- Once you have updated, close the agent sessions that are open and start them again. Until you do, they keep running the earlier version of shikii.
+- After the update, `shikii nap` may show articles waiting for review that it did not count before. They are the ordinary review that now belongs to the nap.
+
 ## 0.46.1 — Reviewing the wiki's articles takes fewer steps
 
 These changes come from an agent's first full run of the memory nap (`shikii nap`) on 0.46.0. They concern the reviews the agent does of the wiki's articles. Apart from the usual restart after an update, there is nothing for you to do.

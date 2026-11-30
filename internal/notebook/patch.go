@@ -21,6 +21,33 @@ type Patch struct {
 	Requires     []ArticleReference  `json:"requires,omitempty"`
 }
 
+// patchRequirements is nil when the patch has what every patch needs: sources, a change_reason and a change (1 to 16 edits, or related,
+// passages or learning). Each of them that is missing is named, with what goes there; the old refusal named all three as one list,
+// which did not say that a links-only patch is a change, nor what to send as its sources (found with a real agent on 0.46.1).
+func patchRequirements(c Patch) error {
+	if len(c.Edits) > 16 {
+		return fmt.Errorf("a patch takes at most 16 edits, this one has %d: send the rest in another patch", len(c.Edits))
+	}
+	var missing []string
+	if len(c.Sources) == 0 {
+		missing = append(missing, "sources: "+patchSourcesAdvice)
+	}
+	if strings.TrimSpace(c.ChangeReason) == "" {
+		missing = append(missing, "change_reason: one sentence that says why the article changes")
+	}
+	if len(c.Edits) == 0 && c.Passages == nil && c.Learning == nil && c.Related == nil {
+		missing = append(missing, "a change: 1 to 16 edits ({field,before,after}), or related (the whole new list of article ids, [] for none), passages or learning")
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	return errors.New("patch needs " + strings.Join(missing, "; "))
+}
+
+// patchSourcesAdvice says what the sources of a patch are. A change of links, kind or scene is a change like any other: it needs the
+// evidence it rests on, so the advice names a source that already supports it or one the article cites.
+const patchSourcesAdvice = "a list of source ids, each a string of 16 lowercase hexadecimal characters (the id alone, not the {id,hash} object a query shows). They are the evidence for the change; a change of links, kind or scene needs one too: send a source that supports it, or one the article already cites (sources[].id in shikii wiki query lesson:<id>)"
+
 // patchEditFields are the article fields an edit can name, in the order the refusals list them.
 const patchEditFields = "title, lesson, applies_to, body, rationale, kind, scene"
 
@@ -40,8 +67,8 @@ func (b Book) patch(c Patch, preview bool) (Result, error) {
 	if !idPattern.MatchString(c.ID) || !idPattern.MatchString(c.Revision) {
 		return Result{}, errors.New("patch needs an article id and revision")
 	}
-	if strings.TrimSpace(c.ChangeReason) == "" || len(c.Sources) == 0 || len(c.Edits) == 0 && c.Passages == nil && c.Learning == nil && c.Related == nil || len(c.Edits) > 16 {
-		return Result{}, errors.New("patch needs sources, a change_reason and 1 to 16 edits or interpreted passages")
+	if err := patchRequirements(c); err != nil {
+		return Result{}, err
 	}
 	dir, err := b.directory(false, "pages")
 	if err != nil {

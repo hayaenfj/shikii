@@ -268,11 +268,19 @@ func (b Book) pendingMaintenance(ids []string, outcomesOnly bool) ([]Maintenance
 			valid = append(valid, p)
 		}
 	}
-	pending := []MaintenanceTask{}
 	tasks, err := b.maintenanceTasks(valid)
 	if err != nil {
 		return nil, nil, err
 	}
+	return pendingOfTasks(tasks, valid, checkpoints, ids, outcomesOnly), valid, nil
+}
+
+// pendingOfTasks is the tasks that have a reason to be reviewed now (the reasons are put on them), in the order they are handed out:
+// never reviewed, changed since the review (the page or a page it links to), new evidence, 30 days since the review, or a structural
+// reason the recorded review lacks. tasks are the tasks of the pages whose sources check out (valid, the pages they were made of),
+// checkpoints the recorded reviews; ids, when not nil, keeps the tasks of those pages, and outcomesOnly the ones with a report to read.
+func pendingOfTasks(tasks []MaintenanceTask, valid []Page, checkpoints map[string]maintenanceCheckpoint, ids []string, outcomesOnly bool) []MaintenanceTask {
+	pending := []MaintenanceTask{}
 	for _, task := range tasks {
 		if ids != nil && !slices.Contains(ids, task.PageID) || outcomesOnly && task.OutcomeTotal == 0 {
 			continue
@@ -315,7 +323,7 @@ func (b Book) pendingMaintenance(ids []string, outcomesOnly bool) ([]Maintenance
 		}
 		return checkpoints[a.PageID].At.Before(checkpoints[b.PageID].At)
 	})
-	return pending, valid, nil
+	return pending
 }
 
 // listMaintenance is the tasks of pending that one answer carries.

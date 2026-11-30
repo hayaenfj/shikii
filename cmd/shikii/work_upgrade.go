@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/hayaenfj/shikii/internal/notebook"
 	"github.com/hayaenfj/shikii/internal/store"
@@ -20,6 +21,23 @@ func isMemoryUpgradeQuery(q string) bool {
 }
 
 var memoryUpgradeNext = fmt.Sprintf("Review one batch per task (at most %d articles), against original sources and current behavior. Save necessary corrections, then maintenance with the latest returned ref and a checked reason. Preserve sources, preferences and history; reading alone is not review. Resume remaining articles on the next task from durable progress. An explicit request to finish the upgrade may continue with prepare:{receipt,query:memory-upgrade}. Report actual blocked sources; never replace missing evidence with deletion or human grading.", notebook.MemoryUpgradeBatch)
+
+// memoryUpgradeLeftNext is the next action of the reply that holds a batch of a complete upgrade: how many articles still wait (the ones
+// the upgrade hands back for a structural reason, then the ones the usual maintenance waits for) and how to go on, or that nothing is left.
+// The advice of an upgrade in progress ("one batch per task, resume on the next task") would stop an agent that reads only this reply.
+func memoryUpgradeLeftNext(u notebook.MemoryUpgrade, batch int) string {
+	if batch == 0 {
+		return "Nothing is left to review: the memory upgrade is complete and no article waits for it. There is nothing more to do for it."
+	}
+	var counts []string
+	if u.StructurePending > 0 {
+		counts = append(counts, fmt.Sprintf("structure_pending %d", u.StructurePending))
+	}
+	if u.MaintenancePending > 0 {
+		counts = append(counts, fmt.Sprintf("maintenance_pending %d", u.MaintenancePending))
+	}
+	return fmt.Sprintf("The upgrade is complete; %d articles still wait (%s). Review these %d against memory_upgrade.policy and each task's reasons, record maintenance:[{ref,reason}] with each maintenance_ref, then prepare again with this receipt and query memory-upgrade until nothing is left.", u.StructurePending+u.MaintenancePending, strings.Join(counts, ", "), batch)
+}
 
 // memoryUpgradeSummaryNext is the next action of a topic summary: while the upgrade is blocked it does not send the agent back to review.
 // Otherwise it names the start of a batch and its size; the way to review is in the next action of the reply to that prepare.
@@ -83,10 +101,16 @@ func prepareMemoryUpgrade(book notebook.Book, w *workState, quoted map[string]st
 	if u.StructurePending > 0 {
 		value["structure_pending"] = u.StructurePending // the articles that wait for a structural reason, all of them and not only this batch; absent when 0
 	}
-	if u.Status == "blocked" {
+	if u.MaintenancePending > 0 {
+		value["maintenance_pending"] = u.MaintenancePending // the articles that wait for the usual maintenance once the upgrade is complete, all of them; absent when 0
+	}
+	switch {
+	case u.Status == "blocked":
 		value["next_action"] = memoryUpgradeBlockedNext
-	} else if u.Status != "complete" || len(pages) > 0 {
+	case u.Status != "complete":
 		value["next_action"] = memoryUpgradeNext
+	default:
+		value["next_action"] = memoryUpgradeLeftNext(u, len(pages))
 	}
 	if w.Reasoning.Reading == nil {
 		w.Reasoning.Reading = &workReadingTrace{}

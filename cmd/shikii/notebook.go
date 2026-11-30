@@ -139,7 +139,8 @@ func runNotebook(root, scope string, req notebookRequest) (any, error) {
 		if req.Patch == nil {
 			return nil, errors.New("wiki patch needs a patch object")
 		}
-		return patchWithOutcome(root, scope, *req.Patch) // attach the truth from the result to the insertion-point decision, as ingest does
+		res, err := patchWithOutcome(root, scope, *req.Patch) // attach the truth from the result to the insertion-point decision, as ingest does
+		return withReviewRef(b, res), err
 	case "ingest":
 		res, err := ingestWithOutcome(root, scope, req.Draft) // attach the truth from the result to the insertion-point decision (0.8.3)
 		if err == nil {
@@ -150,6 +151,7 @@ func runNotebook(root, scope string, req notebookRequest) (any, error) {
 		res, err := b.Classify(req.ID, req.Kind, req.Scene) // give only a kind and a scene to a page from before the version bump (0.9.0)
 		if err == nil {
 			res.Remaining = b.RemainingUnclassified()
+			res = withReviewRef(b, res)
 		}
 		return res, err
 	case "capture":
@@ -168,6 +170,26 @@ func runNotebook(root, scope string, req notebookRequest) (any, error) {
 		return runHandoff(root, req)
 	}
 	return nil, errors.New("usage: wiki query / consult / reuse / organize / reconcile / ingest / patch / diagnose / compare / capture / maintain / lint / handoff_list / handoff_read / handoff_write / handoff_append")
+}
+
+// withReviewRef puts in the reply of a patch or a classify the ref that records the review of the article it saved. The agent that fixed an
+// article it was handed for review read the saved article in this very reply, so it records the review with this ref and is not refused
+// for the revision the batch gave (the batch's ref names the revision before the fix).
+func withReviewRef(b notebook.Book, res notebook.Result) notebook.Result {
+	if res.Page != nil {
+		res.MaintenanceRef = b.SavedReviewRef(res.Page.ID)
+	}
+	return res
+}
+
+// sourceObjectHint follows the refusal of a source that was sent as something other than a string, the {id,hash} object a query shows
+// for each source of an article: a source is sent by its id alone.
+func sourceObjectHint(err error) string {
+	var wrong *fieldTypeError
+	if errors.As(err, &wrong) && strings.HasPrefix(wrong.Field, "sources[") {
+		return "; a source is its id as a string, such as \"0123456789abcdef\": send the id of the source object, not the object"
+	}
+	return ""
 }
 
 // wikiQueryFirstCandidates is how many candidates the first reply of a word search names. A search of a word that most articles hold
@@ -250,13 +272,13 @@ func cmdNotebook(args []string) error {
 		if err != nil {
 			switch req.Operation {
 			case "patch", "diagnose", "compare", "consult", "reuse", "organize", "reconcile":
-				return fmt.Errorf("wiki %s needs valid JSON: %v", req.Operation, err)
+				return fmt.Errorf("wiki %s needs valid JSON: %v%s", req.Operation, err, sourceObjectHint(err))
 			case "capture":
 				return fmt.Errorf("wiki capture needs the source object itself (kind, title, content, reference, version, observed_at): %v", err)
 			case "maintain":
 				return fmt.Errorf("wiki maintain needs valid JSON with page_id, revision, key and reason: %v", err)
 			}
-			return fmt.Errorf("wiki ingest needs valid JSON with sources and, for a lesson, title, lesson and applies_to (all strings except sources): %v", err)
+			return fmt.Errorf("wiki ingest needs valid JSON with sources and, for a lesson, title, lesson and applies_to (all strings except sources): %v%s", err, sourceObjectHint(err))
 		}
 		if extra {
 			return fmt.Errorf("wiki %s accepts exactly one JSON object", req.Operation)

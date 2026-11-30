@@ -104,6 +104,9 @@ type Result struct {
 	Remaining
 	Page     *Page    `json:"page"`
 	Reviewed []string `json:"reviewed"`
+	// MaintenanceRef is the ref that records the review of the article this reply saved, at the revision it saved (maintenance_ref of
+	// work record): wiki patch and wiki classify give it when the article has a review to record. Left out otherwise.
+	MaintenanceRef string `json:"maintenance_ref,omitempty"`
 }
 
 // Remaining is how to fill in the remaining pages without kind and scene, their count and the next unclassifiedBatch of them (0.9.0). It goes into

@@ -30,8 +30,12 @@ type MemoryUpgrade struct {
 	Tasks     []MaintenanceTask `json:"tasks,omitempty"`
 	// StructurePending is how many articles the upgrade already reviewed wait for a structural reason (scene-alone, unclassified, related-gone ...) that their recorded
 	// review lacks, all of them and not only the batch in Tasks. Only MemoryUpgradeReview counts them.
-	StructurePending int      `json:"structure_pending,omitempty"`
-	Blocked          []string `json:"unavailable_sources,omitempty"`
+	StructurePending int `json:"structure_pending,omitempty"`
+	// MaintenancePending is how many articles of the wiki wait for the usual maintenance once the upgrade is complete (an article that
+	// was never reviewed, changed since its review, has new delivery evidence or was reviewed 30 days ago or more), all of them and not
+	// only the batch in Tasks, without the ones StructurePending counts. Only MemoryUpgradeReview counts them, and only for a complete upgrade.
+	MaintenancePending int      `json:"maintenance_pending,omitempty"`
+	Blocked            []string `json:"unavailable_sources,omitempty"`
 	// BlockedReasons gives, for each id in Blocked, why the page cannot be reviewed from its sources.
 	BlockedReasons map[string]string `json:"unavailable_reasons,omitempty"`
 	Policy         string            `json:"policy,omitempty"`
@@ -316,6 +320,15 @@ func (b Book) memoryUpgrade(review bool) (MemoryUpgrade, error) {
 		if len(u.Tasks) > 0 {
 			u.Policy = MemoryUpgradePolicy // the articles handed back are reviewed by it
 		}
+		if review {
+			// The call that completes the upgrade answers as every later call does: the articles that wait for a structural reason, then the
+			// ones the usual maintenance waits for (read from the wiki as it is once the upgrade is complete: a replaced article is no longer
+			// held open for it), so the batch of this call and the next are one list.
+			u.Tasks, u.StructurePending, u.Policy = nil, 0, ""
+			if err := b.addStructureReturns(&u, dir, c); err != nil {
+				return u, err
+			}
+		}
 	} else {
 		if len(u.Tasks) == 0 && len(u.Blocked) > 0 {
 			u.Status = "blocked"
@@ -343,8 +356,8 @@ func upgradeTask(task MaintenanceTask, p Page, checkpoints map[string]maintenanc
 }
 
 // addStructureReturns gives a complete upgrade, as Tasks, the articles it targets that are live and whose recorded review lacks a
-// structural reason they have now, at most one batch, in the order of their ids (MemoryUpgradeReview). The upgrade's own counts and
-// status stay as they were. A file of the wiki that cannot be read hands nothing back and is no failure: the upgrade is complete, and
+// structural reason they have now, in the order of their ids, and after them the articles the usual maintenance waits for (counted in
+// MaintenancePending), at most one batch in all (MemoryUpgradeReview). The upgrade's own counts and status stay as they were. A file of the wiki that cannot be read hands nothing back and is no failure: the upgrade is complete, and
 // before this looked at the wiki it answered from its checkpoint alone (wiki lint names the file).
 func (b Book) addStructureReturns(u *MemoryUpgrade, dir string, c memoryUpgradeCheckpoint) error {
 	pages, issues, err := b.pages()
@@ -367,13 +380,27 @@ func (b Book) addStructureReturns(u *MemoryUpgrade, dir string, c memoryUpgradeC
 	for _, p := range pages {
 		byID[p.ID] = p
 	}
+	structural := map[string]bool{}
 	for _, task := range tasks {
 		if c.Targets[task.PageID] == "" || !hasNewStructure(task.structure, checkpoints[task.PageID].Structure) {
 			continue
 		}
+		structural[task.PageID] = true
 		u.StructurePending++
 		if len(u.Tasks) < MemoryUpgradeBatch {
 			u.Tasks = append(u.Tasks, upgradeTask(task, byID[task.PageID], checkpoints))
+		}
+	}
+	// After them, the articles the usual maintenance waits for (never reviewed, changed since their review, new delivery evidence, 30 days
+	// since the review), in the order it hands them out, to fill the batch. The ones counted above are not counted again; a withdrawn
+	// article has no task, and one declared blocked at its revision is left out like the upgrade leaves it out.
+	for _, task := range pendingOfTasks(tasks, pages, checkpoints, nil, false) {
+		if mark, blocked := c.Blocked[task.PageID]; structural[task.PageID] || blocked && mark.Revision == task.Revision {
+			continue
+		}
+		u.MaintenancePending++
+		if len(u.Tasks) < MemoryUpgradeBatch {
+			u.Tasks = append(u.Tasks, task)
 		}
 	}
 	if len(u.Tasks) > 0 {
@@ -384,6 +411,8 @@ func (b Book) addStructureReturns(u *MemoryUpgrade, dir string, c memoryUpgradeC
 
 // Called while Maintain owns the wiki lock. A retry after a partial write must
 // also save upgrade progress before returning its existing review result.
+// A review recorded after the upgrade is complete is kept too (the upgrade stays complete): when the next notice reopens the upgrade,
+// an article reviewed since its change is reviewed for it as well, and the ones the nap's batches just went through do not come back.
 func recordMemoryUpgradeReview(dir string, review MaintenanceReview) error {
 	c, err := readMemoryUpgrade(dir)
 	if os.IsNotExist(err) {
@@ -392,7 +421,7 @@ func recordMemoryUpgradeReview(dir string, review MaintenanceReview) error {
 	if err != nil {
 		return err
 	}
-	if c.Complete || c.Targets[review.PageID] == "" || c.Reviews[review.PageID] == review.Key {
+	if c.Targets[review.PageID] == "" || c.Reviews[review.PageID] == review.Key {
 		return nil
 	}
 	c.Reviews[review.PageID] = review.Key

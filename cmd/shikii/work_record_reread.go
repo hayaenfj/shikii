@@ -39,6 +39,17 @@ func failedMaintenance(reflection any) (map[string]bool, bool) {
 	return failed, true
 }
 
+// maintenanceBinding is the page, revision and key a maintenance ref of a record stands for: a ref this work prepared (a batch's maintenance_ref,
+// or the new ref a refused record handed back), or the maintenance_ref that a wiki patch or a wiki classify gave for the article it saved
+// (review:<id>@<revision>:<key>). The second needs nothing of the receipt: it names the revision and key of the saved article, and
+// Maintain refuses it when the article, a page it links to, or its evidence is not at them any more.
+func maintenanceBinding(w *workState, ref string) (notebook.MaintenanceReview, bool) {
+	if review, ok := w.Maintenance[ref]; ok {
+		return review, true
+	}
+	return notebook.ParseReviewRef(ref)
+}
+
 // maintenanceRef is the ref this work already gave the page's current review, or a new one.
 func maintenanceRef(w *workState, task notebook.MaintenanceTask) string {
 	for ref, old := range w.Maintenance {
@@ -93,7 +104,7 @@ func (b *workRecordBatch) trackReread() (map[string]notebook.MaintenanceTask, er
 		left[id] = true
 	}
 	for _, m := range b.req.Maintenance {
-		old, known := w.Maintenance[m.Ref]
+		old, known := maintenanceBinding(w, m.Ref)
 		if !known {
 			continue
 		}

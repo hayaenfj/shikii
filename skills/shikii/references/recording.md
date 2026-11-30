@@ -292,13 +292,21 @@ For the optimization request, tidy each page before reviewing it, as tidy.md des
    read) in the reason. Reading alone is not review.
 3. Save any necessary edit, read the saved page, then record each reviewed page's
    maintenance with the `ref` from the latest prepare reply and a checked reason. A no-change
-   review uses the original ref. One record takes the whole batch; several record calls in
-   one turn are fine.
+   review uses the original ref. A page fixed with `wiki patch` or `wiki classify` is
+   recorded with the `maintenance_ref` in the reply of that call, which names the revision
+   it saved (the batch's ref names the revision before the fix and is refused); that ref is
+   refused too once the page, a page it links to, or its evidence changed again, and the
+   record then hands back new refs to read the pages again. One record takes the whole
+   batch; several record calls in one turn are fine.
 4. Prepare again with the same receipt and `query: memory-upgrade` for the next
    pages, and repeat from step 2 until `memory_upgrade.status` is no longer
    `upgrading`, `reviewed` reaches `total`, or only blocked pages remain. A complete upgrade that
-   shows `memory_upgrade.structure_pending` above 0 still hands back, ten at a time, the pages that wait for a
-   structural reason: keep preparing and reviewing them until that field is gone.
+   shows `memory_upgrade.structure_pending` or `memory_upgrade.maintenance_pending` above 0 still hands back,
+   ten at a time, first the pages that wait for a structural reason and then the pages the usual maintenance
+   waits for (never reviewed, changed since their review, new delivery evidence, or reviewed 30 days ago or
+   more; a page is counted in one of the two, and a withdrawn page or one declared blocked is in neither): keep
+   preparing and reviewing them until both fields are gone. The reply's `next_action` says how many are left,
+   or that nothing is.
 5. A page whose original evidence cannot be read or does not support it is declared
    blocked, not reviewed: record its `maintenance` item with `"blocked": true` and a
    reason that says what blocks it (never delete material to finish). The batch then

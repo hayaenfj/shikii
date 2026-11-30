@@ -100,9 +100,9 @@ func (b *workRecordBatch) recordReflection(noteSources []string) {
 		}
 	}
 	for _, m := range req.Maintenance {
-		review, ok := w.Maintenance[m.Ref]
+		review, ok := maintenanceBinding(w, m.Ref)
 		if !ok {
-			add(workItem{Ref: m.Ref, Kind: "maintenance", Error: "unknown prepared maintenance reference"})
+			add(workItem{Ref: m.Ref, Kind: "maintenance", Error: unknownMaintenanceRef})
 			continue
 		}
 		if m.Blocked {
@@ -152,6 +152,9 @@ func (b *workRecordBatch) recordReflection(noteSources []string) {
 		}
 	}
 }
+
+// unknownMaintenanceRef is the refusal of a maintenance ref that is neither one this work prepared nor the maintenance_ref of a patch or a classify.
+const unknownMaintenanceRef = "unknown prepared maintenance reference: use the maintenance_ref of a page of the prepare reply, the ref a refused record handed back in procedure_reviews, or the maintenance_ref in the reply of the wiki patch or wiki classify that saved the article"
 
 // turnLesson is one lesson delivered during a request to the session's own agent: the delivery's id and the quote's key.
 type turnLesson struct {

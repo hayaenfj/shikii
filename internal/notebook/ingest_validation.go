@@ -62,9 +62,14 @@ func validateIngestDraft(d *Draft) (string, error) {
 	if d.Lesson == "" && (d.Title != "" || d.AppliesTo != "" || d.ID != "" || len(d.Replaces) > 0 || d.Body != nil || d.Rationale != nil || d.Watch != nil || d.Passages != nil || d.Learning != nil || d.Related != nil || d.ChangeReason != "" || d.Kind != "" || d.Scene != "") {
 		return "", errors.New("reviewing a source without a lesson accepts only source ids")
 	}
-	for _, id := range append(append(append([]string{}, d.Sources...), d.Replaces...), d.Related...) {
-		if !idPattern.MatchString(id) {
-			return "", errors.New("wiki ids must be 16 lowercase hexadecimal characters")
+	for _, list := range []struct {
+		field string
+		ids   []string
+	}{{"sources", d.Sources}, {"replaces", d.Replaces}, {"related", d.Related}} {
+		for i, id := range list.ids {
+			if !idPattern.MatchString(id) {
+				return "", badIDRefusal(list.field, i, id)
+			}
 		}
 	}
 	if d.ID != "" && !idPattern.MatchString(d.ID) {
@@ -72,4 +77,17 @@ func validateIngestDraft(d *Draft) (string, error) {
 	}
 	d.Sources = unique(d.Sources)
 	return body, nil
+}
+
+// badIDRefusal names the id that is not one: the field and place it was sent in, and what was sent (cut to 40 bytes), so an agent that sent
+// {id,hash} or id:hash of a query reply, or a title for an id, sees which entry to change. A source is sent by its id alone.
+func badIDRefusal(field string, i int, got string) error {
+	if len(got) > 40 {
+		got = strings.ToValidUTF8(got[:40], "") + "..."
+	}
+	text := fmt.Sprintf("wiki ids must be 16 lowercase hexadecimal characters: %s[%d] is %q", field, i, got)
+	if field == "sources" {
+		text += "; send a source by its id alone, such as \"0123456789abcdef\", without its hash"
+	}
+	return errors.New(text)
 }
