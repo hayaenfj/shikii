@@ -10,7 +10,7 @@ import (
 
 // errWorkArticleLimit is the refusal of a work that holds 64 article revisions. The articles a work reads are kept in its session
 // record with their text (retainWorkKnowledge), so the count is what keeps that record small, and the batches of a memory upgrade count
-// like any others: runWork adds the prepare that goes on (withPrepareForm).
+// like any others: the refusal carries the prepare that goes on (withPrepareForm, added where the query in force is known).
 var errWorkArticleLimit = errors.New("this work has reached its 64 article-revision limit; prepare a new context")
 
 // prepareFormQueryMax is the longest query a refusal repeats in the form it shows, counted as the form shows it (JSON writes a control
@@ -20,7 +20,7 @@ const prepareFormQueryMax = 100
 // upgradeRequest is the task a refusal writes into the prepare that goes on with the memory upgrade.
 const upgradeRequest = "Review the next batch of the memory upgrade."
 
-// prepareForm is a prepare that starts a work of its own, as one JSON object: no ids and no receipt. It repeats the query the agent sent
+// prepareForm is a prepare that starts a work of its own, as one JSON object: no ids and no receipt. It repeats the query in force (the one the call sent, or the one a receipt-only call inherited)
 // and leaves the task for the agent to write, except for the memory upgrade, whose task is known. A form that goes on with a work (goOn)
 // asks the upgrade to continue, never to start again: the query memory-optimize reviews every article again.
 func prepareForm(query string, goOn bool) string {

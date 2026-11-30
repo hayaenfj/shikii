@@ -302,6 +302,7 @@ func TestSceneSplitCountsEveryLiveArticleOfTheKindInTheWiki(t *testing.T) {
 		{name: "one how-to article alone in its scene: three of five", alone: 1, split: true},
 		{name: "two alone in their scenes: three of six is half", alone: 2},
 		{name: "four alone in their scenes: three of eight", alone: 4},
+		{name: "one with a kind and no scene is counted once: three of five", noScene: 1, split: true},
 		{name: "two with a kind and no scene: three of six is half", noScene: 2},
 		{name: "one alone and one with no scene: three of six is half", alone: 1, noScene: 1},
 		{name: "four with no kind are not how-to articles", noKind: 4, split: true},
