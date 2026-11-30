@@ -156,7 +156,7 @@ func handoffProblem(args []string) string {
 }
 
 // handleHandoffList lists what one folder of the work records holds (dir, relative to the place), for the page when a person opens
-// the folder: {entries, more}, more counting the older entries past handoff.FolderMax. A bad path is 400, a folder that is not there 404, a place that cannot be read 500.
+// the folder: {entries, more}, more counting the older entries past handoff.FolderMax. A bad path is 400, a folder that is not there 404, a place or a folder above that cannot be read 500.
 func (s *server) handleHandoffList(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeErr(w, 405, errors.New("the work record endpoint only accepts GET"))

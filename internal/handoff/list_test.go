@@ -345,6 +345,22 @@ func TestFolderListsOneFolderWithoutReadingBelowIt(t *testing.T) {
 	if _, _, err := b.Folder("nothing"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("a folder that is not there says so: %v", err)
 	}
+	// below a link, also one that leaves the place or points at itself: a folder that is not there, with nothing of the outside in the answer
+	outside := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(outside, "sub"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "out")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("loop", filepath.Join(dir, "loop")); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"out", "out/sub", "loop", "loop/x", "rel/deep"} {
+		if got, _, err := b.Folder(bad); !errors.Is(err, fs.ErrNotExist) || len(got) != 0 || strings.Contains(err.Error(), outside) {
+			t.Fatalf("Folder(%q) below a link is a folder that is not there: %v %v", bad, got, err)
+		}
+	}
 	if _, _, err := b.Folder("work/deep/a.md/x"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("a path below a file is a folder that is not there, not a failure to read: %v", err)
 	}
