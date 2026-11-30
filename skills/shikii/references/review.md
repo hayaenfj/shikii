@@ -33,13 +33,13 @@ When 2 conversations are pending, or on a request after one conversation has bee
 
 submit does not limit the number of conversations and items (provisional scores, wiki summaries, provisional memory evaluations, reviews) (input is up to 1 MiB; beyond that, split the drafts and send them in the next submit). In a draft that adds to an existing page, the sources the page already has are carried over even if you do not write them. Give items that write a lesson `title`, `lesson` and `applies_to`; detailed knowledge text `body`; related pages `related`; an update of an existing lesson `id`; a replacement `replaces`. Merge the source material with existing knowledge by [the wiki rules](wiki.md#read-and-reconcile-before-writing); do not stop at appending a summary. Do not make a lasting preference out of a mere additional request. Do not ask the person to organize things or check every item.
 
-`complete: true` in the reply means every item saved; it does not mean the conversations are done. While `left` lists a conversation, submit what it names before finishing. `left_error` means shikii could not work out what is left; run `query` and do what it still lists. If `false`, check each `error` in `reviews`, `wiki` and `memory`, fix the failed ones and send them again. This is not one transaction for the whole; the ones that succeeded are kept. Sending the same content again does not duplicate provisional scores or lesson versions, and does not turn them into human truths or calibration.
+`complete: true` in the reply means every item saved; it does not mean the conversations are done. While `left` lists a conversation, submit what it names before finishing. `left_error` means shikii could not work out what is left; run `query` and do what it still lists. If `false`, check each `error` in `reviews`, `wiki` and `memory`, fix the failed ones and send them again (a score refused for its ids says which of `source_id` and `trace_id` is wrong and names the ones to send). This is not one transaction for the whole; the ones that succeeded are kept. Sending the same content again does not duplicate provisional scores or lesson versions, and does not turn them into human truths or calibration.
 
 ## Submit shape (how_to_submit)
 
 The reply of `reflect query` (and of `shikii_reflect`'s query) carries `how_to_submit`, an outline of what `submit` takes: the shapes of the main fields and the conditions that a wrong save breaks without an error to say so. This section holds all of it, in full, with the details and exceptions: it says what the outline says, and more. Read this section, not the whole file.
 
-- `reviews:[{source_id,trace_id,truth,reason}]` with your own truth `yes/no/unknown`.
+- `reviews:[{source_id,trace_id,truth,reason}]` with your own truth `yes/no/unknown`: copy `source_id` and `trace_id` from a `targets[]` item (each target carries both).
 - `wiki:[{sources,title,lesson,body,applies_to,related,kind,scene}]`:
   - `applies_to` names the command or file the lesson is about, such as `make test` or `version.go`, so it reaches the agent right before that command or file.
   - Send only sources when there is no lesson.
@@ -127,7 +127,7 @@ The older `shikii review` / `shikii_review` and `shikii wiki` / `shikii_wiki` al
 
 1. Check the original text, the targets and the examples the person corrected with `shikii_review`'s `operation: query`, or `shikii review query`. Up to 2 conversations at a time.
 2. Read the original request, the list of actual changes, the final reply and the person's reply after it, and choose `yes` / `no` / `unknown` for each target. Each target carries `decision_model_answer` (the decision model's `answer` and its `confidence`): read it, but it is not a truth; score from the source material and do not agree with it only because it is there.
-3. Pass `source_id`, `trace_id`, `truth` and concrete grounds in `reason` to `submit`. On the CLI, JSON on the standard input of `shikii review submit` (`operation` may be omitted). Do not make the person type commands.
+3. Pass `source_id`, `trace_id` (both are in the target), `truth` and concrete grounds in `reason` to `submit`. On the CLI, JSON on the standard input of `shikii review submit` (`operation` may be omitted). Do not make the person type commands.
 4. Evaluate an explicit correction from the relevant point of view. If told "put it in Japanese", check the language condition. Do not count only an additional request, a greeting or the absence of a reply as success or failure. If the source material cannot decide it, `unknown`.
 
 Provisional scores stay in that project's `.shikii/records/reviews/` with the source material and grounds. Do not use them instead of `shikii label`, which registers human truths. Do not use wiki lessons as scoring truths either. Do not draw lines from the amount of scores the AI gave; permission to act and calibration follow the existing mechanism based on people and outcomes.

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -26,6 +27,7 @@ type reviewTask struct {
 }
 
 type reviewTarget struct {
+	SourceID       string            `json:"source_id"` // the conversation the target belongs to: what a score of it is sent with, beside trace_id
 	Spec           string            `json:"spec"`
 	TraceID        string            `json:"trace_id"`
 	Question       string            `json:"question"`
@@ -205,7 +207,7 @@ func reviewTargets(st store.Store, source store.Feedback) []reviewTarget {
 			continue
 		}
 		originals, status := st.RecordText(*rec)
-		out = append(out, reviewTarget{Spec: target.Spec, TraceID: target.TraceID, Question: reviewQuestion(target.Spec), Files: rec.Inputs["files"], OriginalInputs: originals, TextStatus: status, ModelAnswer: modelAnswerOf(*rec)})
+		out = append(out, reviewTarget{SourceID: source.ID, Spec: target.Spec, TraceID: target.TraceID, Question: reviewQuestion(target.Spec), Files: rec.Inputs["files"], OriginalInputs: originals, TextStatus: status, ModelAnswer: modelAnswerOf(*rec)})
 	}
 	return out
 }
@@ -335,7 +337,63 @@ func runReview(root, scope string, req reviewRequest) (any, error) {
 			return map[string]any{"review": grade}, nil
 		}
 	}
-	return nil, errors.New("no scoring target is tied to a conversation in this project")
+	return nil, reviewMiss(st, scope, recent, req)
+}
+
+// What a refusal of a score quotes of the request (cut to reviewMissQuoted bytes and escaped, so that it stays one line), how many ids
+// it lists, and how long each id or spec name of the store's may be. Ids and spec names only: no conversation text. With these the
+// longest refusal (a trace_id that is no target) is 392 bytes.
+const (
+	reviewMissQuoted = 24
+	reviewMissListed = 2
+	reviewMissIDMax  = 24
+)
+
+// reviewMiss says which of three mistakes a score made, so the agent sends the right thing instead of the same thing again: no
+// source_id, a source_id that is no recent conversation of the project (then the ones waiting for a score), or a trace_id that is
+// none of the conversation's targets (then those).
+func reviewMiss(st store.Store, scope string, recent []store.Feedback, req reviewRequest) error {
+	quoted := func(s string) string {
+		q := strconv.Quote(cut(s, reviewMissQuoted))
+		if len(s) > reviewMissQuoted {
+			q += "..."
+		}
+		return q
+	}
+	const fromQuery = "(reflect query: sources[].source_material.id)"
+	if req.SourceID == "" {
+		if req.TraceID == "" {
+			return errors.New("a score needs source_id and trace_id: the id of the conversation the target belongs to " + fromQuery + " and the target's trace_id (sources[].targets[].trace_id)")
+		}
+		return errors.New("a score needs source_id: the id of the conversation the target belongs to " + fromQuery)
+	}
+	for _, source := range recent {
+		if source.ID != req.SourceID {
+			continue
+		}
+		targets := []string{}
+		for _, target := range reviewTargets(st, source) {
+			targets = append(targets, cut(target.Spec, reviewMissIDMax)+" "+cut(target.TraceID, reviewMissIDMax))
+		}
+		if len(targets) == 0 {
+			return fmt.Errorf("conversation %s has no target left to score", quoted(source.ID))
+		}
+		have := strings.Join(targets[:min(len(targets), reviewMissListed)], ", ")
+		if req.TraceID == "" {
+			return fmt.Errorf("a score needs trace_id: conversation %s has the targets %s (sources[].targets[].trace_id)", quoted(source.ID), have)
+		}
+		return fmt.Errorf("trace_id %s is no target of conversation %s, whose targets are %s (sources[].targets[].trace_id)", quoted(req.TraceID), quoted(source.ID), have)
+	}
+	waiting := []string{}
+	if q, err := reviewQueryFeedback(st, scope, recent); err == nil {
+		for _, task := range q["pending"].([]reviewTask) {
+			waiting = append(waiting, cut(task.Source.ID, reviewMissIDMax))
+		}
+	}
+	if len(waiting) == 0 {
+		return fmt.Errorf("source_id %s is no recent conversation of this project, and none waits for a score %s", quoted(req.SourceID), fromQuery)
+	}
+	return fmt.Errorf("source_id %s is no recent conversation of this project; waiting for a score: %s %s", quoted(req.SourceID), strings.Join(waiting[:min(len(waiting), reviewMissListed)], ", "), fromQuery)
 }
 
 func decodeReview(input io.Reader) (reviewRequest, error) {

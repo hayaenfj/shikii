@@ -33,7 +33,7 @@ const (
 	oldHowToSubmitFile    = "testdata/how_to_submit_before.tsv"
 	oldHowToSubmitBytes   = 3822
 	oldHowToSubmitHash    = "1e7b5c5fda45cb69" // the first 16 hex digits of its SHA-256 (the same as the hash of its line in the body-lines allowlist of 0.44.2)
-	reflectHowToSubmitMax = 1511               // the outline in bytes; the test fails above it and 64 bytes below it, so the bound follows the text
+	reflectHowToSubmitMax = 1559               // the outline in bytes; the test fails above it and 64 bytes below it, so the bound follows the text
 )
 
 // submitPhrase is one phrase of the old text with the words of it that the new texts must keep.

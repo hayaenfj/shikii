@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/hayaenfj/shikii/internal/notebook"
@@ -138,7 +139,7 @@ func (b *workRecordBatch) recordReflection(noteSources []string) {
 				result.Reflection = value
 				receipt := value.(reflectResult)
 				if !receipt.Complete || receipt.LeftError != "" || len(receipt.Left) > 0 {
-					item.Error = "some prepared reflection items remain; inspect reflection and resend corrected content"
+					item.Error = workRemainError(receipt)
 				} else if persist {
 					w.Saved[key] = item
 					w.Replies[key] = workReply{Reflection: &receipt}
@@ -300,4 +301,66 @@ func lessonsLeft(root, scope string, w *workState, token workToken, result *work
 	if len(refs) > 0 {
 		result.LessonsToAssess = &workLessonsToAssess{Refs: refs, How: lessonsToAssessHow}
 	}
+}
+
+// What the error of a work record's reflection says of what remains: the conversations it names (the lines of reflection.left),
+// the bytes they share between them, the lesson keys it names (left_memory), and the bound of the whole text. The agent reads this
+// error and not the reflection beside it (found with real agents on 0.46.0 and 0.46.1, which sent the same record again).
+const (
+	workRemainLines     = 3
+	workRemainLineBytes = 300
+	workRemainKeys      = 2
+	workRemainMax       = 720
+)
+
+// workRemainError names what is left, from the receipt of the reflection: the first lines of left (cut to a share of
+// workRemainLineBytes, the others counted), the keys of the lessons still to assess, and left_error when left could not be worked out.
+// reflection itself is returned whole beside it.
+func workRemainError(r reflectResult) string {
+	var b strings.Builder
+	b.WriteString("some prepared reflection items remain; send what they name in another work record of this request (the full lists are in reflection)")
+	if n := min(len(r.Left), workRemainLines); n > 0 {
+		b.WriteString(". Left: ")
+		room := workRemainLineBytes
+		for i, line := range r.Left[:n] {
+			shown := cut(line, room/(n-i))
+			room -= len(shown)
+			if i > 0 {
+				b.WriteString("; ")
+			}
+			b.WriteString(shown)
+			if len(shown) < len(line) {
+				b.WriteString("...")
+			}
+		}
+		if more := len(r.Left) - n; more > 0 {
+			fmt.Fprintf(&b, " (+%d more)", more)
+		}
+	}
+	keys := []string{}
+	for _, item := range r.LeftMemory {
+		if item.Key != "" && !slices.Contains(keys, item.Key) {
+			keys = append(keys, item.Key)
+		}
+	}
+	if len(keys) > 0 {
+		b.WriteString(". Lessons to assess (memory ref is the key): ")
+		shown := keys[:min(len(keys), workRemainKeys)]
+		for i, key := range shown {
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			b.WriteString(cut(key, 48))
+		}
+		if more := len(keys) - len(shown); more > 0 {
+			fmt.Fprintf(&b, " (+%d more)", more)
+		}
+	}
+	if r.LeftError != "" {
+		b.WriteString(". " + cut(r.LeftError, 150))
+	}
+	if !r.Complete {
+		b.WriteString(". Some items were refused: read the error of each item in reflection")
+	}
+	return cut(strings.ReplaceAll(b.String(), "\n", " "), workRemainMax)
 }

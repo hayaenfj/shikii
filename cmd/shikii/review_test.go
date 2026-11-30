@@ -31,7 +31,13 @@ func reviewSeed(t *testing.T, st store.Store, scope string, n int) (string, stri
 // reviewSeedP is reviewSeed whose decision model answered p (the probability of yes; noul records keep it in p).
 func reviewSeedP(t *testing.T, st store.Store, scope string, n int, p float64) (string, string) {
 	t.Helper()
-	id, trace := fmt.Sprintf("%016x", n), fmt.Sprintf("%016x", n+1000)
+	return reviewSeedAs(t, st, scope, fmt.Sprintf("%016x", n), n, p)
+}
+
+// reviewSeedAs is reviewSeedP for a conversation of a chosen id (a long one, to see what bounds a text that names it).
+func reviewSeedAs(t *testing.T, st store.Store, scope, id string, n int, p float64) (string, string) {
+	t.Helper()
+	trace := fmt.Sprintf("%016x", n+1000)
 	inputs := map[string]string{"request": "README の起動手順を日本語にする " + id, "summary": "起動手順を直しました", "files": "README.md"}
 	sp, err := spec.Load(st.Dir + "/decisions/done-as-asked.yaml")
 	if err != nil {
