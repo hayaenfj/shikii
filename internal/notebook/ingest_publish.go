@@ -39,10 +39,12 @@ func (b Book) publishIngest(dir, sourceDir string, d Draft, result Result, raw, 
 				return result, err
 			}
 		}
+		carry := b.planKeyCarry(dir, *p) // the reviews of the neighbours of an article that is only filed again (maintenance_carry.go)
 		if err := writeFile(filepath.Join(dir, p.ID+".md"), data); err != nil {
 			return result, err
 		}
 		result.committed = true
+		carry.apply(b, dir)
 	}
 	pages, _, err := b.pages()
 	if err != nil {

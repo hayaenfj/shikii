@@ -296,7 +296,9 @@ For the optimization request, tidy each page before reviewing it, as tidy.md des
    one turn are fine.
 4. Prepare again with the same receipt and `query: memory-upgrade` for the next
    pages, and repeat from step 2 until `memory_upgrade.status` is no longer
-   `upgrading`, `reviewed` reaches `total`, or only blocked pages remain.
+   `upgrading`, `reviewed` reaches `total`, or only blocked pages remain. A complete upgrade that
+   shows `memory_upgrade.structure_pending` above 0 still hands back, ten at a time, the pages that wait for a
+   structural reason: keep preparing and reviewing them until that field is gone.
 5. A page whose original evidence cannot be read or does not support it is declared
    blocked, not reviewed: record its `maintenance` item with `"blocked": true` and a
    reason that says what blocks it (never delete material to finish). The batch then

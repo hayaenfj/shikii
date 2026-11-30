@@ -122,7 +122,7 @@ func TestMaintenanceNamesTheStructureOfAnArticleAndWhatFixesIt(t *testing.T) {
 	}
 
 	task, ok = taskOf(t, b, linked)
-	if !ok || !slices.Contains(task.Reasons, "related-gone") || !slices.Equal(task.RelatedGone, []string{gone.ID}) || task.Scenes != nil {
+	if !ok || !slices.Contains(task.Reasons, "related-gone") || !slices.Equal(goneIDs(task), []string{gone.ID}) || task.Scenes != nil {
 		t.Fatalf("a link to a replaced article is named related-gone, with the id, and no topics are offered: %+v", task)
 	}
 
@@ -171,8 +171,10 @@ func TestMaintenanceTaskShowsTheStructureAsJSON(t *testing.T) {
 		t.Fatalf("scenes is a list of {scene,count} in lower case, and related_gone is not there when no link is gone: %v", m)
 	}
 	m = asMap(linked)
-	if fmt.Sprint(m["related_gone"]) != fmt.Sprint([]any{old.ID}) || m["scenes"] != nil {
-		t.Fatalf("related_gone lists the ids of the links that lead nowhere, and scenes is not there: %v", m)
+	gone, _ := m["related_gone"].([]any)
+	link, _ := gone[0].(map[string]any)
+	if len(gone) != 1 || link["id"] != old.ID || link["status"] != "replaced" || link["title"] != old.Title || link["replaced_by"] == nil || m["scenes"] != nil {
+		t.Fatalf("related_gone lists {id,status,title,replaced_by} of the links that lead nowhere, and scenes is not there: %v", m)
 	}
 }
 
@@ -248,9 +250,10 @@ func TestMaintenanceStructureCountsOnlyLiveArticles(t *testing.T) {
 			gone []string
 		}{"withdrawn": {fromWithdrawn, []string{toWithdrawn.ID}}, "replaced": {fromReplaced, []string{toReplaced.ID}}, "some": {fromSome, []string{toWithdrawn.ID, toReplaced.ID}}} {
 			task, ok := taskOf(t, b, c.from)
-			slices.Sort(task.RelatedGone)
+			got := goneIDs(task)
+			slices.Sort(got)
 			slices.Sort(c.gone)
-			if !ok || !slices.Contains(task.Reasons, "related-gone") || !slices.Equal(task.RelatedGone, c.gone) {
+			if !ok || !slices.Contains(task.Reasons, "related-gone") || !slices.Equal(got, c.gone) {
 				t.Fatalf("a link to an article that is %s is gone (%v): %+v", name, c.gone, task)
 			}
 		}
@@ -289,7 +292,7 @@ func TestMaintenanceStructureCountsOnlyLiveArticles(t *testing.T) {
 			t.Fatal(err)
 		}
 		tasks, err := b.Maintenance()
-		if err != nil || len(tasks) != 1 || tasks[0].PageID != linking.ID || !slices.Contains(tasks[0].Reasons, "related-gone") || !slices.Equal(tasks[0].RelatedGone, []string{target.ID}) {
+		if err != nil || len(tasks) != 1 || tasks[0].PageID != linking.ID || !slices.Contains(tasks[0].Reasons, "related-gone") || !slices.Equal(goneIDs(tasks[0]), []string{target.ID}) {
 			t.Fatalf("the link to an article that is not in the wiki is related-gone: %+v %v", tasks, err)
 		}
 		if _, err := b.MaintenanceForPages([]string{linking.ID}); err == nil || !strings.Contains(err.Error(), "is missing") {
@@ -306,6 +309,15 @@ func TestMaintenanceStructureCountsOnlyLiveArticles(t *testing.T) {
 		}
 		reviewNoChange(t, b, task)
 	})
+}
+
+// goneIDs are the ids of the links of a task that lead nowhere, in the order the task lists them.
+func goneIDs(task MaintenanceTask) []string {
+	var ids []string
+	for _, g := range task.RelatedGone {
+		ids = append(ids, g.ID)
+	}
+	return ids
 }
 
 func removeSource(t *testing.T, b Book, id string) {
@@ -388,7 +400,7 @@ func TestAWithdrawnLinkTargetBringsTheLinkingArticleBackOnceWithTheReason(t *tes
 	settle(t, b)
 	withdraw(t, b, src, target)
 	task, ok := taskOf(t, b, linked)
-	if !ok || task.Reasons[0] != "page-or-related-changed" || !slices.Contains(task.Reasons, "related-gone") || !slices.Equal(task.RelatedGone, []string{target.ID}) {
+	if !ok || task.Reasons[0] != "page-or-related-changed" || !slices.Contains(task.Reasons, "related-gone") || !slices.Equal(goneIDs(task), []string{target.ID}) {
 		t.Fatalf("it is here because its related article changed, and the reason that its link is gone is added: %+v", task)
 	}
 	reviewNoChange(t, b, task)
@@ -577,7 +589,7 @@ func TestMemoryUpgradeTasksCarryTheStructureOfTheArticle(t *testing.T) {
 			continue
 		}
 		found = true
-		if !slices.Equal(task.Reasons, []string{"memory-upgrade", "scene-alone"}) || !slices.Equal(task.Scenes, []SceneCount{{Scene: "when testing", Count: 3}, {Scene: "when releasing", Count: 2}}) {
+		if !slices.Equal(task.Reasons, []string{"memory-upgrade", "scene-alone", "unlinked", "summary-only"}) || !slices.Equal(task.Scenes, []SceneCount{{Scene: "when testing", Count: 3}, {Scene: "when releasing", Count: 2}}) {
 			t.Fatalf("the upgrade names the structure of the article and offers the topics: %+v", task)
 		}
 	}

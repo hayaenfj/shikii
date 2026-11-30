@@ -16,28 +16,29 @@ import (
 )
 
 type MaintenanceTask struct {
-	PageID        string                   `json:"page_id"`
-	Revision      string                   `json:"revision"`
-	Key           string                   `json:"key"`
-	Title         string                   `json:"title"`
-	Reasons       []string                 `json:"reasons"`
-	Dependencies  map[string]string        `json:"dependencies"`
-	Feedback      []store.MemoryAssessment `json:"feedback,omitempty"`
-	FeedbackTotal int                      `json:"feedback_total,omitempty"`
-	ChangedFiles  []PremiseChange          `json:"changed_files,omitempty"`
-	Missed        []MissedDiscovery        `json:"missed,omitempty"`
-	MissedTotal   int                      `json:"missed_total,omitempty"`
-	Outcomes      []OutcomeReview          `json:"outcomes,omitempty"`
-	OutcomeTotal  int                      `json:"outcome_total,omitempty"`
-	NextAction    string                   `json:"next_action,omitempty"`
-	Scenes        []SceneCount             `json:"scenes,omitempty"`       // scene-alone, unclassified: the wiki's topics, most articles first (at most maintenanceScenes), to file the article under
-	RelatedGone   []string                 `json:"related_gone,omitempty"` // related-gone: the ids in the article's related that lead to no live article
-	ContentKey    string                   `json:"-"`
-	BasisKey      string                   `json:"-"`
-	FeedbackKeys  []string                 `json:"-"`
-	deliveryKeys  []string                 // the keys of the delivery assessments among FeedbackKeys
-	structure     []string                 // the structural reasons (addStructure): not part of the key, so a review that was recorded stays recorded
-	outcomeRefs   []ProcedureOutcome
+	PageID         string                   `json:"page_id"`
+	Revision       string                   `json:"revision"`
+	Key            string                   `json:"key"`
+	Title          string                   `json:"title"`
+	Reasons        []string                 `json:"reasons"`
+	Dependencies   map[string]string        `json:"dependencies"`
+	Feedback       []store.MemoryAssessment `json:"feedback,omitempty"`
+	FeedbackTotal  int                      `json:"feedback_total,omitempty"`
+	ChangedFiles   []PremiseChange          `json:"changed_files,omitempty"`
+	Missed         []MissedDiscovery        `json:"missed,omitempty"`
+	MissedTotal    int                      `json:"missed_total,omitempty"`
+	Outcomes       []OutcomeReview          `json:"outcomes,omitempty"`
+	OutcomeTotal   int                      `json:"outcome_total,omitempty"`
+	NextAction     string                   `json:"next_action,omitempty"`
+	Scenes         []SceneCount             `json:"scenes,omitempty"`          // scene-alone, unclassified, scene-split: the wiki's topics (at most maintenanceScenes), the ones that say what the article's scene says first, to file the article under
+	RelatedGone    []GoneLink               `json:"related_gone,omitempty"`    // related-gone: the links in the article's related that lead to no live article, with what each one is now
+	RelatedMissing []MentionedArticle       `json:"related_missing,omitempty"` // related-missing: live articles the text names as lesson:<id> that the article's related does not hold
+	ContentKey     string                   `json:"-"`
+	BasisKey       string                   `json:"-"`
+	FeedbackKeys   []string                 `json:"-"`
+	deliveryKeys   []string                 // the keys of the delivery assessments among FeedbackKeys
+	structure      []string                 // the structural reasons (addStructure): not part of the key, so a review that was recorded stays recorded
+	outcomeRefs    []ProcedureOutcome
 }
 type MaintenanceReview struct {
 	PageID   string `json:"page_id"`
@@ -271,32 +272,9 @@ func (b Book) maintenance(ids []string, outcomesOnly bool) ([]MaintenanceTask, e
 		default:
 			continue
 		}
-		if seen && !hasNewFeedback(task.deliveryKeys, previous.FeedbackKeys) {
-			// Every delivery assessment was settled by the recorded review. They are kept across revisions, so an edit or the periodic
-			// review would otherwise ask about the same evidence again; the key still covers them.
-			task.Feedback, task.FeedbackTotal = nil, 0
-		}
-		if task.FeedbackTotal > 0 {
-			task.Reasons = append([]string{"delivery-feedback"}, task.Reasons...)
-		}
-		if task.OutcomeTotal > 0 {
-			task.Reasons = append([]string{"outcome-feedback"}, task.Reasons...)
-		}
-		if task.MissedTotal > 0 {
-			task.Reasons = append([]string{"missed-delivery"}, task.Reasons...)
-		}
-		if len(task.ChangedFiles) > 0 {
-			task.Reasons = append([]string{"premise-changed"}, task.Reasons...)
-		}
-		task.Reasons = append(task.Reasons, task.structure...)
-		if len(task.Dependencies) == 0 {
-			task.Reasons = append(task.Reasons, "unlinked")
-		}
-		for _, p := range valid {
-			if p.ID == task.PageID && p.Body == "" {
-				task.Reasons = append(task.Reasons, "summary-only")
-			}
-		}
+		task.settleDelivery(previous, seen)
+		lead, tail := task.labels(taskBodyIsEmpty(valid, task.PageID))
+		task.Reasons = append(append(lead, task.Reasons...), tail...)
 		pending = append(pending, task)
 	}
 	sort.SliceStable(pending, func(i, j int) bool {
@@ -343,6 +321,49 @@ func (b Book) maintenance(ids []string, outcomesOnly bool) ([]MaintenanceTask, e
 		}
 	}
 	return listed, nil
+}
+
+// settleDelivery drops the delivery assessments a recorded review already settled. They are kept across revisions, so an edit or the
+// periodic review would otherwise ask about the same evidence again; the key still covers them. Both the tasks of the usual maintenance
+// and the tasks of the memory upgrade go through it, so an article shows the same evidence in both.
+func (task *MaintenanceTask) settleDelivery(previous maintenanceCheckpoint, seen bool) {
+	if seen && !hasNewFeedback(task.deliveryKeys, previous.FeedbackKeys) {
+		task.Feedback, task.FeedbackTotal = nil, 0
+	}
+}
+
+// labels are the reasons that name what a task carries besides why the article is here: lead (the evidence, the premise first) goes
+// before the reason it is here for, tail (the structural reasons, then unlinked and summary-only) after it. The usual maintenance and the
+// memory upgrade both put them around their own reason (a review, a change or the upgrade), so the same article is given the same labels
+// wherever its task is handed out.
+func (task MaintenanceTask) labels(bodyEmpty bool) (lead, tail []string) {
+	lead = []string{}
+	for _, evidence := range []struct {
+		has    bool
+		reason string
+	}{{len(task.ChangedFiles) > 0, "premise-changed"}, {task.MissedTotal > 0, "missed-delivery"}, {task.OutcomeTotal > 0, "outcome-feedback"}, {task.FeedbackTotal > 0, "delivery-feedback"}} {
+		if evidence.has {
+			lead = append(lead, evidence.reason)
+		}
+	}
+	tail = append([]string{}, task.structure...)
+	if len(task.Dependencies) == 0 {
+		tail = append(tail, "unlinked")
+	}
+	if bodyEmpty {
+		tail = append(tail, "summary-only")
+	}
+	return lead, tail
+}
+
+// taskBodyIsEmpty says whether the article of the task has no body (a summary only). The pages are the ones the tasks were made of.
+func taskBodyIsEmpty(pages []Page, id string) bool {
+	for _, p := range pages {
+		if p.ID == id {
+			return p.Body == ""
+		}
+	}
+	return false
 }
 
 func unreadableTask(task MaintenanceTask) bool {

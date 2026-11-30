@@ -196,7 +196,7 @@ func TestRunningUpgradeHandsBackAReviewedArticleWithANewStructuralReasonAfterThe
 		t.Fatalf("the two articles that wait come first, then the reviewed one with the new reason:\nwant %v\n got %v", want, ids)
 	}
 	last := u.Tasks[2]
-	if !slices.Equal(last.Reasons, []string{"memory-upgrade", "scene-alone"}) || last.NextAction != MemoryUpgradePolicy {
+	if !slices.Equal(last.Reasons, []string{"memory-upgrade", "scene-alone", "unlinked", "summary-only"}) || last.NextAction != MemoryUpgradePolicy {
 		t.Fatalf("it carries the upgrade and the structural reason: %+v", last)
 	}
 	if _, err := b.Maintain(MaintenanceReview{PageID: last.PageID, Revision: last.Revision, Key: last.Key, Reason: "Read the article; its scene stays as it is."}); err != nil {

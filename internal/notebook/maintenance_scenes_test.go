@@ -1,0 +1,174 @@
+package notebook
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"testing"
+)
+
+// topicWiki makes the topics of a wiki: for each scene the number of articles of each kind it holds. It returns the articles by scene.
+func topicWiki(t *testing.T, b Book, src string, topics []topicSpec) map[string][]Page {
+	t.Helper()
+	made := map[string][]Page{}
+	for _, topic := range topics {
+		for _, kind := range []string{"rule", "howto", "criteria", "fact", "history"} {
+			for i := 0; i < topic.kinds[kind]; i++ {
+				title := fmt.Sprintf("%s %s %d", topic.scene, kind, i)
+				made[topic.scene] = append(made[topic.scene], structureArticle(t, b, src, title, kind, topic.scene))
+			}
+		}
+	}
+	return made
+}
+
+type topicSpec struct {
+	scene string
+	kinds map[string]int
+}
+
+func scenesOf(task MaintenanceTask) []string {
+	out := []string{}
+	for _, s := range task.Scenes {
+		out = append(out, s.Scene)
+	}
+	return out
+}
+
+// A task names at most twelve topics. The ones that say what the article's own scene says come first, then the others, most articles first.
+func TestTheTopicsAnArticleIsOfferedPutTheOnesThatSayTheSameFirst(t *testing.T) {
+	b := Book{Root: t.TempDir(), Scope: "/work/project"}
+	src := seed(t, b, 1)
+	topics := []topicSpec{}
+	for i := 0; i < 13; i++ {
+		topics = append(topics, topicSpec{fmt.Sprintf("when topic %02d", i), map[string]int{"rule": 3}})
+	}
+	topics = append(topics, topicSpec{"when publishing the release notes", map[string]int{"rule": 2}}) // the 14th by the number of articles
+	topicWiki(t, b, src, topics)
+	related := structureArticle(t, b, src, "Lonely about notes", "rule", "when publishing release notes")
+	unrelated := structureArticle(t, b, src, "Lonely about nothing", "rule", "when lonely")
+	unfiled := structureArticle(t, b, src, "Unfiled about notes", "rule", "when publishing release notes")
+	if err := b.RewriteWithoutKindScene(unfiled.ID); err != nil {
+		t.Fatal(err)
+	}
+	task, ok := taskOf(t, b, related)
+	if !ok || len(task.Scenes) != 12 || task.Scenes[0] != (SceneCount{Scene: "when publishing the release notes", Count: 2}) || task.Scenes[1] != (SceneCount{Scene: "when topic 00", Count: 3}) {
+		t.Fatalf("the topic that says the same comes first, though it has the fewest articles, then the others as before: %+v", task.Scenes)
+	}
+	again, _ := taskOf(t, b, related)
+	if !slices.Equal(scenesOf(task), scenesOf(again)) {
+		t.Fatalf("the same wiki and article give the same order")
+	}
+	// an article with no scene has nothing to overlap: the topics keep the order by the number of articles
+	if task, ok := taskOf(t, b, unfiled); !ok || len(task.Scenes) != 12 || task.Scenes[0].Scene != "when topic 00" {
+		t.Fatalf("no scene, no overlap: %+v", task.Scenes)
+	}
+	task, ok = taskOf(t, b, unrelated)
+	if !ok || len(task.Scenes) != 12 || task.Scenes[0] != (SceneCount{Scene: "when topic 00", Count: 3}) || slices.Contains(scenesOf(task), "when publishing the release notes") {
+		t.Fatalf("an article whose scene shares no word keeps the order by the number of articles (a word that most topics have, like when, says nothing): %+v", task.Scenes)
+	}
+}
+
+// scene-split: the article is in a topic, and another topic that says the same thing holds more articles of its kind.
+func TestAnArticleInATopicIsAskedToMoveWhenAnotherTopicOfTheSameSubjectHoldsMoreOfItsKind(t *testing.T) {
+	b := Book{Root: t.TempDir(), Scope: "/work/project"}
+	src := seed(t, b, 1)
+	made := topicWiki(t, b, src, []topicSpec{
+		{"when releasing a version", map[string]int{"rule": 2, "history": 1}},
+		{"when releasing version notes", map[string]int{"history": 3}},
+		{"when writing docs", map[string]int{"rule": 2, "history": 3}},
+		{"when running tests", map[string]int{"rule": 2}},
+		{"when fixing bugs", map[string]int{"rule": 2}},
+	})
+	split := made["when releasing a version"][2] // the history article of the first topic
+	task, ok := taskOf(t, b, split)
+	if !ok || !slices.Contains(task.Reasons, "scene-split") || len(task.Scenes) == 0 || task.Scenes[0] != (SceneCount{Scene: "when releasing version notes", Count: 3}) {
+		t.Fatalf("a history article in a topic whose subject another topic has, with more history articles, is asked, with that topic first: %+v", task)
+	}
+	for name, p := range map[string]Page{
+		"a rule in the same topic (the other topic holds none)":                 made["when releasing a version"][0],
+		"a history article in the topic that holds more (its own is bigger)":    made["when releasing version notes"][0],
+		"a history article of a topic with no word of its own in another topic": made["when writing docs"][2],
+		"an article of a topic that no topic repeats":                           made["when fixing bugs"][0],
+	} {
+		if task, ok := taskOf(t, b, p); !ok || slices.Contains(task.Reasons, "scene-split") || task.Scenes != nil {
+			t.Fatalf("%s is not asked: %+v", name, task)
+		}
+	}
+	// the same wiki gives the same answer, and a review that changes nothing settles it
+	again, _ := taskOf(t, b, split)
+	if !slices.Equal(scenesOf(task), scenesOf(again)) {
+		t.Fatalf("not the same twice: %v, %v", scenesOf(task), scenesOf(again))
+	}
+	settle(t, b)
+	if left, ok := taskOf(t, b, split); ok {
+		t.Fatalf("a recorded review settles scene-split: %+v", left)
+	}
+}
+
+// Not too many: one shared plain word is no overlap, an equal number of the kind is no reason, and a wiki with only a few topics cannot tell
+// which words most topics share.
+func TestSceneSplitIsNotAskedOnAWeakOverlapOrAnEqualCount(t *testing.T) {
+	t.Run("one shared word of two letters is no overlap", func(t *testing.T) {
+		b := Book{Root: t.TempDir(), Scope: "/work/project"}
+		src := seed(t, b, 1)
+		made := topicWiki(t, b, src, []topicSpec{
+			{"when going to prod", map[string]int{"rule": 2, "history": 1}},
+			{"when pushing to staging", map[string]int{"history": 3}},
+			{"when writing docs", map[string]int{"rule": 2}},
+			{"when running tests", map[string]int{"rule": 2}},
+			{"when fixing bugs", map[string]int{"rule": 2}},
+		})
+		if task, ok := taskOf(t, b, made["when going to prod"][2]); !ok || slices.Contains(task.Reasons, "scene-split") {
+			t.Fatalf("the topics share only \"to\" and \"when\": %+v", task)
+		}
+	})
+	t.Run("an equal number of the kind is not more", func(t *testing.T) {
+		b := Book{Root: t.TempDir(), Scope: "/work/project"}
+		src := seed(t, b, 1)
+		made := topicWiki(t, b, src, []topicSpec{
+			{"when releasing a version", map[string]int{"rule": 2, "history": 2}},
+			{"when releasing version notes", map[string]int{"history": 2}},
+			{"when writing docs", map[string]int{"rule": 2}},
+			{"when running tests", map[string]int{"rule": 2}},
+			{"when fixing bugs", map[string]int{"rule": 2}},
+		})
+		if task, ok := taskOf(t, b, made["when releasing a version"][2]); !ok || slices.Contains(task.Reasons, "scene-split") {
+			t.Fatalf("the other topic holds as many history articles as this one: %+v", task)
+		}
+	})
+	t.Run("a word that most topics have says nothing", func(t *testing.T) {
+		b := Book{Root: t.TempDir(), Scope: "/work/project"}
+		src := seed(t, b, 1)
+		made := topicWiki(t, b, src, []topicSpec{
+			{"when checking the build", map[string]int{"rule": 2, "history": 1}},
+			{"when checking the docs", map[string]int{"history": 3}},
+			{"when checking the tests", map[string]int{"rule": 2}},
+			{"when checking the logs", map[string]int{"rule": 2}},
+		})
+		if task, ok := taskOf(t, b, made["when checking the build"][2]); !ok || slices.Contains(task.Reasons, "scene-split") {
+			t.Fatalf("every topic says \"checking\" and \"the\", so they do not tie these two topics together: %+v", task)
+		}
+	})
+}
+
+func TestSceneSplitIsNotPartOfTheKey(t *testing.T) {
+	b := Book{Root: t.TempDir(), Scope: "/work/project"}
+	src := seed(t, b, 1)
+	made := topicWiki(t, b, src, []topicSpec{
+		{"when releasing a version", map[string]int{"rule": 2, "history": 1}},
+		{"when releasing version notes", map[string]int{"history": 3}},
+		{"when writing docs", map[string]int{"rule": 2}},
+		{"when running tests", map[string]int{"rule": 2}},
+		{"when fixing bugs", map[string]int{"rule": 2}},
+	})
+	split := made["when releasing a version"][2]
+	task, _ := taskOf(t, b, split)
+	raw, _ := json.Marshal(struct {
+		Revision     string
+		Dependencies map[string]string
+	}{task.Revision, task.Dependencies})
+	if task.Key != digest(raw)[:16] {
+		t.Fatalf("the key is made of the revision and the related revisions alone, whatever structural reasons there are: %s", task.Key)
+	}
+}

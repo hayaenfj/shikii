@@ -28,7 +28,10 @@ type MemoryUpgrade struct {
 	Total     int               `json:"total"`
 	Reviewed  int               `json:"reviewed"`
 	Tasks     []MaintenanceTask `json:"tasks,omitempty"`
-	Blocked   []string          `json:"unavailable_sources,omitempty"`
+	// StructurePending is how many articles the upgrade already reviewed wait for a structural reason (scene-alone, unclassified, related-gone ...) that their recorded
+	// review lacks, all of them and not only the batch in Tasks. Only MemoryUpgradeReview counts them.
+	StructurePending int      `json:"structure_pending,omitempty"`
+	Blocked          []string `json:"unavailable_sources,omitempty"`
 	// BlockedReasons gives, for each id in Blocked, why the page cannot be reviewed from its sources.
 	BlockedReasons map[string]string `json:"unavailable_reasons,omitempty"`
 	Policy         string            `json:"policy,omitempty"`
@@ -291,13 +294,16 @@ func (b Book) memoryUpgrade(review bool) (MemoryUpgrade, error) {
 			continue
 		}
 		if task, ok := byID[id]; ok && len(u.Tasks) < MemoryUpgradeBatch {
-			u.Tasks = append(u.Tasks, upgradeTask(task))
+			u.Tasks = append(u.Tasks, upgradeTask(task, p, checkpoints))
 		}
 	}
 	for _, task := range returned {
 		if len(u.Tasks) < MemoryUpgradeBatch {
-			u.Tasks = append(u.Tasks, upgradeTask(task))
+			u.Tasks = append(u.Tasks, upgradeTask(task, inventory[task.PageID], checkpoints))
 		}
+	}
+	if review {
+		u.StructurePending = len(returned)
 	}
 	changed := !maps.Equal(c.Withdrawn, withdrawn)
 	c.Withdrawn = withdrawn
@@ -325,8 +331,13 @@ func (b Book) memoryUpgrade(review bool) (MemoryUpgrade, error) {
 }
 
 // upgradeTask is the maintenance task of an article as the upgrade hands it out: the reasons it has, the upgrade first, and the policy.
-func upgradeTask(task MaintenanceTask) MaintenanceTask {
-	task.Reasons = append(append([]string{"memory-upgrade"}, task.Reasons...), task.structure...)
+// The labels of the usual maintenance (what the evidence is, the structure, unlinked, summary-only) are the same, and so is what a recorded
+// review already settled of the delivery feedback, so the batch of a nap and the review the record hands back name the same article alike.
+func upgradeTask(task MaintenanceTask, p Page, checkpoints map[string]maintenanceCheckpoint) MaintenanceTask {
+	previous, seen := checkpoints[task.PageID]
+	task.settleDelivery(previous, seen)
+	lead, tail := task.labels(p.Body == "")
+	task.Reasons = append(append(append([]string{"memory-upgrade"}, lead...), task.Reasons...), tail...)
 	task.NextAction = MemoryUpgradePolicy
 	return task
 }
@@ -352,12 +363,17 @@ func (b Book) addStructureReturns(u *MemoryUpgrade, dir string, c memoryUpgradeC
 		return err
 	}
 	sort.Slice(tasks, func(i, j int) bool { return tasks[i].PageID < tasks[j].PageID })
+	byID := map[string]Page{}
+	for _, p := range pages {
+		byID[p.ID] = p
+	}
 	for _, task := range tasks {
-		if len(u.Tasks) == MemoryUpgradeBatch {
-			break
+		if c.Targets[task.PageID] == "" || !hasNewStructure(task.structure, checkpoints[task.PageID].Structure) {
+			continue
 		}
-		if c.Targets[task.PageID] != "" && hasNewStructure(task.structure, checkpoints[task.PageID].Structure) {
-			u.Tasks = append(u.Tasks, upgradeTask(task))
+		u.StructurePending++
+		if len(u.Tasks) < MemoryUpgradeBatch {
+			u.Tasks = append(u.Tasks, upgradeTask(task, byID[task.PageID], checkpoints))
 		}
 	}
 	if len(u.Tasks) > 0 {

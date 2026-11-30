@@ -80,6 +80,9 @@ func prepareMemoryUpgrade(book notebook.Book, w *workState, quoted map[string]st
 		pages = append(pages, page)
 	}
 	value := map[string]any{"epoch": u.Epoch, "status": u.Status, "message": u.Message, "total": u.Total, "reviewed": u.Reviewed, "withdrawn": u.Withdrawn, "pages": pages, "unavailable_sources": u.Blocked, "unavailable_reasons": u.BlockedReasons, "policy": u.Policy}
+	if u.StructurePending > 0 {
+		value["structure_pending"] = u.StructurePending // the articles that wait for a structural reason, all of them and not only this batch; absent when 0
+	}
 	if u.Status == "blocked" {
 		value["next_action"] = memoryUpgradeBlockedNext
 	} else if u.Status != "complete" || len(pages) > 0 {
