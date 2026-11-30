@@ -9,7 +9,7 @@
   // the server left out of a folder (it sends the newest ones).
   let { files = [], more = 0, error = false } = $props();
   let open = $state(new Set());
-  let kids = $state(new Map()); // folder path -> { entries, more } once read, { error } when the reading failed, absent while it is read
+  let kids = $state(new Map()); // folder path -> { entries, more } as last read, { error } when the last reading failed, absent before the first answer
   let shown = $state(null); // { path, kind, text?, error? }
   let request = 0;
 
@@ -18,13 +18,18 @@
   const name = p => p.slice(p.lastIndexOf('/') + 1);
   const url = p => api.handoffFile(p);
   const size = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+  const reading = new Set(); // folders asked for and not answered yet: a folder is not asked for twice at once
   async function toggle(path) {
     const next = new Set(open);
     if (next.has(path)) { next.delete(path); open = next; return; }
     next.add(path); open = next;
-    if (path === '' || kids.get(path)?.entries) return; // the top is already here; a folder read once is not read again
+    // the top is already here. A folder is read each time it is opened, so that closing and opening it shows what was written since;
+    // what was read before stays shown until the answer comes
+    if (path === '' || reading.has(path)) return;
+    reading.add(path);
     let got;
     try { got = await api.handoffList(path); } catch (e) { got = { error: e.message }; }
+    reading.delete(path);
     const m = new Map(kids); m.set(path, got); kids = m;
   }
 

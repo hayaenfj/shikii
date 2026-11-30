@@ -225,7 +225,7 @@ export function checkClaimEvidence(target) {
 
 
 // Work records (0.8.1): starts collapsed per folder; opening shows files; pressing shows text as text (no HTML rendered) and images as images. When empty, it says so.
-// The page is given the top of the place only, and reads a folder when the person opens it (once), also a folder inside a folder; it says how many older entries were left out.
+// The page is given the top of the place only, and reads a folder each time the person opens it (not twice at once), also a folder inside a folder; it says how many older entries were left out.
 export async function checkHandoff(target) {
   const realFetch = globalThis.fetch, lang = i18n.lang; i18n.lang = 'ja';
   const calls = [];
@@ -256,6 +256,9 @@ export async function checkHandoff(target) {
     && target.querySelector('[data-handoff-group=""] .badge')?.textContent === '1' && target.querySelector('[data-handoff-more=""]')?.textContent.includes('4');
   target.querySelector('[data-handoff-group="audit-0.8.1"] .handoff-toggle')?.click(); flushSync();
   const waiting = !!target.querySelector('[data-handoff-group="audit-0.8.1"] [role="status"]');
+  // closed and opened again while the answer is on its way: the folder is not asked for a second time
+  target.querySelector('[data-handoff-group="audit-0.8.1"] .handoff-toggle')?.click(); flushSync();
+  target.querySelector('[data-handoff-group="audit-0.8.1"] .handoff-toggle')?.click(); flushSync();
   await tick();
   const listed = waiting && [...target.querySelectorAll('[data-handoff-file]')].map(b => b.dataset.handoffFile).join(',') === 'audit-0.8.1/report-A.md,audit-0.8.1/before 1.png'
     && listCalls() === 'v1/handoff/list?dir=audit-0.8.1' && target.querySelector('[data-handoff-group="audit-0.8.1"] .badge')?.textContent === '3'
@@ -264,11 +267,14 @@ export async function checkHandoff(target) {
   target.querySelector('[data-handoff-group="audit-0.8.1/logs"] .handoff-toggle')?.click(); await tick();
   const nested = !!target.querySelector('[data-handoff-file="audit-0.8.1/logs/run.log"]') && target.querySelector('[data-handoff-more="audit-0.8.1/logs"]')?.textContent.includes('12')
     && target.querySelector('[data-handoff-group="audit-0.8.1/logs"] .badge')?.textContent === '13';
-  // closing and opening again does not read the folder a second time
+  // closing and opening again reads the folder again (that is how a person sees what was written since), and what was read stays shown meanwhile
   target.querySelector('[data-handoff-group="audit-0.8.1"] .handoff-toggle')?.click(); flushSync();
   const closed = !target.querySelector('[data-handoff-file]');
-  target.querySelector('[data-handoff-group="audit-0.8.1"] .handoff-toggle')?.click(); await tick();
-  const once = closed && !!target.querySelector('[data-handoff-file="audit-0.8.1/report-A.md"]') && listCalls() === 'v1/handoff/list?dir=audit-0.8.1,v1/handoff/list?dir=audit-0.8.1%2Flogs';
+  inside['audit-0.8.1'].entries.unshift({ path: 'audit-0.8.1/new.md', size: 1, modified: '2026-10-24T04:00:00Z', kind: 'text' });
+  target.querySelector('[data-handoff-group="audit-0.8.1"] .handoff-toggle')?.click(); flushSync();
+  const kept = !!target.querySelector('[data-handoff-file="audit-0.8.1/report-A.md"]') && !target.querySelector('[data-handoff-group="audit-0.8.1"] > [role="status"]');
+  await tick();
+  const once = closed && kept && !!target.querySelector('[data-handoff-file="audit-0.8.1/new.md"]') && listCalls() === 'v1/handoff/list?dir=audit-0.8.1,v1/handoff/list?dir=audit-0.8.1%2Flogs,v1/handoff/list?dir=audit-0.8.1';
   // a folder that cannot be read says so, and the others stay
   target.querySelector('[data-handoff-group="broken"] .handoff-toggle')?.click(); await tick();
   const failed = target.querySelector('[data-handoff-group="broken"] .audit')?.textContent.includes('not a folder') && !!target.querySelector('[data-handoff-file="audit-0.8.1/report-A.md"]');
@@ -287,7 +293,7 @@ export async function checkHandoff(target) {
   unmount(app);
   globalThis.fetch = realFetch; i18n.lang = lang;
   const ok = folded && listed && nested && once && failed && top && text && image && empty;
-  console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (work records: starts collapsed=' + folded + ', opening reads and shows files=' + listed + ', a folder inside=' + nested + ', read once=' + once + ', a failed folder says so=' + failed + ', top files=' + top + ', text as is=' + text + ', image as image=' + image + ', says empty=' + empty + ')');
+  console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (work records: starts collapsed=' + folded + ', opening reads and shows files=' + listed + ', a folder inside=' + nested + ', read again on reopening, once while on its way=' + once + ', a failed folder says so=' + failed + ', top files=' + top + ', text as is=' + text + ', image as image=' + image + ', says empty=' + empty + ')');
   return ok;
 }
 

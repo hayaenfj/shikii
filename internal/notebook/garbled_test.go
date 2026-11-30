@@ -13,6 +13,10 @@ func TestGarbledIn(t *testing.T) {
 		{"\u65e5\u672c\u8a9e\u306e\u6587\u7ae0\u3068 caf\u00e9, \u00e3 and \u00c9cole", ""}, // Japanese, and one or two letters that begin a pair
 		{"S\u00e3o Paulo \u00e9 \u201cgrande\u201d", ""},
 		{"\u7e67 is one kanji, \u7e5d another", ""},
+		{"Il a d\u00e9cid\u00e9\u00a0! C'est l'\u00e9t\u00e9\u00a0; le caf\u00e9\u00a0?", ""},                                            // French: a no-break space after a letter that begins a pair
+		{"the caf\u00e9\u2019s menu, the caf\u00e9\u2019s door, the caf\u00e9\u2019s cat", ""},                                           // a typographic apostrophe after it
+		{"\u201cCaf\u00e9\u201d \u2014 \u201cOl\u00e9\u201d \u2014 \u201cR\u00e9sum\u00e9\u201d\u2026 \u00e9\u2014 \u00e9\u2026", ""},    // quotes, dashes and an ellipsis after it
+		{"\u7cf8\u306e\u7e3a\u308c\u3092\u89e3\u304f\u3002\u8a71\u304c\u7e3a\u308c\u308b\u3002\u8db3\u304c\u7e3a\u308c\u305f\u3002", ""}, // a word written with one of the three kanji, three times
 		{"cut \ufffd here", "replacement-character"},
 		{"a\x00b", "control-character"},
 		{"red \x1b[31m", "control-character"},

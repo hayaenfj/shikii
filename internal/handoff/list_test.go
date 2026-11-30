@@ -307,6 +307,10 @@ func TestFolderListsOneFolderWithoutReadingBelowIt(t *testing.T) {
 	if err := os.Symlink(filepath.Join(dir, "work"), filepath.Join(dir, "linked")); err != nil {
 		t.Fatal(err)
 	}
+	// a link that stays inside the place, and a folder reached through it: the last name is a real folder, the one above it is the link
+	if err := os.Symlink("work", filepath.Join(dir, "rel")); err != nil {
+		t.Fatal(err)
+	}
 	asked := 0
 	real := infoOf
 	infoOf = func(d fs.DirEntry) (fs.FileInfo, error) { asked++; return real(d) }
@@ -333,7 +337,7 @@ func TestFolderListsOneFolderWithoutReadingBelowIt(t *testing.T) {
 	if deep, _, err := b.Folder(".shikii/handoff/work/deep"); err != nil || names(deep) != "work/deep/a.md:text work/deep/b.md:text work/deep/er:folder" {
 		t.Fatalf("a folder below, named as a reference writes it: %q %v", names(deep), err)
 	}
-	for _, bad := range []string{"..", "work/..", "/etc", ".hidden", "linked", "top.md", "nothing", "work/deep/a.md/x"} {
+	for _, bad := range []string{"..", "work/..", "/etc", ".hidden", "linked", "rel", "rel/deep", "top.md", "nothing", "work/deep/a.md/x"} {
 		if got, _, err := b.Folder(bad); err == nil {
 			t.Fatalf("Folder(%q) is refused: %v", bad, got)
 		}
@@ -370,5 +374,31 @@ func TestFolderReturnsTheNewestAndCountsTheRest(t *testing.T) {
 	}
 	if empty, more, err := (Book{Store: t.TempDir()}).Folder(""); err != nil || more != 0 || empty == nil || len(empty) != 0 {
 		t.Fatalf("no place: an empty list, not an error: %v %d %v", empty, more, err)
+	}
+}
+
+// A file that is gone between the reading of its folder and the asking for its information is left out; the folder is still listed.
+func TestFolderLeavesOutAFileThatIsGoneMeanwhile(t *testing.T) {
+	b, dir := book(t)
+	for _, name := range []string{"kept.md", "gone.md"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	real := infoOf
+	infoOf = func(d fs.DirEntry) (fs.FileInfo, error) {
+		if d.Name() == "gone.md" {
+			return nil, fs.ErrNotExist
+		}
+		return real(d)
+	}
+	defer func() { infoOf = real }()
+	entries, _, err := b.Folder("")
+	if err != nil || len(entries) != 1 || entries[0].Path != "kept.md" {
+		t.Fatalf("the file that is gone is left out and the rest is listed: %+v %v", entries, err)
+	}
+	infoOf = func(d fs.DirEntry) (fs.FileInfo, error) { return nil, fs.ErrPermission }
+	if _, _, err := b.Folder(""); !errors.Is(err, fs.ErrPermission) || errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("another failure is returned as it is, not as a folder that is not there: %v", err)
 	}
 }

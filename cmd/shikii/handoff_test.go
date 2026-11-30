@@ -223,3 +223,34 @@ func TestProjectStoreRefusesALinkedHandoffFolder(t *testing.T) {
 		t.Fatal("a linked handoff folder must be refused like the other folders")
 	}
 }
+
+// A place that cannot be read (here it is a link, which is never followed) is not a folder that is missing: the listing answers 500,
+// and the knowledge view says the work records could not be read.
+func TestServeHandoffListSaysWhenThePlaceCannotBeRead(t *testing.T) {
+	url, _, storeDir := newServeFixture(t, "false", map[string]float64{"change_request": 0.9, "question": 0.1, "other": 0})
+	elsewhere := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(elsewhere, "work"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(storeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(storeDir, "handoff")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(elsewhere, filepath.Join(storeDir, "handoff")); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"", "work"} {
+		if code := getJSON(t, url+"/v1/handoff/list?dir="+dir, &struct{}{}); code != 500 {
+			t.Fatalf("listing %q of a place that is a link: %d, want 500", dir, code)
+		}
+	}
+	var list struct {
+		Handoff      []any `json:"handoff"`
+		HandoffError bool  `json:"handoff_error"`
+	}
+	if getJSON(t, url+"/v1/wiki", &list) != 200 || !list.HandoffError || len(list.Handoff) != 0 {
+		t.Fatalf("the knowledge view says the work records could not be read: %+v", list)
+	}
+}

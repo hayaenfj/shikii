@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path"
@@ -155,7 +156,7 @@ func handoffProblem(args []string) string {
 }
 
 // handleHandoffList lists what one folder of the work records holds (dir, relative to the place), for the page when a person opens
-// the folder: {entries, more}, more counting the older entries past handoff.FolderMax. A bad path is 400, a folder that is not there 404.
+// the folder: {entries, more}, more counting the older entries past handoff.FolderMax. A bad path is 400, a folder that is not there 404, a place that cannot be read 500.
 func (s *server) handleHandoffList(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeErr(w, 405, errors.New("the work record endpoint only accepts GET"))
@@ -164,9 +165,11 @@ func (s *server) handleHandoffList(w http.ResponseWriter, r *http.Request) {
 	dir := r.URL.Query().Get("dir")
 	entries, more, err := (handoff.Book{Store: s.o.storeDir}).Folder(dir)
 	if err != nil {
-		code := 404
+		code := 500 // the place or the folder could not be read (a place that is a link, a permission): not a folder that is missing
 		if _, cerr := handoff.Clean(dir); cerr != nil && dir != "" {
 			code = 400
+		} else if errors.Is(err, fs.ErrNotExist) {
+			code = 404
 		}
 		writeErr(w, code, err)
 		return

@@ -16,15 +16,20 @@ type Garbled struct {
 	Sample string `json:"sample"` // the text around the first such character
 }
 
+// continuationShown is what a continuation byte of UTF-8 (80 to BF) is shown as when read as Latin-1 or Windows-1252.
+const continuationShown = "[\u0080-\u00bf\u20ac\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u017d\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u017e\u0178]"
+
 var (
-	// UTF-8 read as Latin-1 or Windows-1252: a lead byte of a UTF-8 character (C2, C3, E3 to E9) shown as a letter, followed by what
-	// a continuation byte (80 to BF) is shown as. Japanese saved this way is nothing but such pairs.
-	latin1Pair = regexp.MustCompile("[\u00c2\u00c3\u00e3-\u00e9][\u0080-\u00bf\u20ac\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u017d\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u017e\u0178]")
-	// UTF-8 read as Shift_JIS: the bytes E3 81, E3 82 and E3 83, which begin every kana, are shown as these three kanji.
-	shiftJISLead = regexp.MustCompile("[\u7e3a\u7e67\u7e5d]")
+	// UTF-8 read as Latin-1 or Windows-1252: a lead byte shown as a letter, followed by every continuation byte of its character. A
+	// two-byte character (C2 or C3) is a pair; a three-byte one (E3 to E9, as all of Japanese) is the letter and two more. One such
+	// letter before a single no-break space, quote, dash or ellipsis is ordinary writing (French, a typographic apostrophe) and is not counted.
+	latin1Pair = regexp.MustCompile("[\u00c2\u00c3]" + continuationShown + "|[\u00e3-\u00e9]" + continuationShown + "{2}")
+	// UTF-8 read as Shift_JIS: the bytes E3 81, E3 82 and E3 83, which begin every kana, are shown as these three kanji. In garbled
+	// text they stand at most two characters apart, kana after kana; a word written with one of them, used three times in a text, does not.
+	shiftJISRun = regexp.MustCompile("(?s)[\u7e3a\u7e67\u7e5d].{0,2}[\u7e3a\u7e67\u7e5d].{0,2}[\u7e3a\u7e67\u7e5d]")
 )
 
-// garbledPairs is how many such pairs make a text garbled: one or two can be a word of a language that writes them.
+// garbledPairs is how many such characters read as Latin-1 make a text garbled: one or two can be a word of a language that writes them.
 const garbledPairs = 3
 
 // garbledIn reports the kind of garbled text in s and where it first is, or "".
@@ -35,8 +40,8 @@ func garbledIn(s string) (kind string, at int) {
 	if found := latin1Pair.FindAllStringIndex(s, garbledPairs); len(found) == garbledPairs {
 		return "utf8-read-as-latin1", found[0][0]
 	}
-	if found := shiftJISLead.FindAllStringIndex(s, garbledPairs); len(found) == garbledPairs {
-		return "utf8-read-as-shift-jis", found[0][0]
+	if found := shiftJISRun.FindStringIndex(s); found != nil {
+		return "utf8-read-as-shift-jis", found[0]
 	}
 	// after the pairs: text read as Latin-1 holds control characters too (the bytes 80 to 9F), and the pairs say more about it
 	for i, r := range s {

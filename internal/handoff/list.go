@@ -258,6 +258,9 @@ func (b Book) Folder(dir string) (entries []Entry, more int, err error) {
 	entries = []Entry{}
 	w := &walk{base: b.dir(), visit: func(p string, d fs.DirEntry) error {
 		e, err := entryOf(p, d)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil // gone since its folder was read: not an entry, and not a reason to refuse the folder
+		}
 		if err == nil {
 			entries = append(entries, e)
 		}
