@@ -20,12 +20,7 @@ func (b Book) maintenanceTasks(pages []Page) ([]MaintenanceTask, error) {
 	if err != nil {
 		return nil, err
 	}
-	retired := map[string]bool{}
-	for _, p := range all {
-		for _, id := range p.Replaces {
-			retired[id] = true
-		}
-	}
+	retired := supersededIDs(all)
 	// A frozen upgrade inventory must remain reviewable after source-preserving
 	// supersession. These reviews never reactivate retired knowledge in queries.
 	dir, err := b.directory(false, "pages")
@@ -46,6 +41,7 @@ func (b Book) maintenanceTasks(pages []Page) ([]MaintenanceTask, error) {
 	if len(tasks) == 0 {
 		return tasks, nil
 	}
+	addStructure(tasks, pages, retired)
 	assessments, err := (store.Store{Dir: b.Root}).MemoryAssessments(b.Scope)
 	if err != nil {
 		return nil, err

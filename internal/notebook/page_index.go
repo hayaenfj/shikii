@@ -15,8 +15,8 @@ import (
 
 // SceneCount is a scene and the number of live articles filed under it.
 type SceneCount struct {
-	Scene string
-	Count int
+	Scene string `json:"scene"`
+	Count int    `json:"count"`
 }
 
 // topicGroup is the live articles of one scene that has two or more of them.
@@ -97,10 +97,7 @@ func (b Book) Topics() (TopicSummary, error) {
 	}
 	live := b.liveOf(pages, nil)
 	groups, _, _ := groupTopics(live)
-	out := TopicSummary{Scenes: make([]SceneCount, 0, len(groups)), Articles: len(live)}
-	for _, g := range groups {
-		out.Scenes = append(out.Scenes, SceneCount{Scene: oneLine(g.scene), Count: len(g.pages)})
-	}
+	out := TopicSummary{Scenes: sceneCounts(groups), Articles: len(live)}
 	if len(groups) == 0 {
 		return out, nil
 	}
@@ -110,6 +107,16 @@ func (b Book) Topics() (TopicSummary, error) {
 		}
 	}
 	return out, nil
+}
+
+// sceneCounts is the scenes of groups with their article counts, in the order of groups (a scene is given on one line, as the index
+// writes it). It is empty, not nil, when there is no group.
+func sceneCounts(groups []topicGroup) []SceneCount {
+	out := make([]SceneCount, 0, len(groups))
+	for _, g := range groups {
+		out = append(out, SceneCount{Scene: oneLine(g.scene), Count: len(g.pages)})
+	}
+	return out
 }
 
 // fileHolds reports whether the regular file at path (not a link) holds exactly want. At most one byte more than want is read.

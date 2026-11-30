@@ -45,12 +45,7 @@ func (b Book) LiveWhere(keep func(Page) bool) ([]Page, error) {
 // session start gives all take their pages from here, so they never disagree on which articles are live. The premise check (Recheck) is
 // not made here.
 func (b Book) liveOf(pages []Page, keep func(Page) bool) []Page {
-	superseded := map[string]bool{}
-	for _, p := range pages {
-		for _, id := range p.Replaces {
-			superseded[id] = true
-		}
-	}
+	superseded := supersededIDs(pages)
 	live := []Page{}
 	check := b.sourceCheck()
 	for _, p := range pages {
@@ -59,6 +54,17 @@ func (b Book) liveOf(pages []Page, keep func(Page) bool) []Page {
 		}
 	}
 	return live
+}
+
+// supersededIDs is the ids of the pages that another page of pages replaces (whatever state that other page is in).
+func supersededIDs(pages []Page) map[string]bool {
+	superseded := map[string]bool{}
+	for _, p := range pages {
+		for _, id := range p.Replaces {
+			superseded[id] = true
+		}
+	}
+	return superseded
 }
 
 // RecallCandidates is the cap on automatic-delivery candidates. 2 are delivered after the caller removes revisions it already delivered (audit 2026-10-23: cutting before removing lets them take the seats).

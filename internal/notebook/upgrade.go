@@ -275,7 +275,7 @@ func (b Book) MemoryUpgrade() (MemoryUpgrade, error) {
 			continue
 		}
 		if task, ok := byID[id]; ok && len(u.Tasks) < MemoryUpgradeBatch {
-			task.Reasons = append([]string{"memory-upgrade"}, task.Reasons...)
+			task.Reasons = append(append([]string{"memory-upgrade"}, task.Reasons...), task.structure...)
 			task.NextAction = MemoryUpgradePolicy
 			u.Tasks = append(u.Tasks, task)
 		}

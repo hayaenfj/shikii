@@ -30,10 +30,13 @@ type MaintenanceTask struct {
 	Outcomes      []OutcomeReview          `json:"outcomes,omitempty"`
 	OutcomeTotal  int                      `json:"outcome_total,omitempty"`
 	NextAction    string                   `json:"next_action,omitempty"`
+	Scenes        []SceneCount             `json:"scenes,omitempty"`       // scene-alone, unclassified: the wiki's topics, most articles first (at most maintenanceScenes), to file the article under
+	RelatedGone   []string                 `json:"related_gone,omitempty"` // related-gone: the ids in the article's related that lead to no live article
 	ContentKey    string                   `json:"-"`
 	BasisKey      string                   `json:"-"`
 	FeedbackKeys  []string                 `json:"-"`
 	deliveryKeys  []string                 // the keys of the delivery assessments among FeedbackKeys
+	structure     []string                 // the structural reasons (addStructure): not part of the key, so a review that was recorded stays recorded
 	outcomeRefs   []ProcedureOutcome
 }
 type MaintenanceReview struct {
@@ -48,6 +51,9 @@ type maintenanceCheckpoint struct {
 	ContentKey   string    `json:"content_key,omitempty"`
 	BasisKey     string    `json:"basis_key,omitempty"`
 	FeedbackKeys []string  `json:"feedback_keys,omitempty"`
+	// Structure are the structural reasons the task had when the review was recorded. A record from before they existed has none, which
+	// reads as "remembers nothing". A reason that is not in it brings the article back once, with the same key (hasNewStructure).
+	Structure []string `json:"structure,omitempty"`
 }
 
 func maintenanceTasks(pages []Page) []MaintenanceTask {
@@ -260,6 +266,8 @@ func (b Book) maintenance(ids []string, outcomesOnly bool) ([]MaintenanceTask, e
 			}
 		case time.Since(previous.At) >= 30*24*time.Hour:
 			task.Reasons = []string{"periodic"}
+		case hasNewStructure(task.structure, previous.Structure):
+			// The article is here for its structural reasons alone; they are added below, after the reasons of the feedback.
 		default:
 			continue
 		}
@@ -280,6 +288,7 @@ func (b Book) maintenance(ids []string, outcomesOnly bool) ([]MaintenanceTask, e
 		if len(task.ChangedFiles) > 0 {
 			task.Reasons = append([]string{"premise-changed"}, task.Reasons...)
 		}
+		task.Reasons = append(task.Reasons, task.structure...)
 		if len(task.Dependencies) == 0 {
 			task.Reasons = append(task.Reasons, "unlinked")
 		}
@@ -397,10 +406,10 @@ func (b Book) Maintain(review MaintenanceReview) (MaintenanceReview, error) {
 	if err != nil {
 		return review, err
 	}
-	if old, ok := checkpoints[review.PageID]; ok && old.Key == review.Key && old.Reason == review.Reason && time.Since(old.At) < 30*24*time.Hour {
+	if old, ok := checkpoints[review.PageID]; ok && old.Key == review.Key && old.Reason == review.Reason && time.Since(old.At) < 30*24*time.Hour && !hasNewStructure(selected.structure, old.Structure) {
 		return review, recordMemoryUpgradeReview(dir, review)
 	}
-	checkpoints[review.PageID] = maintenanceCheckpoint{MaintenanceReview: review, At: time.Now().UTC(), ContentKey: selected.ContentKey, BasisKey: selected.BasisKey, FeedbackKeys: selected.FeedbackKeys}
+	checkpoints[review.PageID] = maintenanceCheckpoint{MaintenanceReview: review, At: time.Now().UTC(), ContentKey: selected.ContentKey, BasisKey: selected.BasisKey, FeedbackKeys: selected.FeedbackKeys, Structure: selected.structure}
 	data, _ := json.Marshal(checkpoints)
 	if err := writeFile(filepath.Join(dir, ".maintenance.json"), data); err != nil {
 		return review, err
