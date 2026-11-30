@@ -58,6 +58,7 @@
 3 internal/handoff/handoff_test.go
 18 internal/notebook/notebook_test.go
 8 internal/notebook/search.go
+52 internal/notebook/search_term_article_test.go
 72 internal/notebook/search_test.go
 3 internal/spec/spec_test.go
 6 internal/store/feedback_test.go

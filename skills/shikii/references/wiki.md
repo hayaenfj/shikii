@@ -57,6 +57,8 @@ Omitting `body`, `related` or `replaces` on update preserves it. Explicit `relat
 
 The same draft fields, and the same refusal of a body that drops half or more of an existing one, work in `shikii reflect submit`'s `wiki` array. Use individual ingestion calls for deeper cross-topic editing while reflection handles pending observations. Save the intended editorial work before marking a source reviewed.
 
+A term article defines one word of the project. Give it `kind: fact` and make the `title` that word alone: one kanji or katakana word of two or more characters, or one identifier of three or more letters, digits and underscores (a title with a space, a symbol or hiragana is not a term article). Put the definition in `lesson`: that is the text that reaches the agent, and the title does not reach it. Put in `applies_to` the situations where the word comes up. Whenever the word appears in a request, the article becomes a delivery candidate whatever the length of the request, as long as the word is rare in this wiki (in at most half of the pages). Latin and katakana words must match whole (a katakana word with the long-vowel mark is not the same word without it, and `api` does not match `apis`); a kanji word also matches inside a longer kanji compound.
+
 ## Place a new lesson before saving it
 
 The reply of `reflect query` (and of `shikii_reflect`'s query) carries `how_to_submit`, an outline of the shape of submit; all of it, with the details and exceptions, is in `## Submit shape (how_to_submit)` of [review.md](review.md#submit-shape-how_to_submit). The hook text asking for the reflection names only the command and the conversations (0.11).

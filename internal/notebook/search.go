@@ -284,7 +284,8 @@ func rankPagesWith(pages []Page, query string, recall bool, shared *pageTerms) (
 	}
 	results := []ranked{}
 	// The request-side count for the automatic-delivery gate (runs of content words) does not depend on the page, so count it once before the loop (audit R4: performance)
-	queryRunes := []rune(searchText(query))
+	queryText := searchText(query)
+	queryRunes := []rune(queryText)
 	rare := func(term string) bool { return len(docs) == 1 || frequency[term]*2 <= len(docs) }
 	requestContent, rareRequest := map[string]bool{}, map[string]bool{}
 	for term := range terms {
@@ -365,6 +366,11 @@ func rankPagesWith(pages []Page, query string, recall bool, shared *pageTerms) (
 				coverage = threshold
 			case matchedContent >= 2 && requestTerms > 0 && float64(matchedContent)/float64(requestTerms) >= .8:
 				coverage = threshold
+			}
+			// A term article (kind fact, titled by one word) whose word stands in the request is a candidate whatever the length of the request. It is
+			// compared by the same score as the others, and the one matched term it needs is the word itself (see search_term_article.go).
+			if termArticleStands(d.page, d.fields[0], queryText, rare) {
+				coverage, minMatched = threshold, 1
 			}
 			if len(matched) < minMatched || coverage < threshold {
 				continue
