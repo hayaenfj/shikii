@@ -133,6 +133,8 @@ func (b Book) RemainingUnclassified() Remaining {
 type Report struct {
 	Issues   []Issue  `json:"issues"`
 	Repaired []string `json:"repaired"`
+	// texts of pages that look garbled (garbled.go): listed for a reader to check, never counted as an issue
+	Garbled []Garbled `json:"garbled,omitempty"`
 }
 
 var idPattern = regexp.MustCompile(`^[0-9a-f]{16}$`)

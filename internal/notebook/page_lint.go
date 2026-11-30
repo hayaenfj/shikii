@@ -47,6 +47,7 @@ func (b Book) Lint() (Report, error) {
 		return report, err
 	}
 	report.Issues = append(report.Issues, issues...)
+	report.Garbled = garbledTexts(pages)
 	known := map[string]Page{}
 	history, historyErr := os.Lstat(filepath.Join(dir, "revisions"))
 	validHistory := historyErr == nil && history.IsDir() && history.Mode()&os.ModeSymlink == 0

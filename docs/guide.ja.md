@@ -166,6 +166,8 @@ shikii wiki maintain < maintenance.json
 shikii wiki lint
 ```
 
+`shikii wiki lint`は、記事の題・教訓・適用条件・場面・本文・理由に化けた文字列があれば、返事の`garbled`に記事のid・欄・種類・前後の文を並べる。種類は、置き換え文字 U+FFFD(`replacement-character`)、制御文字(`control-character`。バイナリを標準出力へ流した結果を控えた時など)、UTF-8 を Latin-1 や Windows-1252 として読んだ文字の組が 3 つ以上(`utf8-read-as-latin1`)、UTF-8 を Shift_JIS として読んだ字が 3 つ以上(`utf8-read-as-shift-jis`)の 4 つ。知らせるだけで、保存を断らず、記事も直さない(化けた文字列をわざと引用した記事かどうかは読む人にしか分からないため)。原資料は見ない。
+
 `observation.json`には`kind`（`human`・`agent`・`code`・`test`・`release`）、`title`・`content`・`reference`・`version`・`observed_at`（RFC3339）を書く。原資料に独自の上限は無く、JSON全体が置き場の1行の上限(4MiB)までなら控えられる。確認した抜粋や結果と、その対象のバージョンを残す。`reference`は参照先の説明で、URL取得やコマンド実行は行わない。返されたIDを記事の`sources`へ使う。同じ観察は重複登録せず、変わった内容やバージョンは別の原資料になる。
 
 検索は題・適用条件・要約・本文を調べ、一致した欄と語、候補のバージョンを返す。候補だけでは意味の関連性を確定できないため、本文と必要な原資料を確認する。`CURSOR`は直前の応答の`next_cursor`に置き換え、同じ検索語または出典IDで続きを取得する。末尾へ着いたことと、必要な知識を見つけたことは別。応答が大きければ分割されるが、記事数や出典数で探索を打ち切らない。同じプロジェクト・同じバージョンの実際に読んだ内容は作業中に再利用する。
