@@ -54,7 +54,7 @@ func TestTheNapAndTheBundleSayHowManyArticlesWereDeclaredBlockedAfterTheUpgradeW
 		}
 	}
 	next, _ := bundle["next_action"].(string)
-	if strings.Contains(next, "Nothing is left to review") || !strings.Contains(next, "5 articles") || !strings.Contains(next, "declared blocked") {
+	if strings.Contains(next, "Nothing is left to review") || !strings.Contains(next, "5 articles are declared blocked") || !strings.Contains(next, "a page linked with it") || strings.Contains(next, "until their text changes") {
 		t.Fatalf("next_action says how many are declared blocked, not that nothing is left: %q", next)
 	}
 	// the hook asks on every request and does not count them

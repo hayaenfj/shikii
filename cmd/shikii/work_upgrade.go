@@ -30,7 +30,11 @@ var memoryUpgradeNext = fmt.Sprintf("Review one batch per task (at most %d artic
 // upgrade was complete says how many, and that they wait until their text changes: nothing is left to review, but they are not done.
 func memoryUpgradeLeftNext(u notebook.MemoryUpgrade, batch int) string {
 	if batch == 0 && u.DeclaredBlocked > 0 {
-		return fmt.Sprintf("No batch is left to review, but %d articles are declared blocked: their original evidence could not be checked, and they wait until their text changes or the person asks for an optimization (unavailable_sources names up to %d of them, unavailable_reasons says why). Report them; never delete material to finish.", u.DeclaredBlocked, min(u.DeclaredBlocked, len(u.Blocked)))
+		declared := fmt.Sprintf("%d articles are", u.DeclaredBlocked)
+		if u.DeclaredBlocked == 1 {
+			declared = "1 article is"
+		}
+		return fmt.Sprintf("No batch is left to review, but %s declared blocked: the original evidence could not be checked, and each waits until the article, a page linked with it or its evidence changes, or the person asks for an optimization (unavailable_sources names up to %d, unavailable_reasons says why). Report them; never delete material to finish.", declared, min(u.DeclaredBlocked, len(u.Blocked)))
 	}
 	if batch == 0 && len(u.Blocked) > 0 {
 		return "No batch can be handed out now: the wiki has files that cannot be read (unavailable_sources names them, unavailable_reasons says why), so articles may still wait. Run shikii wiki lint, restore the files, and prepare again with this receipt and query memory-upgrade."

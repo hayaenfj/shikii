@@ -394,7 +394,7 @@ type napReport struct {
 		// since their review, new delivery evidence, 30 days since the review), without the ones StructurePending counts. Left out when it is 0.
 		MaintenancePending int `json:"maintenance_pending,omitempty"`
 		// DeclaredBlocked is how many articles that wait for a review were declared blocked after the upgrade was complete (their original
-		// evidence cannot be checked): they are in neither count above, and return when their text changes. Left out when it is 0.
+		// evidence cannot be checked): they are in neither count above, and return when the article, a page linked with it or its evidence changes. Left out when it is 0.
 		DeclaredBlocked int    `json:"declared_blocked,omitempty"`
 		Error           string `json:"error,omitempty"`
 	} `json:"memory_upgrade"`
