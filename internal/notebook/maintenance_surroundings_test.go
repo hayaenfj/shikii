@@ -10,21 +10,35 @@ import (
 // patch or a classify reply is taken for an article the work handed out only when what came after is the article's own change.
 
 func TestSurroundingsAllowOnlyTheArticlesOwnChange(t *testing.T) {
-	seen := Surroundings{Links: map[string]string{"aaaa000000000001": "r1", "aaaa000000000002": "r2"}, Evidence: []string{"e1", "e2"}, Premises: "p1"}
+	// The article links to ...01 and ...02, ...03 links to the article, and ...04 and the article link to each other.
+	const out1, out2, in3, both4, other = "aaaa000000000001", "aaaa000000000002", "aaaa000000000003", "aaaa000000000004", "aaaa000000000005"
+	seen := Surroundings{Links: map[string]string{out1: "r1", out2: "r2", in3: "r3", both4: "r4"}, In: []string{in3, both4}, Evidence: []string{"e1", "e2"}, Premises: "p1"}
+	with := func(edit func(*Surroundings)) Surroundings {
+		now := Surroundings{Links: map[string]string{}, In: slices.Clone(seen.In), Evidence: slices.Clone(seen.Evidence), Premises: seen.Premises}
+		for id, revision := range seen.Links {
+			now.Links[id] = revision
+		}
+		edit(&now)
+		return now
+	}
 	for _, c := range []struct {
 		name  string
 		now   Surroundings
 		allow bool
 	}{
-		{"the same", Surroundings{Links: map[string]string{"aaaa000000000001": "r1", "aaaa000000000002": "r2"}, Evidence: []string{"e1", "e2"}, Premises: "p1"}, true},
-		{"a page it links to has another revision", Surroundings{Links: map[string]string{"aaaa000000000001": "r1", "aaaa000000000002": "r9"}, Evidence: []string{"e1", "e2"}, Premises: "p1"}, false},
-		{"a link is gone (the agent took it out)", Surroundings{Links: map[string]string{"aaaa000000000001": "r1"}, Evidence: []string{"e1", "e2"}, Premises: "p1"}, true},
-		{"a link the article added itself", Surroundings{Links: map[string]string{"aaaa000000000001": "r1", "aaaa000000000002": "r2", "aaaa000000000003": "r3"}, own: []string{"aaaa000000000003"}, Evidence: []string{"e1", "e2"}, Premises: "p1"}, true},
-		{"a page that came to link to the article", Surroundings{Links: map[string]string{"aaaa000000000001": "r1", "aaaa000000000002": "r2", "aaaa000000000003": "r3"}, Evidence: []string{"e1", "e2"}, Premises: "p1"}, false},
-		{"evidence went away (a harmful note of the old revision)", Surroundings{Links: map[string]string{"aaaa000000000001": "r1", "aaaa000000000002": "r2"}, Evidence: []string{"e2"}, Premises: "p1"}, true},
-		{"new evidence", Surroundings{Links: map[string]string{"aaaa000000000001": "r1", "aaaa000000000002": "r2"}, Evidence: []string{"e1", "e2", "e3"}, Premises: "p1"}, false},
-		{"another premise state", Surroundings{Links: map[string]string{"aaaa000000000001": "r1", "aaaa000000000002": "r2"}, Evidence: []string{"e1", "e2"}, Premises: "p2"}, false},
-		{"a premise changed that did not", Surroundings{Links: map[string]string{"aaaa000000000001": "r1", "aaaa000000000002": "r2"}, Evidence: []string{"e1", "e2"}}, false},
+		{"the same (also when the agent took out its link to a page that links to it: that page stays linked with the article)", with(func(*Surroundings) {}), true},
+		{"a page the article links to has another revision", with(func(s *Surroundings) { s.Links[out2] = "r9" }), false},
+		{"a link of the article is gone (the agent took it out)", with(func(s *Surroundings) { delete(s.Links, out1) }), true},
+		{"a link of the article is added (the agent added it)", with(func(s *Surroundings) { s.Links[other] = "r5" }), true},
+		{"a page that links to the article has another revision", with(func(s *Surroundings) { s.Links[in3] = "r9" }), false},
+		{"a page that linked to the article does not link to it any more (another work took it out)", with(func(s *Surroundings) { delete(s.Links, in3); s.In = []string{both4} }), false},
+		{"a page came to link to the article", with(func(s *Surroundings) { s.Links[other] = "r5"; s.In = append(s.In, other) }), false},
+		{"the page that links to the article took its link out while the agent took out its own: nothing links them now", with(func(s *Surroundings) { delete(s.Links, both4); s.In = []string{in3} }), false},
+		{"the page that links to the article took its link out, the article still links to it", with(func(s *Surroundings) { s.In = []string{in3} }), false},
+		{"evidence went away (a harmful note of the old revision)", with(func(s *Surroundings) { s.Evidence = []string{"e2"} }), true},
+		{"new evidence", with(func(s *Surroundings) { s.Evidence = []string{"e1", "e2", "e3"} }), false},
+		{"another premise state", with(func(s *Surroundings) { s.Premises = "p2" }), false},
+		{"a premise changed that did not", with(func(s *Surroundings) { s.Premises = "" }), false},
 	} {
 		if got := seen.Allows(c.now); got != c.allow {
 			t.Errorf("%s: Allows = %v, want %v", c.name, got, c.allow)
@@ -71,8 +85,11 @@ func TestTheSurroundingsOfATaskFollowTheWikiAndNotTheArticlesOwnRevision(t *test
 		return keys[id]
 	}
 	handed := task(a.ID).Surroundings().Kept()
-	if handed.Links[other.ID] != other.Revision || len(handed.Links) != 1 {
-		t.Fatalf("the article is linked with the one it links to: %v", handed.Links)
+	if handed.Links[other.ID] != other.Revision || len(handed.Links) != 1 || len(handed.In) != 0 {
+		t.Fatalf("the article is linked with the one it links to, and no page links to it: %v %v", handed.Links, handed.In)
+	}
+	if in := task(other.ID).Surroundings().In; !slices.Equal(in, []string{a.ID}) {
+		t.Fatalf("the page the article links to is linked from the article: %v", in)
 	}
 	patch := func(id, revision string, related *[]string) Page {
 		t.Helper()

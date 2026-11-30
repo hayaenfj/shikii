@@ -8,7 +8,7 @@ These changes come from an agent's run of the memory nap (`shikii nap`) on 0.46.
 
 ### Changes
 
-- The memory nap now also covers the ordinary review of the wiki's articles: an article that was never reviewed, that changed or received new evidence since its review, or whose review is more than 30 days old. `shikii nap` shows how many of them wait, and the agent works through them ten at a time until none is left. Before, the nap reported nothing left while these articles still waited.
+- The memory nap now also covers the ordinary review of the wiki's articles: an article that was never reviewed, that changed or received new evidence since its review, or whose review is 30 days old or more. `shikii nap` shows how many of them wait, and the agent works through them ten at a time until none is left. Before, the nap reported nothing left while these articles still waited.
 - The review of two articles at a time between requests continues as before.
 - When the agent edits an article it is reviewing, the reply to the edit now carries what the agent needs to record the review. Before, the first record of every edited article was refused, and the agent had to send it a second time.
 - Once every article of the wiki has been reviewed once, each group of articles shikii hands the agent now comes with the number still waiting and the next step, or says that none is waiting.

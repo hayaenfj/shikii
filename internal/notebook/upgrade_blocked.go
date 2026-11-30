@@ -61,7 +61,7 @@ func (b Book) BlockMemoryUpgrade(pageID, revision, key, reason string) error {
 			return err
 		}
 		sort.Slice(tasks, func(i, j int) bool { return tasks[i].PageID < tasks[j].PageID })
-		structural, usual := completeReturns(c, tasks, pages, checkpoints)
+		structural, usual, _ := completeReturns(c, tasks, pages, checkpoints)
 		if !slices.ContainsFunc(append(structural, usual...), func(task MaintenanceTask) bool {
 			return task.PageID == pageID && task.Key == key && task.Revision == revision
 		}) {

@@ -53,20 +53,22 @@ func (b Book) SavedReviewRef(id, revision string) string {
 const seenEvidenceMax = 32
 
 // Surroundings is what a task's key holds besides the article's own revision, as the work saw it when it handed the task out: the
-// revisions of the pages the article is linked with (the task's dependencies), the keys of the evidence it carries (delivery feedback,
-// missed deliveries, outcome reports) and the premise files that changed. A work remembers it with the refs it prepares. A review ref
-// of a patch or classify reply is taken for an article the work handed out only when Allows says that what came after the hand-out is the
-// article's own change, since the patch or classify was made on the article's revision and not on what it links to.
+// revisions of the pages the article is linked with (the task's dependencies), the pages that link to it, the keys of the evidence it
+// carries (delivery feedback, missed deliveries, outcome reports) and the premise files that changed. A work remembers it with the refs it
+// prepares. A review ref of a patch or classify reply is taken for an article the work handed out only when Allows says that what came
+// after the hand-out is what that patch or classify can change.
 type Surroundings struct {
 	Links    map[string]string `json:"links,omitempty"`    // page id -> revision of the pages the article links to or is linked from
+	In       []string          `json:"in,omitempty"`       // the pages that link to the article, sorted: the ones among Links that its own patch cannot add or take out
 	Evidence []string          `json:"evidence,omitempty"` // the keys of the evidence of the task, sorted, at most seenEvidenceMax
 	Premises string            `json:"premises,omitempty"` // the hash of the premise files that changed; empty when none did
-	own      []string          // the pages the article itself links to (related, replaces): not part of what is kept
 }
 
 // Surroundings reads the task's surroundings.
 func (t MaintenanceTask) Surroundings() Surroundings {
-	s := Surroundings{Links: map[string]string{}, own: t.linksOut}
+	s := Surroundings{Links: map[string]string{}, In: slices.Clone(t.linksIn)}
+	slices.Sort(s.In)
+	s.In = slices.Compact(s.In)
 	for id, revision := range t.Dependencies {
 		s.Links[id] = revision
 	}
@@ -87,17 +89,16 @@ func (s Surroundings) Kept() Surroundings {
 	return s
 }
 
-// Allows says whether now holds nothing that s did not, but the article's own change: every page it was linked with has the revision it had
-// (a page it no longer links to is gone, which is the agent's own change of its links), a page it is linked with now and was not is one the
-// article itself links to (an addition of the agent's patch; a page that came to link to it is not), no evidence is there that was not,
-// and the premise files that changed are the same. The revision of the article itself is not compared: a patch or a classify changes it.
+// Allows says whether now differs from s only in what a patch or a classify of the article itself changes: the article's own revision
+// (not compared) and the pages that only the article links to, which its patch may add or take out. Everything else is what it was: the
+// revision of every page that stays linked with it, the set of the pages that link to it, the premise files that changed, and the
+// evidence (which may go away: an assessment of the old revision does not follow the new one, but none may be new).
 func (s Surroundings) Allows(now Surroundings) bool {
+	if !slices.Equal(s.In, now.In) {
+		return false
+	}
 	for id, revision := range now.Links {
-		if had, ok := s.Links[id]; ok {
-			if had != revision {
-				return false
-			}
-		} else if !slices.Contains(now.own, id) {
+		if had, ok := s.Links[id]; ok && had != revision {
 			return false
 		}
 	}

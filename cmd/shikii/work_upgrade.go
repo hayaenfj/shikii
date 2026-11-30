@@ -26,8 +26,12 @@ var memoryUpgradeNext = fmt.Sprintf("Review one batch per task (at most %d artic
 // the upgrade hands back for a structural reason, then the ones the usual maintenance waits for) and how to go on, or that nothing is left.
 // The advice of an upgrade in progress ("one batch per task, resume on the next task") would stop an agent that reads only this reply.
 // An empty batch of a wiki with a file that cannot be read says so and does not say that nothing is left: the files are among
-// unavailable_sources, and articles may wait that this call could not look at.
+// unavailable_sources, and articles may wait that this call could not look at. An empty batch with articles declared blocked after the
+// upgrade was complete says how many, and that they wait until their text changes: nothing is left to review, but they are not done.
 func memoryUpgradeLeftNext(u notebook.MemoryUpgrade, batch int) string {
+	if batch == 0 && u.DeclaredBlocked > 0 {
+		return fmt.Sprintf("No batch is left to review, but %d articles are declared blocked: their original evidence could not be checked, and they wait until their text changes or the person asks for an optimization (unavailable_sources names up to %d of them, unavailable_reasons says why). Report them; never delete material to finish.", u.DeclaredBlocked, min(u.DeclaredBlocked, len(u.Blocked)))
+	}
 	if batch == 0 && len(u.Blocked) > 0 {
 		return "No batch can be handed out now: the wiki has files that cannot be read (unavailable_sources names them, unavailable_reasons says why), so articles may still wait. Run shikii wiki lint, restore the files, and prepare again with this receipt and query memory-upgrade."
 	}
@@ -108,6 +112,9 @@ func prepareMemoryUpgrade(book notebook.Book, w *workState, quoted map[string]st
 	}
 	if u.MaintenancePending > 0 {
 		value["maintenance_pending"] = u.MaintenancePending // the articles that wait for the usual maintenance once the upgrade is complete, all of them; absent when 0
+	}
+	if u.DeclaredBlocked > 0 {
+		value["declared_blocked"] = u.DeclaredBlocked // the articles declared blocked after the upgrade was complete that wait for a review, all of them (unavailable_sources names up to three); absent when 0
 	}
 	switch {
 	case u.Status == "blocked":

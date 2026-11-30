@@ -392,8 +392,11 @@ type napReport struct {
 		StructurePending int `json:"structure_pending,omitempty"`
 		// MaintenancePending is how many articles wait for the usual maintenance once the upgrade is complete (not reviewed yet, changed
 		// since their review, new delivery evidence, 30 days since the review), without the ones StructurePending counts. Left out when it is 0.
-		MaintenancePending int    `json:"maintenance_pending,omitempty"`
-		Error              string `json:"error,omitempty"`
+		MaintenancePending int `json:"maintenance_pending,omitempty"`
+		// DeclaredBlocked is how many articles that wait for a review were declared blocked after the upgrade was complete (their original
+		// evidence cannot be checked): they are in neither count above, and return when their text changes. Left out when it is 0.
+		DeclaredBlocked int    `json:"declared_blocked,omitempty"`
+		Error           string `json:"error,omitempty"`
 	} `json:"memory_upgrade"`
 	NextAction string `json:"next_action"`
 
@@ -509,6 +512,7 @@ func buildNapReport(root, scope string, live []notebook.Page, cited map[string][
 		r.MemoryUpgrade.Status, r.MemoryUpgrade.Error = "unavailable", err.Error()
 	} else {
 		r.MemoryUpgrade.Status, r.MemoryUpgrade.Reviewed, r.MemoryUpgrade.Total, r.MemoryUpgrade.StructurePending, r.MemoryUpgrade.MaintenancePending = u.Status, u.Reviewed, u.Total, u.StructurePending, u.MaintenancePending
+		r.MemoryUpgrade.DeclaredBlocked = u.DeclaredBlocked
 	}
 	r.NextAction = napNextAction
 	convs := []napConversation{}

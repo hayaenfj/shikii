@@ -65,10 +65,11 @@ func maintenanceBinding(w *workState, ref string) (notebook.MaintenanceReview, b
 }
 
 // What the record says of the ref of a patch or a classify reply that it does not take: the work never handed the article out, or
-// something besides the article itself changed after the work handed it out. Both name where the way on is.
+// something besides the article itself changed after the work handed it out (or the work cannot tell, for the article has more evidence
+// than it keeps: Surroundings.Kept). Both name where the way on is.
 const (
 	reviewRefNotHanded = "the maintenance_ref of a wiki patch or wiki classify reply records only an article this work was handed for review, and this work was not handed that article: read it, and record its review with the maintenance_ref that procedure_reviews of this reply lists for it (it lists none when no review is left for it)"
-	reviewRefChanged   = "a page this article links to, its evidence or its watched files changed after this work handed the article out, not only the article itself: read the article and what changed again, and record its review with the new maintenance_ref in procedure_reviews of this reply"
+	reviewRefChanged   = "a page linked with this article (one it links to, or one that links to it), its evidence or its watched files changed after this work handed the article out, not only the article itself, or the article has more evidence than a work keeps to compare, so this ref cannot show that nothing else changed: read the article and what changed again, and record its review with the new maintenance_ref in procedure_reviews of this reply"
 )
 
 // reviewRefRefusal tells whether a ref of a patch or a classify reply (review:<id>@<revision>:<key>) is not taken, and the reply that the

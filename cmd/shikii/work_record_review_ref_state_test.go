@@ -19,7 +19,10 @@ type linkedBatch struct {
 	a, linked string // the article that links, and the article it links to
 }
 
-func newLinkedBatch(t *testing.T) *linkedBatch {
+func newLinkedBatch(t *testing.T) *linkedBatch { return newLinkedBatchOf(t, false) }
+
+// newLinkedBatchOf is a batch of two articles in which the first links to the second, and the second links back when mutual is true.
+func newLinkedBatchOf(t *testing.T, mutual bool) *linkedBatch {
 	t.Helper()
 	repo, root, b := upgradeBatchFixture(t, 2)
 	keys, err := b.MaintenanceKeys()
@@ -39,6 +42,11 @@ func newLinkedBatch(t *testing.T) *linkedBatch {
 	source := loopObject(t, anyList(loopObject(t, anyList(loopObject(t, v)["lessons"])[0])["sources"])[0])["id"].(string)
 	if _, err := improvementCall(t, b, map[string]any{"operation": "patch", "patch": map[string]any{"id": a, "revision": keys[a].Revision, "sources": []string{source}, "change_reason": "Link the second article.", "related": []string{linked}}}); err != nil {
 		t.Fatal(err)
+	}
+	if mutual {
+		if _, err := improvementCall(t, b, map[string]any{"operation": "patch", "patch": map[string]any{"id": linked, "revision": keys[linked].Revision, "sources": []string{source}, "change_reason": "Link the first article.", "related": []string{a}}}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	reply, bundle, bids, refs := upgradeBundle(t, repo, root, b, "linked")
 	f := &editedBatch{b: b, reply: reply, ids: bids, refs: refs, revs: map[string]string{}, source: source}

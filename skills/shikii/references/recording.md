@@ -297,9 +297,10 @@ For the optimization request, tidy each page before reviewing it, as tidy.md des
    it saved (the batch's ref names the revision before the fix and is refused); send it in
    the `maintenance:[{ref,reason}]` of a work record. That ref is refused too for a page
    this receipt did not hand out, and once a page the article links to or its evidence
-   changed after the batch was handed out or after the save; the record then hands back
-   new refs to read the pages again. One record takes the whole batch; several record
-   calls in one turn are fine.
+   changed after the batch was handed out or after the save (a page that came to link to
+   the article, or stopped linking to it, counts too); the record then hands back new refs
+   in `procedure_reviews`: read the pages again, and those refs record them. One record
+   takes the whole batch; several record calls in one turn are fine.
 4. Prepare again with the same receipt and `query: memory-upgrade` for the next
    pages, and repeat from step 2 until `memory_upgrade.status` is no longer
    `upgrading`, `reviewed` reaches `total`, or only blocked pages remain. A complete upgrade that
@@ -308,7 +309,8 @@ For the optimization request, tidy each page before reviewing it, as tidy.md des
    waits for (never reviewed, changed since their review, new delivery evidence, or reviewed 30 days ago or
    more; a page is counted in one of the two, and a withdrawn page or one declared blocked is in neither): keep
    preparing and reviewing them until both fields are gone. The reply's `next_action` says how many are left,
-   or that nothing is.
+   or that nothing is. `memory_upgrade.declared_blocked` counts the pages declared blocked that still wait (the
+   reply names up to three in `unavailable_sources`; left out at 0): an empty batch says so, not that nothing is left.
 5. A page whose original evidence cannot be read or does not support it is declared
    blocked, not reviewed: record its `maintenance` item with `"blocked": true` and a
    reason that says what blocks it (never delete material to finish). The batch then

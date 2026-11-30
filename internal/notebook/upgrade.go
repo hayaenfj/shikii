@@ -34,8 +34,13 @@ type MemoryUpgrade struct {
 	// MaintenancePending is how many articles of the wiki wait for the usual maintenance once the upgrade is complete (an article that
 	// was never reviewed, changed since its review, has new delivery evidence or was reviewed 30 days ago or more), all of them and not
 	// only the batch in Tasks, without the ones StructurePending counts. Only MemoryUpgradeReview counts them, and only for a complete upgrade.
-	MaintenancePending int      `json:"maintenance_pending,omitempty"`
-	Blocked            []string `json:"unavailable_sources,omitempty"`
+	MaintenancePending int `json:"maintenance_pending,omitempty"`
+	// DeclaredBlocked is how many articles of a complete upgrade wait for a review (a structural reason, or the usual maintenance) and were
+	// declared blocked after it was complete: their original evidence cannot be checked. They are in neither pending count and not in
+	// Tasks, and Blocked names up to unavailableNamed of them. A declared article returns when its revision or its key changes. Only
+	// MemoryUpgradeReview counts them.
+	DeclaredBlocked int      `json:"declared_blocked,omitempty"`
+	Blocked         []string `json:"unavailable_sources,omitempty"`
 	// BlockedReasons gives, for each id in Blocked, why the page cannot be reviewed from its sources.
 	BlockedReasons map[string]string `json:"unavailable_reasons,omitempty"`
 	Policy         string            `json:"policy,omitempty"`
@@ -367,7 +372,7 @@ func (b Book) addStructureReturns(u *MemoryUpgrade, dir string, c memoryUpgradeC
 		return errors.New("inspect wiki files before upgrading memory")
 	}
 	if len(issues) > 0 {
-		for _, issue := range issues[:min(len(issues), unreadableFilesNamed)] {
+		for _, issue := range issues[:min(len(issues), unavailableNamed)] {
 			u.block(unreadableFileID(issue), "the wiki file cannot be read ("+issue.Kind+"): run shikii wiki lint")
 		}
 		return nil
@@ -385,7 +390,11 @@ func (b Book) addStructureReturns(u *MemoryUpgrade, dir string, c memoryUpgradeC
 	for _, p := range pages {
 		byID[p.ID] = p
 	}
-	structural, usual := completeReturns(c, tasks, pages, checkpoints)
+	structural, usual, declared := completeReturns(c, tasks, pages, checkpoints)
+	u.DeclaredBlocked = len(declared)
+	for _, task := range declared[:min(len(declared), unavailableNamed)] {
+		u.block(task.PageID, c.Blocked[task.PageID].Reason)
+	}
 	for _, task := range structural {
 		u.StructurePending++
 		if len(u.Tasks) < MemoryUpgradeBatch {
@@ -404,8 +413,8 @@ func (b Book) addStructureReturns(u *MemoryUpgrade, dir string, c memoryUpgradeC
 	return nil
 }
 
-// unreadableFilesNamed is how many unreadable wiki files a complete upgrade names among its unavailable sources.
-const unreadableFilesNamed = 3
+// unavailableNamed is how many unreadable wiki files, or articles declared blocked, a complete upgrade names among its unavailable sources.
+const unavailableNamed = 3
 
 // unreadableFileID names an unreadable wiki file for the list of unavailable sources: the page it belongs to, or its kind.
 func unreadableFileID(issue Issue) string {
@@ -419,24 +428,32 @@ func unreadableFileID(issue Issue) string {
 // structural reason they have now, then, after them, the articles the usual maintenance waits for (never reviewed, changed since their
 // review, new delivery evidence, 30 days since the review), in the order it hands them out, to fill the batch. An article is in one of the
 // two; a withdrawn article has no task; one declared blocked (at its revision and key) is left out of both, as the upgrade leaves it out
-// while it is running. tasks are the maintenance tasks of the wiki in the order of their ids, pages the wiki's pages.
-func completeReturns(c memoryUpgradeCheckpoint, tasks []MaintenanceTask, pages []Page, checkpoints map[string]maintenanceCheckpoint) (structural, usual []MaintenanceTask) {
+// while it is running, and is returned as declared. tasks are the maintenance tasks of the wiki in the order of their ids, pages the
+// wiki's pages.
+func completeReturns(c memoryUpgradeCheckpoint, tasks []MaintenanceTask, pages []Page, checkpoints map[string]maintenanceCheckpoint) (structural, usual, declared []MaintenanceTask) {
 	isStructural := map[string]bool{}
 	for _, task := range tasks {
 		if c.Targets[task.PageID] == "" || !hasNewStructure(task.structure, checkpoints[task.PageID].Structure) {
 			continue
 		}
 		isStructural[task.PageID] = true
-		if !c.blocks(task.PageID, task.Revision, task.Key) {
+		if c.blocks(task.PageID, task.Revision, task.Key) {
+			declared = append(declared, task)
+		} else {
 			structural = append(structural, task)
 		}
 	}
 	for _, task := range pendingOfTasks(tasks, pages, checkpoints, nil, false) {
-		if !isStructural[task.PageID] && !c.blocks(task.PageID, task.Revision, task.Key) {
+		switch {
+		case isStructural[task.PageID]:
+		case c.blocks(task.PageID, task.Revision, task.Key):
+			declared = append(declared, task)
+		default:
 			usual = append(usual, task)
 		}
 	}
-	return structural, usual
+	sort.Slice(declared, func(i, j int) bool { return declared[i].PageID < declared[j].PageID })
+	return structural, usual, declared
 }
 
 // blocks says whether the page is declared blocked at this revision and key (a mark made before keys were kept holds for the revision).

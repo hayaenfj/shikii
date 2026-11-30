@@ -25,6 +25,12 @@ type editedBatch struct {
 func newEditedBatch(t *testing.T, pages int) *editedBatch {
 	t.Helper()
 	repo, root, b := upgradeBatchFixture(t, pages)
+	return editedBatchOf(t, repo, root, b, pages)
+}
+
+// editedBatchOf prepares the batch of the memory upgrade of a project that holds the given number of pages.
+func editedBatchOf(t *testing.T, repo, root string, b notebook.Book, pages int) *editedBatch {
+	t.Helper()
 	reply, bundle, ids, refs := upgradeBundle(t, repo, root, b, "edited-ref")
 	f := &editedBatch{b: b, reply: reply, ids: ids, refs: refs, revs: map[string]string{}}
 	for _, raw := range bundle["pages"].([]any) {

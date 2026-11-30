@@ -22,6 +22,7 @@ func TestTheDocsSayWhatTheNapCountsAndHandsOutOfTheUsualMaintenance(t *testing.T
 			"declared blocked in the record (`maintenance:[{ref,reason,blocked:true}]`): it leaves the counts and the batch until it changes",
 			"the two-at-a-time ordinary review that `shikii wiki query` without words lists is unchanged",
 			"the reply of `wiki patch` and `wiki classify` carries `maintenance_ref`",
+			"`memory_upgrade.declared_blocked` counts the ones that wait declared blocked",
 		}},
 		{"../../skills/shikii/references/recording.md", []string{
 			"`memory_upgrade.structure_pending` or `memory_upgrade.maintenance_pending` above 0",
@@ -31,11 +32,14 @@ func TestTheDocsSayWhatTheNapCountsAndHandsOutOfTheUsualMaintenance(t *testing.T
 			"also after the upgrade is complete (the page leaves the",
 			"keep\n   preparing and reviewing them until both fields are gone",
 			"recorded with the `maintenance_ref` in the reply of that call",
+			"`memory_upgrade.declared_blocked` counts the pages declared blocked that still wait",
+			"`procedure_reviews`: read the pages again, and those refs record them",
 		}},
 		{"../../skills/shikii/references/wiki.md", []string{
 			"carries `maintenance_ref` when the saved article has a review to record",
 			"names the revision before your fix and is refused after it",
 			"The record takes the ref of a patch only for an article its receipt handed out, and only while nothing but the article itself changed since",
+			"and not for an article with more evidence than a work keeps (32 keys)",
 		}},
 		{"../../docs/guide.ja.md", []string{
 			"`memory_upgrade.maintenance_pending`",
@@ -46,6 +50,7 @@ func TestTheDocsSayWhatTheNapCountsAndHandsOutOfTheUsualMaintenance(t *testing.T
 			"\u3075\u3060\u3093\u306e\u898b\u76f4\u3057\u3067\u5f85\u3064\u8a18\u4e8b",
 			"`maintenance:[{ref,reason,blocked:true}]` \u3068\u7533\u544a\u3059\u308b\u3068\u3001\u5909\u308f\u308b\u307e\u3067\u6570\u3068\u675f\u304b\u3089\u5916\u308c\u307e\u3059",
 			"`wiki patch`\u3068`wiki classify`\u306e\u8fd4\u4e8b\u306e`maintenance_ref`\u304c\u3001\u4fdd\u5b58\u3057\u305f\u8a18\u4e8b\u306e\u898b\u76f4\u3057\u3092\u8a18\u9332\u3059\u308b ref \u3067\u3059",
+			"\u5916\u308c\u305f\u8a18\u4e8b\u306e\u3046\u3061\u5f85\u3063\u3066\u3044\u308b\u7269\u306f `memory_upgrade.declared_blocked` \u304c\u6570\u3048",
 		}},
 	} {
 		data, err := os.ReadFile(c.path)
