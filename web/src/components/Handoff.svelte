@@ -21,7 +21,12 @@
   const reading = new Set(); // folders asked for and not answered yet: a folder is not asked for twice at once
   async function toggle(path) {
     const next = new Set(open);
-    if (next.has(path)) { next.delete(path); open = next; return; }
+    if (next.has(path)) {
+      // the folders inside it close with it: each is read again when it is opened again, so nothing read earlier stays shown as current
+      next.delete(path);
+      if (path !== '') for (const p of [...next]) if (p.startsWith(path + '/')) next.delete(p);
+      open = next; return;
+    }
     next.add(path); open = next;
     // the top is already here. A folder is read each time it is opened, so that closing and opening it shows what was written since;
     // what was read before stays shown until the answer comes

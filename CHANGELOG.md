@@ -6,7 +6,7 @@
 
 ### Changes
 
-- `shikii wiki lint` now reports garbled text in wiki articles. Text gets garbled when, for example, the output of a command that printed a binary file is saved as it is, or text is read in the wrong character encoding. The output lists each place under `garbled`: the article's id, which field of the article it is in (the title, the body and so on), the kind, and the text around it. It reports four kinds: the replacement character (U+FFFD), control characters, UTF-8 text read as Latin-1 or Windows-1252, and UTF-8 text read as Shift_JIS. It only reports; it does not refuse a save or change an article, because an article may quote garbled text on purpose.
+- `shikii wiki lint` now reports garbled text in wiki articles. Text gets garbled when, for example, the output of a command that printed a binary file is saved as it is, or text is read in the wrong character encoding. The output lists each place under `garbled`: the article's id, which field of the article it is in (the title, the body and so on), the kind, and the text around it. It reports two kinds of character that ordinary text never holds: the replacement character (U+FFFD, left where an encoding could not hold a character) and control characters (found in binary output, and in Japanese text read as Latin-1). Garbled text with neither of them (most text read as Shift_JIS, for example) is not reported. It only reports; it does not refuse a save or change an article, because an article may quote garbled text on purpose.
 
 ### Fixes
 

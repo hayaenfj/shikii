@@ -274,7 +274,9 @@ export async function checkHandoff(target) {
   target.querySelector('[data-handoff-group="audit-0.8.1"] .handoff-toggle')?.click(); flushSync();
   const kept = !!target.querySelector('[data-handoff-file="audit-0.8.1/report-A.md"]') && !target.querySelector('[data-handoff-group="audit-0.8.1"] > [role="status"]');
   await tick();
-  const once = closed && kept && !!target.querySelector('[data-handoff-file="audit-0.8.1/new.md"]') && listCalls() === 'v1/handoff/list?dir=audit-0.8.1,v1/handoff/list?dir=audit-0.8.1%2Flogs,v1/handoff/list?dir=audit-0.8.1';
+  // the folder inside it was closed with it, so it is read again when it is opened again (nothing read earlier is shown as current below a folder read anew)
+  const inner = !target.querySelector('[data-handoff-file="audit-0.8.1/logs/run.log"]') && target.querySelector('[data-handoff-group="audit-0.8.1/logs"] .handoff-toggle')?.getAttribute('aria-expanded') === 'false';
+  const once = closed && kept && inner && !!target.querySelector('[data-handoff-file="audit-0.8.1/new.md"]') && listCalls() === 'v1/handoff/list?dir=audit-0.8.1,v1/handoff/list?dir=audit-0.8.1%2Flogs,v1/handoff/list?dir=audit-0.8.1';
   // a folder that cannot be read says so, and the others stay
   target.querySelector('[data-handoff-group="broken"] .handoff-toggle')?.click(); await tick();
   const failed = target.querySelector('[data-handoff-group="broken"] .audit')?.textContent.includes('not a folder') && !!target.querySelector('[data-handoff-file="audit-0.8.1/report-A.md"]');

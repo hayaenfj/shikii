@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -251,7 +252,11 @@ func (b Book) Folder(dir string) (entries []Entry, more int, err error) {
 			return nil, 0, err
 		}
 		// every name of the path is a folder that is there, none a link (parentsAreFolders lets a name that is not there pass, for a write)
-		if info, err := r.Lstat(rel); err != nil || !info.IsDir() || !parentsAreFolders(r, rel) {
+		info, err := r.Lstat(rel)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR) { // a path below a file is a folder that is not there
+			return nil, 0, err // it could not be looked up (a folder above it that cannot be read): not a folder that is missing
+		}
+		if err != nil || !info.IsDir() || !parentsAreFolders(r, rel) {
 			return nil, 0, fmt.Errorf("%q is not a folder of the work records: %w", dir, fs.ErrNotExist)
 		}
 	}

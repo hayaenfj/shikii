@@ -345,6 +345,9 @@ func TestFolderListsOneFolderWithoutReadingBelowIt(t *testing.T) {
 	if _, _, err := b.Folder("nothing"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("a folder that is not there says so: %v", err)
 	}
+	if _, _, err := b.Folder("work/deep/a.md/x"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("a path below a file is a folder that is not there, not a failure to read: %v", err)
+	}
 	if _, _, err := b.Folder("top.md"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("a file is not a folder that is there: %v", err)
 	}
@@ -400,5 +403,23 @@ func TestFolderLeavesOutAFileThatIsGoneMeanwhile(t *testing.T) {
 	infoOf = func(d fs.DirEntry) (fs.FileInfo, error) { return nil, fs.ErrPermission }
 	if _, _, err := b.Folder(""); !errors.Is(err, fs.ErrPermission) || errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("another failure is returned as it is, not as a folder that is not there: %v", err)
+	}
+}
+
+// A folder that cannot be looked up because a folder above it cannot be read is not a folder that is missing: the failure is returned.
+func TestFolderSaysWhenAFolderAboveCannotBeRead(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads every folder")
+	}
+	b, dir := book(t)
+	if err := os.MkdirAll(filepath.Join(dir, "work", "sub"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(dir, "work"), 0); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(filepath.Join(dir, "work"), 0o700)
+	if _, _, err := b.Folder("work/sub"); err == nil || errors.Is(err, fs.ErrNotExist) || !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("a folder under one that cannot be read: the permission failure, not a missing folder: %v", err)
 	}
 }

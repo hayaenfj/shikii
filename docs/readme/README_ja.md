@@ -11,14 +11,14 @@ AIエージェントに仕事を任せると、同じ説明や訂正を何度も
 **言ったことを覚え、二度言わせず、任せられる範囲が広がる。**
 
 [![Go](https://img.shields.io/badge/Go-1.27-00ADD8?style=flat-square)](../../go.mod)
-[![Tests](https://img.shields.io/badge/tests-3024%20go%20tests%20%2B%20CI-00ADD8?style=flat-square)](../../.github/workflows/test.yml)
+[![Tests](https://img.shields.io/badge/tests-3025%20go%20tests%20%2B%20CI-00ADD8?style=flat-square)](../../.github/workflows/test.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue?style=flat-square)](../../LICENSE)
 [![Status](https://img.shields.io/badge/status-prototype-orange?style=flat-square)](../decision-ops-framework.ja.md)
 [![Version](https://img.shields.io/badge/version-0.45.1-00ADD8?style=flat-square)](../../CHANGELOG_ja.md)
 
 **最近のバージョン**
 
-- **0.45**: shikii がエージェントに渡す文が短くなりました。返事と案内の中で同じ内容を繰り返さないようにし、伝える内容は減らしていません。Codex では、記録の多いプロジェクトでもセッションの始めの案内と記憶のひと休みが届き、日本語の多いプロジェクトで依頼の前の案内が途中で切れなくなりました。0.45.1 からは、作業記録が何十万ファイルもあるプロジェクトでも画面がすぐに開き、`shikii wiki lint` が wiki の記事の化けた文字列を知らせます。
+- **0.45**: shikii がエージェントに渡す文が短くなりました。返事と案内の中で同じ内容を繰り返さないようにし、伝える内容は減らしていません。Codex では、記録の多いプロジェクトでもセッションの始めの案内と記憶のひと休みが届き、日本語の多いプロジェクトで依頼の前の案内が途中で切れなくなりました。0.45.1 からは、作業記録のフォルダの下に何十万ファイルもあるプロジェクトでも画面がすぐに開き、`shikii wiki lint` が wiki の記事の化けた文字列を知らせます。
 - **0.44**: エージェントが記事に文を足すつもりで本文を消してしまう保存を断ります。少しずつ削る保存を重ねて、削り始める前の本文の半分以上がなくなる時も断り、足す時はまず `shikii wiki patch` で末尾に足すよう、その記事に合わせて埋めた patch の例を添えて伝えます。
 - **0.42〜0.43**: 記憶のひと休み(`shikii nap`)。1日に1回まで、エージェントが記憶を見直し、元のファイルが変わった記事を読み直して、wiki に入れ損ねたあなたの訂正を書き足します。拾えた数は `shikii status` に出ます。
 - **0.41**: 試しの実行などで終わったセッションが残した記録を、`shikii forget` で一覧を確かめてから消せます。
