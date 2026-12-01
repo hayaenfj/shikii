@@ -319,9 +319,11 @@ record with the new refs.
    preparing and reviewing them until both fields are gone. The reply's `next_action` says how many are left,
    or that nothing is. `memory_upgrade.declared_blocked` counts the pages declared blocked that still wait (the
    reply names up to three in `unavailable_sources`; left out at 0): an empty batch says so, not that nothing is left.
-5. A page whose original evidence cannot be read or does not support it is declared
-   blocked, not reviewed: record its `maintenance` item with `"blocked": true` and a
-   reason that says what blocks it (never delete material to finish). The batch then
+5. Declare a page blocked only when none of its original evidence can be read: record
+   its `maintenance` item with `"blocked": true` and a reason that says what blocks it
+   (never delete material to finish). When part of the evidence can be read, that is a
+   review, not blocked: check the page against that part and name in the reason what you
+   could not check or what the evidence does not support. For a blocked page the batch then
    moves on past that page, also after the upgrade is complete (the page leaves the
    counts too); it returns when it changes. Record the turn's
    result once under the receipt: `result` names the pages reviewed, what was checked,

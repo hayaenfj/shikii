@@ -52,6 +52,10 @@ func TestTheDocsSayWhatTheNapCountsAndHandsOutOfTheUsualMaintenance(t *testing.T
 			"`wiki patch`\u3068`wiki classify`\u306e\u8fd4\u4e8b\u306e`maintenance_ref`\u304c\u3001\u4fdd\u5b58\u3057\u305f\u8a18\u4e8b\u306e\u898b\u76f4\u3057\u3092\u8a18\u9332\u3059\u308b ref \u3067\u3059",
 			"\u5916\u308c\u305f\u8a18\u4e8b\u306e\u3046\u3061\u5f85\u3063\u3066\u3044\u308b\u7269\u306f `memory_upgrade.declared_blocked` \u304c\u6570\u3048",
 		}},
+		// only a page none of whose evidence can be read is declared blocked; a part that can be read makes it a review
+		{"../../docs/guide.md", []string{"Only an article none of whose original evidence can be read (when part of it can be read, the agent records a review and names in the reason what it could not check)"}},
+		{"../../docs/guide.ja.md", []string{"\u539f\u8cc7\u6599\u304c\u307e\u3063\u305f\u304f\u8aad\u3081\u306a\u3044\u8a18\u4e8b\u3060\u3051\u306f", "\u78ba\u304b\u3081\u3089\u308c\u306a\u304b\u3063\u305f\u6240\u3092\u7406\u7531\u306b\u66f8\u3044\u3066\u898b\u76f4\u3057\u3068\u3057\u3066\u8a18\u9332\u3057\u307e\u3059"}},
+		{"../../skills/shikii/references/recording.md", []string{"Declare a page blocked only when none of its original evidence can be read", "When part of the evidence can be read, that is a\n   review, not blocked"}},
 	} {
 		data, err := os.ReadFile(c.path)
 		if err != nil {
