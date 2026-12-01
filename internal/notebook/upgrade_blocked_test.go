@@ -3,6 +3,7 @@ package notebook
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -25,6 +26,14 @@ func TestMemoryUpgradeSkipsAPageDeclaredBlocked(t *testing.T) {
 	blocked := u.Tasks[0]
 	if err := b.BlockMemoryUpgrade(blocked.PageID, blocked.Revision, blocked.Key, ""); err == nil {
 		t.Fatal("a blocked declaration needs a reason")
+	}
+	// a reason over the limit is refused with its length, for both the blocked declaration and the review: the agent shortens it
+	long := strings.Repeat("a", 1017)
+	if err := b.BlockMemoryUpgrade(blocked.PageID, blocked.Revision, blocked.Key, long); err == nil || !strings.Contains(err.Error(), "1017 bytes") || !strings.Contains(err.Error(), "shorten the reason") {
+		t.Fatal("a blocked reason over the limit is refused with its length", err)
+	}
+	if _, err := b.Maintain(MaintenanceReview{blocked.PageID, blocked.Revision, blocked.Key, long}); err == nil || !strings.Contains(err.Error(), "1017 bytes") || !strings.Contains(err.Error(), "shorten the reason") {
+		t.Fatal("a review reason over the limit is refused with its length", err)
 	}
 	if err := b.BlockMemoryUpgrade(blocked.PageID, blocked.Revision, blocked.Key, "The cited source file no longer exists."); err != nil {
 		t.Fatal("a page can be declared blocked at its current task", err)

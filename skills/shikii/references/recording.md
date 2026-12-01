@@ -277,6 +277,14 @@ to finish the memory upgrade, do all of it in the current turn. Do not schedule
 wake-ups, and do not split the work into separate turns or batches for the person.
 For the optimization request, tidy each page before reviewing it, as tidy.md describes.
 
+The memory nap (`shikii nap`, asked for at a session's start or by the person) ends in the
+same steps: after the conversations its `next_action` names, carry the upgrade below until
+no batch is left. A `reason` takes up to 1000 bytes (about 330 Japanese characters); a longer
+one is refused with its length. `shikii wiki query <id> <id> ...` reads several sources in
+one call, as many as fit the reply (compare the ids it returns with the ids sent). Saving one page of a batch can make the refs of the pages linked with it stale: the
+refused items come back in `procedure_reviews[]` with new refs, so read those pages again and
+record with the new refs.
+
 1. Prepare with the current receipt and `query: memory-upgrade`. For the optimization
    request, make this first prepare with `query: memory-optimize` instead: it reviews every
    page again, including the pages declared blocked earlier. Use `memory-optimize` only for

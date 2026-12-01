@@ -22,6 +22,9 @@ type memoryUpgradeBlock struct {
 // page is one the batch hands out (a structural reason, or the usual maintenance waits for it): it leaves the batch and the counts of
 // both, and returns when its revision or its key changes.
 func (b Book) BlockMemoryUpgrade(pageID, revision, key, reason string) error {
+	if err := reasonTooLong(reason); err != nil {
+		return err
+	}
 	if !idPattern.MatchString(pageID) || !idPattern.MatchString(revision) || !idPattern.MatchString(key) || strings.TrimSpace(reason) == "" || len(reason) > 1000 || !utf8.ValidString(reason) {
 		return errors.New("a blocked page needs its page, revision, key and a reason (up to 1000 bytes)")
 	}

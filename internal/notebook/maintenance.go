@@ -407,7 +407,19 @@ func unreadableTask(task MaintenanceTask) bool {
 	return slices.ContainsFunc(task.Outcomes, func(o OutcomeReview) bool { return o.Outcome.unreadable })
 }
 
+// reasonTooLong is the refusal of a review or blocked reason that is over the limit: it says how long the reason sent was, so the agent
+// shortens it instead of looking for a missing field.
+func reasonTooLong(reason string) error {
+	if len(reason) <= 1000 {
+		return nil
+	}
+	return fmt.Errorf("the reason is %d bytes and a reason takes up to 1000 bytes: shorten the reason and send the same ref again", len(reason))
+}
+
 func (b Book) Maintain(review MaintenanceReview) (MaintenanceReview, error) {
+	if err := reasonTooLong(review.Reason); err != nil {
+		return review, err
+	}
 	if !idPattern.MatchString(review.PageID) || !idPattern.MatchString(review.Revision) || !idPattern.MatchString(review.Key) || strings.TrimSpace(review.Reason) == "" || len(review.Reason) > 1000 || !utf8.ValidString(review.Reason) {
 		return review, errors.New("a review needs the reviewed page, revision, key and a reason (up to 1000 bytes)")
 	}
