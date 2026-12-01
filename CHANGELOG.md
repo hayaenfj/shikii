@@ -2,6 +2,16 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
+## 0.46.3 — Filing one article no longer makes the review of its neighbours be sent twice
+
+These changes come from an agent's run of the memory nap (`shikii nap`) on 0.46.2. They concern the review of the wiki's articles, which the agent does without you. Apart from the usual restart after an update, there is nothing for you to do.
+
+### Fixes
+
+- When the agent changes only the scene, kind or links of an article during a review, the reviews of the articles linked with it are no longer refused. Before, the agent had to read each of those articles again and send its review a second time. A change to an article's title, lesson, conditions or text still asks for the linked articles to be read again.
+- The agent's instructions now say that changing the text of an article sends the articles linked with it back to review, how to look for an article to link when the review asks for one, how many reviews one record takes, and how to tell that no article is left.
+- The agent's instructions now explain every reason a review can carry. Four of them were not described.
+
 ## 0.46.2 — The memory nap finishes the whole review, and refusals say what is missing
 
 These changes come from an agent's run of the memory nap (`shikii nap`) on 0.46.1. They concern two things the agent does without you: reviewing the wiki's articles, and, at the end of each request, sending shikii a record of what it did, with its own score of whether the request was done and whether the lessons it was given helped. Apart from the usual restart after an update, there is nothing for you to do.
