@@ -10,7 +10,7 @@ import (
 )
 
 // memoryUpgradeBlockedNext is the next action when only pages declared blocked remain: the upgrade stops and reports them, it does not send the agent back to review.
-const memoryUpgradeBlockedNext = "Only blocked pages remain: their original evidence cannot be read, or a review found that it does not support them. Stop the upgrade here and report the blocked pages: their ids are in unavailable_sources and their reasons in unavailable_reasons. Never delete material to finish; a blocked page returns for review when its text changes or when the person asks for an optimization."
+const memoryUpgradeBlockedNext = "Only blocked pages remain: none of their original evidence can be read. Stop the upgrade here and report the blocked pages: their ids are in unavailable_sources and their reasons in unavailable_reasons. Never delete material to finish; a blocked page returns for review when its text changes or when the person asks for an optimization."
 
 // memoryOptimizeQuery is the query of a request to optimize the memory: every page is reviewed again, declarations included.
 const memoryOptimizeQuery = "memory-optimize"
@@ -49,7 +49,7 @@ func memoryUpgradeLeftNext(u notebook.MemoryUpgrade, batch int) string {
 	if u.MaintenancePending > 0 {
 		counts = append(counts, fmt.Sprintf("maintenance_pending %d", u.MaintenancePending))
 	}
-	return fmt.Sprintf("The upgrade is complete; %d articles still wait (%s). Review these %d against memory_upgrade.policy and each task's reasons, and record maintenance:[{ref,reason}] in a work record with each maintenance_ref (for an article you fixed with wiki patch or classify, the maintenance_ref of that reply). An article whose evidence you cannot check is sent as {ref,reason,blocked:true} and leaves the count. Then prepare again with this receipt and query memory-upgrade until nothing is left.", u.StructurePending+u.MaintenancePending, strings.Join(counts, ", "), batch)
+	return fmt.Sprintf("The upgrade is complete; %d articles still wait (%s). Review these %d against memory_upgrade.policy and each task's reasons, and record maintenance:[{ref,reason}] in a work record with each maintenance_ref (for an article you fixed with wiki patch or classify, the maintenance_ref of that reply). Only an article with no readable evidence is sent as {ref,reason,blocked:true} and leaves the count. Then prepare again with this receipt and query memory-upgrade until nothing is left.", u.StructurePending+u.MaintenancePending, strings.Join(counts, ", "), batch)
 }
 
 // memoryUpgradeSummaryNext is the next action of a topic summary: while the upgrade is blocked it does not send the agent back to review.

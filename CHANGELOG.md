@@ -19,6 +19,9 @@ These changes come from an agent's run of the memory nap (`shikii nap`) on 0.46.
 - A refused score now says why: the conversation's id is missing, the conversation is not one that waits for a score, or the target does not belong to that conversation. It names up to two ids that would be accepted. All three used to get the same message.
 - Each item the agent is asked to score now carries the id of its conversation, so the agent can copy the two ids a score needs from the item.
 - When `shikii wiki patch` is refused because of its sources, the refusal now says what to write there, including for a change to an article's links only.
+- When a review is refused because its reason is too long, the refusal now gives the length of the reason sent and the limit. It used to read as if a field were missing.
+- When the agent tries to read two or more articles in one `shikii wiki query` and is refused, the refusal now shows the form that works: one article for each query.
+- `shikii nap` now shows how many articles the agent has declared it could not check against their original material. The agent declares this only when none of that material can be read; when part of it can be read, it finishes the review and notes what it could not check.
 
 ### Before you update
 

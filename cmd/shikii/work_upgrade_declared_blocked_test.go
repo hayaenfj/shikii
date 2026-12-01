@@ -91,3 +91,14 @@ func TestTheDeclaredBlockedCountFollowsTheArticlesThatChange(t *testing.T) {
 		t.Fatalf("the article that changed is back in the batch and is not counted as declared: %v %v", ids, bundle)
 	}
 }
+
+// One declared article is told in the singular, and several in the plural with their number.
+func TestTheNextActionOfDeclaredArticlesCountsOneAndMany(t *testing.T) {
+	one := memoryUpgradeLeftNext(notebook.MemoryUpgrade{DeclaredBlocked: 1}, 0)
+	if !strings.Contains(one, "but 1 article is declared blocked") || strings.Contains(one, "1 articles") {
+		t.Fatalf("one declared article is told in the singular: %q", one)
+	}
+	if many := memoryUpgradeLeftNext(notebook.MemoryUpgrade{DeclaredBlocked: 3}, 0); !strings.Contains(many, "but 3 articles are declared blocked") {
+		t.Fatalf("several declared articles are told with their number: %q", many)
+	}
+}

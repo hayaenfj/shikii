@@ -32,6 +32,13 @@ func TestMemoryUpgradeSkipsAPageDeclaredBlocked(t *testing.T) {
 	if err := b.BlockMemoryUpgrade(blocked.PageID, blocked.Revision, blocked.Key, long); err == nil || !strings.Contains(err.Error(), "1017 bytes") || !strings.Contains(err.Error(), "shorten the reason") {
 		t.Fatal("a blocked reason over the limit is refused with its length", err)
 	}
+	// a reason that is long and has something else wrong keeps the refusal of what is wrong
+	if err := b.BlockMemoryUpgrade("not an id", blocked.Revision, blocked.Key, long); err == nil || strings.Contains(err.Error(), "shorten the reason") {
+		t.Fatal("a long reason with a malformed page keeps the refusal of the page", err)
+	}
+	if _, err := b.Maintain(MaintenanceReview{"not an id", blocked.Revision, blocked.Key, long}); err == nil || strings.Contains(err.Error(), "shorten the reason") {
+		t.Fatal("a long reason with a malformed page keeps the refusal of the page", err)
+	}
 	if _, err := b.Maintain(MaintenanceReview{blocked.PageID, blocked.Revision, blocked.Key, long}); err == nil || !strings.Contains(err.Error(), "1017 bytes") || !strings.Contains(err.Error(), "shorten the reason") {
 		t.Fatal("a review reason over the limit is refused with its length", err)
 	}
