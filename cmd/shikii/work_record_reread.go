@@ -72,19 +72,54 @@ const (
 	reviewRefChanged   = "a page linked with this article (one it links to, or one that links to it), its evidence or its watched files changed after this work handed the article out, not only the article itself, or the article has more evidence than a work keeps to compare, so this ref cannot show that nothing else changed: read the article and what changed again, and record its review with the new maintenance_ref in procedure_reviews of this reply"
 )
 
+// filedReview is the review at the key its article has now, when the review names the article's revision as it is now, the key differs, and
+// the only change since this work handed the article out (seens, the surroundings it kept with each hand-out; one of them is enough) is that
+// pages linked with it were filed again (their scene, kind, links, reason of the change or sources: see Book.OnlyFiledSince). A save of
+// that kind leaves a recorded review of a linked article in force (the 0.46.1 carry), so it must not make a review that is not recorded
+// yet stale. It is for a ref of the batch (its revision and key are the ones handed out), and for the maintenance_ref of a patch or a
+// classify reply once the article it names is the one this work handed out (reviewRefRefusal): the key of such a ref covers the pages
+// linked with the article as they were when the reply was made, and the agent files the next article of the batch after it.
+// OnlyFiledSince is the judgement for both, not Surroundings.Allows: Allows leaves out what the article's own save may change (the pages
+// that only it links to, whose revisions a ref made after that save holds, and evidence that went away), so it cannot show that no change
+// came between the ref and now, and it holds for a key that differs for no reason it names. Whatever it cannot show (another revision, a
+// page read differently, other evidence or files, a link of the article's own that changed, a work that kept no surroundings) leaves
+// the review as it was, and the record refuses it as before.
+func filedReview(book notebook.Book, review notebook.MaintenanceReview, seens []notebook.Surroundings, keys map[string]notebook.MaintenanceTask) notebook.MaintenanceReview {
+	now, live := keys[review.PageID]
+	if !live || now.Revision != review.Revision || now.Key == review.Key {
+		return review
+	}
+	for _, seen := range seens {
+		if book.OnlyFiledSince(seen, now) {
+			review.Key = now.Key
+			break
+		}
+	}
+	return review
+}
+
+// handedSurroundings are the surroundings this work kept with each hand-out of the page (a work saved before they were kept has none).
+func handedSurroundings(w *workState, pageID string) []notebook.Surroundings {
+	handed := []notebook.Surroundings{}
+	for _, entry := range w.Maintenance {
+		if entry.PageID == pageID && entry.Seen != nil {
+			handed = append(handed, *entry.Seen)
+		}
+	}
+	return handed
+}
+
 // reviewRefRefusal tells whether a ref of a patch or a classify reply (review:<id>@<revision>:<key>) is not taken, and the reply that the
 // article is to be read again (the second result). Its key covers the pages the article links to and its evidence as they are when the ref
 // is made, so it cannot tell a change that came after the agent read the article from one that did not. This work can: it keeps, with each
 // ref it hands out, the surroundings of the page then. The ref is taken when the work handed out that page, and the page's surroundings
-// now hold nothing but the article's own change (Surroundings.Allows) against what any of those hand-outs held. A ref of another revision
-// or key than the page has now is left to Maintain, which refuses it, and the record hands the article back as for any stale ref.
-func reviewRefRefusal(w *workState, review notebook.MaintenanceReview, keys map[string]notebook.MaintenanceTask) (refusal string, reread bool) {
-	handed := []notebook.Surroundings{}
-	for _, entry := range w.Maintenance {
-		if entry.PageID == review.PageID && entry.Seen != nil {
-			handed = append(handed, *entry.Seen)
-		}
-	}
+// now hold nothing but the article's own change (Surroundings.Allows) against what any of those hand-outs held. Pages linked with the
+// article that were only filed again since (the saves that leave a recorded review in force, Book.AllowsFiled) are no change of the
+// surroundings either, the same as for a ref of the batch (filedReview). A ref of another revision than the page has now is left to
+// Maintain, which refuses it, and so is a ref of another key unless filedReview shows that only such filing came between; the record
+// hands the article back as for any stale ref.
+func reviewRefRefusal(book notebook.Book, w *workState, review notebook.MaintenanceReview, keys map[string]notebook.MaintenanceTask) (refusal string, reread bool) {
+	handed := handedSurroundings(w, review.PageID)
 	if len(handed) == 0 {
 		return reviewRefNotHanded, false
 	}
@@ -95,6 +130,11 @@ func reviewRefRefusal(w *workState, review notebook.MaintenanceReview, keys map[
 	around := now.Surroundings()
 	for _, seen := range handed {
 		if seen.Allows(around) {
+			return "", false
+		}
+	}
+	for _, seen := range handed {
+		if book.AllowsFiled(seen, now) {
 			return "", false
 		}
 	}

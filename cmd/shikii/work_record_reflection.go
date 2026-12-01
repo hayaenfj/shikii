@@ -99,28 +99,39 @@ func (b *workRecordBatch) recordReflection(noteSources []string) {
 			reflection.Wiki = append(reflection.Wiki, notebook.Draft{Sources: sources})
 		}
 	}
-	var keys map[string]notebook.MaintenanceTask // the pages as they are now, read once when a ref of a patch or classify reply is sent
+	var keys map[string]notebook.MaintenanceTask // the pages as they are now, read once when a ref of a patch or classify reply is sent or a ref of the batch kept its surroundings
 	for _, m := range req.Maintenance {
 		review, ok := maintenanceBinding(w, m.Ref)
 		if !ok {
 			add(workItem{Ref: m.Ref, Kind: "maintenance", Error: unknownMaintenanceRef})
 			continue
 		}
-		if _, prepared := w.Maintenance[m.Ref]; !prepared {
+		entry, prepared := w.Maintenance[m.Ref]
+		if !prepared || entry.Seen != nil {
 			if keys == nil {
 				var e error
-				if keys, e = book.MaintenanceKeys(); e != nil {
+				if keys, e = book.MaintenanceKeys(); e != nil && !prepared {
 					add(workItem{Ref: m.Ref, Kind: "maintenance", Error: e.Error()})
 					continue
 				}
 			}
-			if refusal, reread := reviewRefRefusal(w, review, keys); refusal != "" {
-				add(workItem{Ref: m.Ref, Kind: "maintenance", Error: refusal})
-				if reread && !slices.Contains(w.Reread, review.PageID) {
-					w.Reread = append(w.Reread, review.PageID)
-				}
-				continue
+		}
+		if prepared {
+			// a ref of the batch that went stale only because pages linked with the article were filed again is recorded at the key it has now
+			var seens []notebook.Surroundings
+			if entry.Seen != nil {
+				seens = []notebook.Surroundings{*entry.Seen}
 			}
+			review = filedReview(book, review, seens, keys)
+		} else if refusal, reread := reviewRefRefusal(book, w, review, keys); refusal != "" {
+			add(workItem{Ref: m.Ref, Kind: "maintenance", Error: refusal})
+			if reread && !slices.Contains(w.Reread, review.PageID) {
+				w.Reread = append(w.Reread, review.PageID)
+			}
+			continue
+		} else {
+			// the same for the ref of a patch or a classify reply of an article this work handed out, whose key the next save of a linked article changed
+			review = filedReview(book, review, handedSurroundings(w, review.PageID), keys)
 		}
 		if m.Blocked {
 			// A page the agent cannot check is declared blocked, not reviewed: the batch moves on past it.
