@@ -101,7 +101,7 @@ unrelated rows stay. The record's reply says `coverage:{rows,open,handed_over?}`
 opened, `handed_over` names the `from:"remaining"` areas it took over and closed); if the ledger cannot be written, `errors`
 names it (kind `coverage`) and the same record sent again writes it. The `result.remaining` of a result with no open coverage row is
 kept as an open area too (a result with an open row of its own does not make it a second one, and a remaining that repeats the area of one of the result's own reported, clear or excluded rows is not made a row: that row says what the state of the area is): the next work's prepare lists it
-as `from:"remaining"`, and it closes when that work records a result (until then a later prepare lists it again); write it in that result's `remaining` if it still matters.
+as `from:"remaining"`, and it closes when that work records a result (until then a later prepare lists it again); write it in that result's `remaining` if it still matters. When nothing remains, leave `remaining` out: a bare `none` (or the same word in Japanese) opens no area, but a sentence that begins with it (`none of the dates were checked`) does.
 
 For a prepared memory whose lesson the work followed, without evidence that the lesson changed the work, record
 `result:"unknown"` with `correction_result:"followed"` and the decision (that entry needs no evidence; a delivered correction's
@@ -281,9 +281,15 @@ The memory nap (`shikii nap`, asked for at a session's start or by the person) e
 same steps: after the conversations its `next_action` names, carry the upgrade below until
 no batch is left. A `reason` takes up to 1000 bytes (about 330 Japanese characters); a longer
 one is refused with its length. `shikii wiki query <id> <id> ...` reads several sources in
-one call, as many as fit the reply (compare the ids it returns with the ids sent). Saving one page of a batch can make the refs of the pages linked with it stale: the
-refused items come back in `procedure_reviews[]` with new refs, so read those pages again and
-record with the new refs.
+one call, as many as fit the reply (compare the ids it returns with the ids sent). Changing the title, lesson, applies_to or body of a page in the batch makes the refs of
+the pages linked with it stale: the refused items come back in `procedure_reviews[]` with new
+refs, so read those pages again and record with the new refs. A save that changes only a
+page's scene, kind, links, reason of change or sources leaves those refs valid. One record
+takes at most 10 `maintenance` items, whatever their refs are (a batch's, the new ones of
+`procedure_reviews[]`, the `maintenance_ref` of a patch or classify reply): send the rest in
+another record with the same receipt. `maintenance_pending`, `structure_pending` and
+`declared_blocked` are left out of a reply when they are 0: nothing is left when
+`memory_upgrade.status` is `complete` and the batch (`pages`) is empty.
 
 1. Prepare with the current receipt and `query: memory-upgrade`. For the optimization
    request, make this first prepare with `query: memory-optimize` instead: it reviews every
