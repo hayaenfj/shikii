@@ -5,3 +5,5 @@
 # Two past versions of this file quoted that cell in their comment and were read the same way
 401228cce93301810e63558eb447f5622528c601:.gitleaksignore:generic-api-key:2
 21197b5ac633fa88814a0c6e9e9af10859076857:.gitleaksignore:generic-api-key:2
+# A test passes a made-up 16-digit value as the review a work handed out (not a credential)
+b9af24649d25879c0c7624ef7cacc423e9cc2e70:cmd/shikii/work_record_filed_ref_test.go:generic-api-key:227
