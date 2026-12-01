@@ -56,6 +56,7 @@ func TestTheDocsSayWhatTheNapCountsAndHandsOutOfTheUsualMaintenance(t *testing.T
 		{"../../docs/guide.md", []string{"Only an article none of whose original evidence can be read (when part of it can be read, the agent records a review and names in the reason what it could not check)"}},
 		{"../../docs/guide.ja.md", []string{"\u539f\u8cc7\u6599\u304c\u307e\u3063\u305f\u304f\u8aad\u3081\u306a\u3044\u8a18\u4e8b\u3060\u3051\u306f", "\u78ba\u304b\u3081\u3089\u308c\u306a\u304b\u3063\u305f\u6240\u3092\u7406\u7531\u306b\u66f8\u3044\u3066\u898b\u76f4\u3057\u3068\u3057\u3066\u8a18\u9332\u3057\u307e\u3059"}},
 		{"../../skills/shikii/references/recording.md", []string{"Declare a page blocked only when none of its original evidence can be read", "When part of the evidence can be read, that is a\n   review, not blocked"}},
+		{"nap.go", []string{"an article none of whose original evidence can be read is declared blocked", "one whose evidence can be read in part is reviewed with what you could not check named in the reason"}},
 	} {
 		data, err := os.ReadFile(c.path)
 		if err != nil {

@@ -37,6 +37,9 @@ func (b Book) References() ([]store.KnowledgeReference, error) {
 func (b Book) readRevision(query string) (Page, error) {
 	b = b.scopedRead()
 	parts := strings.Split(strings.TrimPrefix(query, "lesson:"), "@")
+	if strings.Count(query, "lesson:") > 1 {
+		return Page{}, errors.New("a query reads one article: send lesson:<id>@<revision> alone, once for each article (several ids in one query are read only as sources)")
+	}
 	if len(parts) != 2 || !idPattern.MatchString(parts[0]) || !idPattern.MatchString(parts[1]) {
 		return Page{}, errors.New("invalid page ID or revision reference")
 	}
