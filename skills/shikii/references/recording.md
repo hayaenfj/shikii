@@ -281,10 +281,13 @@ The memory nap (`shikii nap`, asked for at a session's start or by the person) e
 same steps: after the conversations its `next_action` names, carry the upgrade below until
 no batch is left. A `reason` takes up to 1000 bytes (about 330 Japanese characters); a longer
 one is refused with its length. `shikii wiki query <id> <id> ...` reads several sources in
-one call, as many as fit the reply (compare the ids it returns with the ids sent). Changing the title, lesson, applies_to or body of a page in the batch makes the refs of
+one call, as many as fit the reply (compare the ids it returns with the ids sent). Changing what a page in the batch says (its title, lesson, applies_to, body, rationale,
+watched files, status or the pages it replaces) makes the refs of
 the pages linked with it stale: the refused items come back in `procedure_reviews[]` with new
 refs, so read those pages again and record with the new refs. A save that changes only a
-page's scene, kind, links, reason of change or sources leaves those refs valid. One record
+page's scene, kind, links, reason of change or sources leaves those refs valid, with one
+exception: when a page gains a link in your own save and the page it now links to is saved
+afterwards, the ref of that first save is refused once. One record
 takes at most 10 `maintenance` items, whatever their refs are (a batch's, the new ones of
 `procedure_reviews[]`, the `maintenance_ref` of a patch or classify reply): send the rest in
 another record with the same receipt. `maintenance_pending`, `structure_pending` and
@@ -305,14 +308,16 @@ another record with the same receipt. `maintenance_pending`, `structure_pending`
    actually checked; name anything you did not check (for example, sources not
    read) in the reason. Reading alone is not review.
 3. Save any necessary edit, read the saved page, then record each reviewed page's
-   maintenance with the `ref` from the latest prepare reply and a checked reason. A no-change
-   review uses the original ref. A page fixed with `wiki patch` or `wiki classify` is
+   maintenance with the page's `maintenance_ref` from the latest prepare reply (not its `ref`,
+   which is for quoting) and a checked reason. A no-change
+   review uses that original ref. A page fixed with `wiki patch` or `wiki classify` is
    recorded with the `maintenance_ref` in the reply of that call, which names the revision
    it saved (the batch's ref names the revision before the fix and is refused); send it in
    the `maintenance:[{ref,reason}]` of a work record. That ref is refused too for a page
    this receipt did not hand out, and once a page the article links to or its evidence
-   changed after the batch was handed out or after the save (a page that came to link to
-   the article, or stopped linking to it, counts too); the record then hands back new refs
+   changed after the batch was handed out or after the save (a change to what the linked
+   page says, and a new article saved with a link to the article; a linked page saved only
+   for its scene, kind, links, reason of change or sources does not count); the record then hands back new refs
    in `procedure_reviews`: read the pages again, and those refs record them. One record
    takes the whole batch; several record calls in one turn are fine.
 4. Prepare again with the same receipt and `query: memory-upgrade` for the next

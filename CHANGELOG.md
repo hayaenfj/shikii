@@ -8,7 +8,7 @@ These changes come from an agent's run of the memory nap (`shikii nap`) on 0.46.
 
 ### Fixes
 
-- When the agent changes only the scene, kind or links of an article during a review, the reviews of the articles linked with it are no longer refused. Before, the agent had to read each of those articles again and send its review a second time. A change to an article's title, lesson, conditions or text still asks for the linked articles to be read again.
+- When the agent changes only the scene, kind or links of an article during a review, the reviews of the articles linked with it are no longer refused in most cases. Before, the agent had to read each of those articles again and send its review a second time. One case is still refused once: the agent adds a link to an article and then changes the article it linked. A change to what an article says (its title, lesson, conditions or text) still asks for the linked articles to be read again.
 - The agent's instructions now say that changing the text of an article sends the articles linked with it back to review, how to look for an article to link when the review asks for one, how many reviews one record takes, and how to tell that no article is left.
 - The agent's instructions now explain every reason a review can carry. Four of them were not described.
 

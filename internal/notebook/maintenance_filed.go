@@ -19,6 +19,25 @@ const filedWalkMax = 64
 // a linked page that was read differently since (or is new, or cannot be read) is read again; so is a key that differs for no reason that
 // the surroundings name. A page that was linked after the hand-out is compared with the revision it had before the link (revisionBeforeLink).
 func (b Book) OnlyFiledSince(seen Surroundings, now MaintenanceTask) bool {
+	return b.FilingJudge().OnlyFiledSince(seen, now)
+}
+
+// FilingJudge judges, for the reviews of one record, the two questions that Book.OnlyFiledSince and Book.AllowsFiled answer, with one
+// reading of the wiki for all of them: the first judgement that needs the pages reads them, and the later ones of the record take that
+// reading (a failed read too: it is not tried again). A record has one judge and drops it at its end, and no Book keeps one, so a later
+// save is never judged against pages read before it. Book.OnlyFiledSince and Book.AllowsFiled make a judge of their own for each call,
+// which reads the wiki every time, as they did before.
+type FilingJudge struct {
+	book  Book
+	read  bool
+	pages map[string]Page // by id; nil when the wiki cannot be read as a whole
+}
+
+// FilingJudge is a judge that has not read the wiki yet.
+func (b Book) FilingJudge() *FilingJudge { return &FilingJudge{book: b.scopedRead()} }
+
+// OnlyFiledSince is Book.OnlyFiledSince with the judge's one reading of the wiki.
+func (j *FilingJudge) OnlyFiledSince(seen Surroundings, now MaintenanceTask) bool {
 	around := now.Surroundings()
 	if seen.Premises != around.Premises || !slices.Equal(seen.Evidence, around.Evidence) {
 		return false
@@ -37,7 +56,7 @@ func (b Book) OnlyFiledSince(seen Surroundings, now MaintenanceTask) bool {
 	if len(changed) == 0 {
 		return false // the key differs and no linked page does: something the surroundings do not hold
 	}
-	return b.neighboursFiled(seen, now.PageID, changed)
+	return j.neighboursFiled(seen, now.PageID, changed)
 }
 
 // AllowsFiled is Surroundings.Allows for the review ref of a patch or a classify reply, with one more thing allowed: a page linked with the
@@ -46,6 +65,11 @@ func (b Book) OnlyFiledSince(seen Surroundings, now MaintenanceTask) bool {
 // the article's own save may change stays as Allows has it: its own revision (not compared), the pages that only it links to, the
 // premise files (equal) and the evidence (none that is new). It is false when it finds nothing to judge: then Allows has the answer.
 func (b Book) AllowsFiled(seen Surroundings, now MaintenanceTask) bool {
+	return b.FilingJudge().AllowsFiled(seen, now)
+}
+
+// AllowsFiled is Book.AllowsFiled with the judge's one reading of the wiki.
+func (j *FilingJudge) AllowsFiled(seen Surroundings, now MaintenanceTask) bool {
 	around := now.Surroundings()
 	if seen.Premises != around.Premises {
 		return false
@@ -74,28 +98,33 @@ func (b Book) AllowsFiled(seen Surroundings, now MaintenanceTask) bool {
 	if len(changed) == 0 {
 		return false
 	}
-	return b.neighboursFiled(seen, now.PageID, changed)
+	return j.neighboursFiled(seen, now.PageID, changed)
 }
 
 // neighboursFiled says whether every page of ids, which is linked with the article (or was), was only filed again since a work handed the
 // article out: its revision then (in seen.Links) read the same as it does now (readContentIsSame), or, for a page that was not linked then,
 // the last revision before it linked with the article does.
-func (b Book) neighboursFiled(seen Surroundings, article string, ids []string) bool {
-	b = b.scopedRead()
-	pages, issues, err := b.pages()
-	if err != nil || len(issues) > 0 {
+func (j *FilingJudge) neighboursFiled(seen Surroundings, article string, ids []string) bool {
+	b := j.book
+	if !j.read {
+		j.read = true
+		if pages, issues, err := b.pages(); err == nil && len(issues) == 0 {
+			j.pages = map[string]Page{}
+			for _, p := range pages {
+				j.pages[p.ID] = p
+			}
+		}
+	}
+	if j.pages == nil {
 		return false
 	}
-	byID := map[string]Page{}
-	for _, p := range pages {
-		byID[p.ID] = p
-	}
 	for _, id := range ids {
-		current, ok := byID[id]
+		current, ok := j.pages[id]
 		if !ok || len(b.sourceIssues(current)) > 0 {
 			return false
 		}
 		var before Page
+		var err error
 		if was, linked := seen.Links[id]; linked {
 			if current.Revision == was {
 				return false // the page is the one it was, and the link is not: not a filing of the page

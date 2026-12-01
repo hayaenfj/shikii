@@ -99,7 +99,14 @@ func (b *workRecordBatch) recordReflection(noteSources []string) {
 			reflection.Wiki = append(reflection.Wiki, notebook.Draft{Sources: sources})
 		}
 	}
-	var keys map[string]notebook.MaintenanceTask // the pages as they are now, read once when a ref of a patch or classify reply is sent or a ref of the batch kept its surroundings
+	// The pages as they are now, read once when a ref of a patch or classify reply is sent or a ref of the batch kept its surroundings,
+	// and the judge of whether pages linked with an article were only filed again, which reads the wiki once for the whole record. When
+	// the read of the keys fails it is not made again for the next ref: keysErr stays, a ref of the batch is left as it was handed out
+	// (Maintain decides on it, as it did) and a ref of a reply is refused with that error.
+	var keys map[string]notebook.MaintenanceTask
+	var keysErr error
+	keysRead := false
+	filed := book.FilingJudge()
 	for _, m := range req.Maintenance {
 		review, ok := maintenanceBinding(w, m.Ref)
 		if !ok {
@@ -108,12 +115,13 @@ func (b *workRecordBatch) recordReflection(noteSources []string) {
 		}
 		entry, prepared := w.Maintenance[m.Ref]
 		if !prepared || entry.Seen != nil {
-			if keys == nil {
-				var e error
-				if keys, e = book.MaintenanceKeys(); e != nil && !prepared {
-					add(workItem{Ref: m.Ref, Kind: "maintenance", Error: e.Error()})
-					continue
-				}
+			if !keysRead {
+				keys, keysErr = maintenanceKeysOfRecord(book)
+				keysRead = true
+			}
+			if keysErr != nil && !prepared {
+				add(workItem{Ref: m.Ref, Kind: "maintenance", Error: keysErr.Error()})
+				continue
 			}
 		}
 		if prepared {
@@ -122,8 +130,8 @@ func (b *workRecordBatch) recordReflection(noteSources []string) {
 			if entry.Seen != nil {
 				seens = []notebook.Surroundings{*entry.Seen}
 			}
-			review = filedReview(book, review, seens, keys)
-		} else if refusal, reread := reviewRefRefusal(book, w, review, keys); refusal != "" {
+			review = filedReview(filed, review, seens, keys)
+		} else if refusal, reread := reviewRefRefusal(filed, w, review, keys); refusal != "" {
 			add(workItem{Ref: m.Ref, Kind: "maintenance", Error: refusal})
 			if reread && !slices.Contains(w.Reread, review.PageID) {
 				w.Reread = append(w.Reread, review.PageID)
@@ -131,7 +139,7 @@ func (b *workRecordBatch) recordReflection(noteSources []string) {
 			continue
 		} else {
 			// the same for the ref of a patch or a classify reply of an article this work handed out, whose key the next save of a linked article changed
-			review = filedReview(book, review, handedSurroundings(w, review.PageID), keys)
+			review = filedReview(filed, review, handedSurroundings(w, review.PageID), keys)
 		}
 		if m.Blocked {
 			// A page the agent cannot check is declared blocked, not reviewed: the batch moves on past it.

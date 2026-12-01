@@ -198,7 +198,8 @@ func TestTheBatchRefIsRefusedAfterTheArticleGotNewEvidence(t *testing.T) {
 }
 
 // Negative: another article that is new links to the article after the batch was handed out (a new neighbour nobody read), with its
-// other neighbour filed.
+// other neighbour filed. The new article is saved with its link. One created without the link and linked by a later save is a filing of
+// links, here as for a recorded review since 0.46.1, and is not refused.
 func TestTheBatchRefIsRefusedAfterANewArticleLinkedToIt(t *testing.T) {
 	f := newLinkedBatch(t)
 	f.classify(t, f.a)

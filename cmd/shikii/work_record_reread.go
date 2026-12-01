@@ -72,6 +72,13 @@ const (
 	reviewRefChanged   = "a page linked with this article (one it links to, or one that links to it), its evidence or its watched files changed after this work handed the article out, not only the article itself, or the article has more evidence than a work keeps to compare, so this ref cannot show that nothing else changed: read the article and what changed again, and record its review with the new maintenance_ref in procedure_reviews of this reply"
 )
 
+// filingJudge is what filedReview and reviewRefRefusal ask whether pages linked with an article were only filed again: a notebook.Book (each
+// question reads the wiki) or the notebook.FilingJudge of a record (the wiki is read once for all its questions).
+type filingJudge interface {
+	OnlyFiledSince(seen notebook.Surroundings, now notebook.MaintenanceTask) bool
+	AllowsFiled(seen notebook.Surroundings, now notebook.MaintenanceTask) bool
+}
+
 // filedReview is the review at the key its article has now, when the review names the article's revision as it is now, the key differs, and
 // the only change since this work handed the article out (seens, the surroundings it kept with each hand-out; one of them is enough) is that
 // pages linked with it were filed again (their scene, kind, links, reason of the change or sources: see Book.OnlyFiledSince). A save of
@@ -84,13 +91,13 @@ const (
 // came between the ref and now, and it holds for a key that differs for no reason it names. Whatever it cannot show (another revision, a
 // page read differently, other evidence or files, a link of the article's own that changed, a work that kept no surroundings) leaves
 // the review as it was, and the record refuses it as before.
-func filedReview(book notebook.Book, review notebook.MaintenanceReview, seens []notebook.Surroundings, keys map[string]notebook.MaintenanceTask) notebook.MaintenanceReview {
+func filedReview(judge filingJudge, review notebook.MaintenanceReview, seens []notebook.Surroundings, keys map[string]notebook.MaintenanceTask) notebook.MaintenanceReview {
 	now, live := keys[review.PageID]
 	if !live || now.Revision != review.Revision || now.Key == review.Key {
 		return review
 	}
 	for _, seen := range seens {
-		if book.OnlyFiledSince(seen, now) {
+		if judge.OnlyFiledSince(seen, now) {
 			review.Key = now.Key
 			break
 		}
@@ -118,7 +125,7 @@ func handedSurroundings(w *workState, pageID string) []notebook.Surroundings {
 // surroundings either, the same as for a ref of the batch (filedReview). A ref of another revision than the page has now is left to
 // Maintain, which refuses it, and so is a ref of another key unless filedReview shows that only such filing came between; the record
 // hands the article back as for any stale ref.
-func reviewRefRefusal(book notebook.Book, w *workState, review notebook.MaintenanceReview, keys map[string]notebook.MaintenanceTask) (refusal string, reread bool) {
+func reviewRefRefusal(judge filingJudge, w *workState, review notebook.MaintenanceReview, keys map[string]notebook.MaintenanceTask) (refusal string, reread bool) {
 	handed := handedSurroundings(w, review.PageID)
 	if len(handed) == 0 {
 		return reviewRefNotHanded, false
@@ -134,7 +141,7 @@ func reviewRefRefusal(book notebook.Book, w *workState, review notebook.Maintena
 		}
 	}
 	for _, seen := range handed {
-		if book.AllowsFiled(seen, now) {
+		if judge.AllowsFiled(seen, now) {
 			return "", false
 		}
 	}
@@ -151,6 +158,12 @@ func maintenanceRef(w *workState, task notebook.MaintenanceTask) string {
 	ref := "maintenance" + strconv.Itoa(len(w.Maintenance)+1)
 	w.Maintenance[ref] = handedOut(task)
 	return ref
+}
+
+// maintenanceKeysOfRecord reads the current task (revision and key) of every live page for the reviews of one record. It is a variable so
+// that a test can count how many times a record reads them, and make the read fail.
+var maintenanceKeysOfRecord = func(book notebook.Book) (map[string]notebook.MaintenanceTask, error) {
+	return book.MaintenanceKeys()
 }
 
 // maintenanceOfPages asks the maintenance of now which of the pages have a review to record, all of them in one working out. It is a
