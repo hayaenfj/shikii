@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -37,7 +38,11 @@ func cmdImport(args []string) error {
 		return err
 	}
 	defer f.Close()
-	r := csv.NewReader(f)
+	in := bufio.NewReader(f)
+	if head, _ := in.Peek(3); string(head) == "\ufeff" { // Excel's UTF-8 byte order mark comes before a quoted first cell: csv.Reader cannot read past it
+		in.Discard(3)
+	}
+	r := csv.NewReader(in)
 	header, err := r.Read()
 	if err != nil {
 		return fmt.Errorf("%s: header: %w", pos[0], err)
@@ -95,7 +100,7 @@ func cmdImport(args []string) error {
 		}
 		if wi, ok := col["weight"]; ok && wi < len(rec) && strings.TrimSpace(rec[wi]) != "" {
 			w, err := strconv.ParseFloat(strings.TrimSpace(rec[wi]), 64)
-			if err != nil || w <= 0 || w > 1 {
+			if err != nil || !(w > 0 && w <= 1) { // not `w <= 0 || w > 1`: NaN passes both comparisons (it is the rule of fileRowWeight and store.LabelFor)
 				return fmt.Errorf("%s: row %d: weight must be in (0, 1], got %q", pos[0], n, rec[wi])
 			}
 			row.Weight = w
