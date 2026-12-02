@@ -4,50 +4,52 @@
 
 ## 0.46.4 — A round of bug fixes in the commands, the agent's records and the answer page
 
-These fixes come from reading the whole project for bugs. Apart from the usual restart after an update, there is nothing for you to do. A few commands now refuse input they used to ignore; the items below say which.
+These fixes come from reading the whole project for bugs. Apart from the usual restart after an update, there is nothing for you to do. A few commands and files are now refused where they used to be accepted or ignored; the items below say which.
 
 ### Commands
 
-- `shikii tune` could choose a new wording without any evidence when more than about a thousand test rows differed between the wordings. It now compares them correctly.
+- `shikii tune` could pick a new wording without any evidence when more than about a thousand examples gave different results with the current and the new wording. It now compares them correctly.
 - `shikii tune` no longer throws away every saved answer of a `score` question as "not among the options". Before, it stopped with "0 truths".
 - The table of `shikii tune` now says "(as is)" for the current wording. Before, that cell was empty.
-- `shikii calibrate` shows the ranges and counts of its reliability table correctly when `--bins` is not 10. Before, it printed ranges such as `[0.1,0.1)` and rounded a count of 0.25 down to 0. A value exactly on the edge of a range is now counted in the right range.
+- `shikii calibrate` shows the ranges and counts of its reliability table correctly when `--bins` is not 10. Before, it printed ranges such as `[0.1,0.1)` and showed a weighted count such as 0.25 as 0. A value exactly on the edge of a range is now counted in the right range.
 - `shikii calibrate` says "not measured" when it has too few answers to run its cross-validation. Before, it printed stand-in numbers as if they had been measured.
-- `shikii calibrate` and `shikii check` now refuse an answer in the answers file that is not one of the question's options, and name the row. Before, `calibrate` counted it as a wrong answer and `check` used it as a label that matches nothing.
-- `shikii bias` no longer ends with "ok" when it could not ask a single row. `shikii drift` and `shikii bias` now refuse a window, a number of rows or a tolerance that cannot be measured, before they start. Before, they crashed or reported success.
+- `shikii calibrate` and `shikii check` now refuse a value in the file of correct answers that is not one of the question's options (a misspelling, for example), and name the row. Before, `calibrate` counted it as a wrong answer and `check` used it as a label that matches nothing. Spaces around such a value are ignored.
+- `shikii bias` no longer ends with "ok" when it could not ask a single row.
+- `shikii drift` and `shikii bias` now refuse a window, a number of rows, a number of permutations or a tolerance that cannot be measured (zero, negative or not a number), before they start. Before, they crashed, or reported success or a false warning.
+- The table of wrong answers that `shikii tune` hands to the AI that proposes wordings now shows weighted counts such as 0.5. Before, it showed them as 0.
 - `shikii status` without a spec path now reads the newest adopted version of a question. Before, it read the original file.
-- `shikii status`, `shikii check` and the answer page no longer stop on a calibration or a label saved without a hash, or on a temperature that is not a number. `shikii check` no longer prints "ok" for a question it has just reported as failing.
-- `shikii doctor` now says "calibrated" for a question that has a calibration.
+- `shikii status`, `shikii check` and the answer page no longer stop on a calibration or a label that has no hash of its question, for example one written by hand. `shikii check` no longer prints "ok" for a question it has just reported as failing.
+- A calibration with a temperature or a bias that is not a number or is infinite (`.nan`, `.inf`) was accepted by `shikii check`, and a decision then returned an answer that is not a number, or always 0.5, as "calibrated". `shikii check` and `shikii drift` now refuse it, and a decision does not use it.
+- `shikii doctor` now says "calibrated" for a question that has a calibration for its current wording.
 - `shikii import` now names the row and the rule when a weight is not a number, and reads a CSV whose header has a byte order mark and quotes, as Excel writes it. Before, it refused both by mistake.
-- `shikii new` no longer crashes on an empty input name, and no longer breaks the template when a name starts with a character that takes several bytes, such as a Japanese letter.
+- `shikii new` crashed on an empty input name. It now refuses it with "--input needs a name". It also no longer breaks the template when a name starts with a character that takes several bytes, such as a Japanese letter.
 - `doctor`, `up`, `serve` and `mcp` now refuse extra words instead of ignoring them. Before, `shikii up ./model.gguf` (a forgotten `--gguf`) downloaded the default 7.6 GB model.
-- After `--`, every remaining word is now a plain argument, so `shikii gc -- spec.yaml --apply` no longer applies `--apply`. `shikii up --port` now accepts only ports from 1 to 65529.
+- After `--`, every remaining word is now a plain argument, even one that starts with `--`, so `shikii gc -- spec.yaml --apply` no longer applies `--apply`. `shikii up --port` now accepts only ports from 1 to 65529, because the model server runs on the port 6 higher.
 - `--store ""`, for example from an empty variable, was read as the current folder, and `shikii gc --apply` then deleted the old records there. It is now refused.
 - A project in a folder whose name contains `[`, `]`, `*`, `?` or `\` is now listed correctly. Before, `shikii status` said "no records" and `shikii gc --apply` did nothing for it.
 - `shikii wiki verify` now finds the specs when you run it from a subfolder, and checks the remaining pages even when one of them fails.
-- Changing the state of a claim page now keeps the other values in its header as written, such as `1.10`, `007`, dates and quoted text.
-- A time with a time zone offset, such as `1970-01-01T05:00:00+09:00`, is now checked after it is converted to UTC. Before, `shikii wiki capture` saved a source with such a time, and `shikii reflect query` and `shikii wiki query` then stopped for the whole project.
+- Changing the state of a claim page now keeps the other values in its header as written, such as `1.10`, `007`, dates and quoted text, and writes an alias such as `*name` as the value it points to. Before, a page with such an alias could no longer be read after the change.
+- A time such as `1970-01-01T05:00:00+09:00`, which is before 1970 once converted to UTC, was accepted by `shikii wiki capture`; `shikii reflect query` and `shikii wiki query` without a word then stopped for the whole project. The year is now checked after the conversion to UTC, and such a time is refused.
 - A spec file with a second YAML document after a `---` line is now refused. Before, shikii read only the first document and deleted the rest when it saved the file.
-- The check of a spec now accepts placeholders with extra spaces, such as `{{  name }}`, and option ids that start with `!`.
-- `shikii hook install` and `shikii update` no longer crash when `settings.json` contains only `null`.
+- The check of a spec now accepts placeholders with extra spaces, such as `{{  name }}`. It now refuses a `choice` option id that starts with `!`: `!x` is how the answer "not x" is written, so such an option could never be recorded as an answer. If a spec has one, rename the option.
+- `shikii hook install` and `shikii update` crashed when `settings.json` contains only `null`. They now refuse it as "not an object" and leave the file as it is.
 
 ### The agent's hooks and records
 
-- The hooks no longer wait for the agent's whole time limit when a program that git started keeps running. Before, the answer of that request could be lost.
+- The hooks no longer wait for the agent's whole time limit when a program that git started keeps running. Before, the context the hook hands over and shikii's record of that request could be lost.
 - The guard no longer reads a changed file through a symbolic link to a file outside the repository, and a link to a named pipe no longer keeps the check at the end of an answer from finishing.
-- The lock files of a session that has expired are now removed together with its record.
-- Reading the earlier ratings of lessons no longer hangs on a named pipe, and ratings of one input made at the same time are counted the same way on every run.
-- Text that is not valid UTF-8 in what the agent sends is now refused, with the position of the first bad byte. Before, it was silently replaced by `�` and saved as an observation.
+- Reading the earlier ratings of lessons no longer hangs on a named pipe, and ratings made at the same time for the same input are now counted the same way on every run. Before, the totals could change from run to run.
+- Text that is not valid UTF-8 in what the agent sends is now refused, with the position of the first bad byte, also when it goes to `shikii_decide`, `shikii_label`, `shikii_tune` or the answer page. Before, it was silently replaced by `�` and saved as an observation.
 - A result that is inside its length limit is no longer refused for being too large when it contains many `<`, `>` or `&`.
-- The reason of a note is no longer refused at a length shorter than the documented limit, and a refused note no longer leaves the agent with a note it still owes.
-- Sending a finished event of an assignment again with the same content now gets the saved answer. Before, it was refused after the first answer had said it was complete.
+- A note's reason of 972 to 1000 bytes (or 971 bytes followed by spaces) was refused with a length the agent had not sent, and the refused note left the agent with a note it still owed. A work record adds 29 bytes of its own to the reason, so it now takes at most 971 bytes, says so before it saves anything, and no longer leaves a note owed.
+- Sending the report that an assignment is finished again with the same content now returns the saved reply. Before, it was refused after the first reply had said it was complete.
 - The reply to a record now cuts a very long reference instead of repeating it twice.
 - When a wiki page was edited outside shikii, a record that cites evidence now says so and points to `shikii wiki lint`. Before, it only said that the evidence was unavailable.
-- `forget` through MCP no longer refuses with "changed" when you give it two or more sessions that only had subagents.
+- `forget` through MCP sometimes refused with "changed", although nothing had changed, when it was given the ids of two or more subagents. It no longer does.
 
 ### The answer page
 
-- Keys no longer record answers by mistake. A shortcut with Ctrl, Cmd, Alt or Shift (such as Cmd+2 to switch tabs), a key held down, and a number beyond the last answer were taken as answers or as "skip".
+- Keys no longer record answers by mistake. Before, a shortcut with Ctrl, Cmd or Alt (such as Cmd+2 to switch tabs), Shift+Enter, a key held down, and a number beyond the last answer were taken as answers or as "skip". They are now ignored.
 - The notice after an answer shows the name on the button instead of an internal id.
 - The knowledge list is no longer empty when the scene chosen last time no longer exists.
 - In the form for writing a new wording, an answer's description written with the full-width colon (U+FF1A) is now kept.

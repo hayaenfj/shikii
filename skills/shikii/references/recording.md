@@ -687,6 +687,11 @@ Edited pages return current `procedure_reviews` even without prior outcomes.
 Read the saved page, then use the returned ref for any maintenance review; a
 key from before the edit is stale.
 
+A note's `change_reason` sent through `work record` takes at most 971 bytes: the
+work record adds a 29-byte mark of its own, and the wiki's limit of 1000 bytes
+applies to the total. A longer reason is refused before anything is saved, so
+no note is left owed; send it again shortened with the same receipt.
+
 The recorded revision is checked atomically. Other sections, citations and relationships remain. A stale revision requires reading and reconciling the current article, using the same receipt for an additional lookup when possible; it never becomes permission to overwrite. Use the existing patch/ingest operations for structural changes such as replacements, related links or watched-file baselines. Keep current body limits and provenance requirements.
 
 ## Reflect without rebuilding identifiers
