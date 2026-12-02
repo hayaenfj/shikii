@@ -24,12 +24,13 @@
   function onKey(ev) {
     // Only works on the first card of the Answer screen (so it does not press other buttons in Knowledge or AI status; audit R2). Does not interfere while in an input field or on a button
     if (page !== 'answer') return;
-    // A key with a modifier is the browser's or the system's (Cmd+2 / Ctrl+1 switch tabs, Cmd+S saves, Alt+→ goes forward), Shift+Enter is not Enter, and a held key repeats:
+    // A key with a modifier is the browser's or the system's (Cmd+2 / Ctrl+1 switch tabs, Cmd+S saves, Alt+→ goes forward), and a held key repeats:
     // each repeat would answer the next card with the AI's guess. None of them is an answer
-    if (ev.repeat || ev.isComposing || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
+    if (ev.repeat || ev.isComposing || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (ev.target?.closest?.('input, select, textarea, button, a, summary, [contenteditable="true"]')) return;
     const first = document.querySelector('.item'); if (!first) return;
     if (/^[1-9]$/.test(ev.key)) { const b = first.querySelectorAll('.btns button.answer-choice')[Number(ev.key) - 1]; if (b) { ev.preventDefault(); b.click(); } }
+    else if (ev.shiftKey) return; // Shift+Enter and Shift+→ are not answers; a digit typed with Shift (AZERTY) is the digit, so the digits come first
     else if (ev.key === 'Enter') { const b = first.querySelector('.btns button.top'); if (b) { ev.preventDefault(); b.click(); } }
     else if (ev.key === 'ArrowRight' || ev.key === 's') { const b = first.querySelector('.btns button.skip'); if (b) { ev.preventDefault(); b.click(); } }
   }

@@ -23,7 +23,10 @@
   let barQuestion = $derived(onAnswer && heading !== question ? question : '');
 
   const name = c => loc(c.labels, c.label);
-  const choiceOf = truth => it.choices.find(c => c.truth === truth) || { label: truth };
+  const pick = (choices, truth) => choices.find(c => c.truth === truth) || { label: truth };
+  const choiceOf = truth => pick(it.choices, truth);
+  // What an answer is called for a person: the name on its button, and "not B" for the partial answer "!b"
+  const answerText = (choices, truth) => truth.startsWith('!') ? t('notThat')(name(pick(choices, truth.slice(1)))) : name(pick(choices, truth));
   // Who gave the truth (allowlist): only sources a person answers through are "your answer"; an agent's (mcp) and the outcome's are named; any other source is just "truth"
   const truthWho = { ui: 'yourAnswer', ask: 'yourAnswer', manual: 'yourAnswer', audit: 'yourAnswer', file: 'yourAnswer', replay: 'yourAnswer', mcp: 'agentAnswer', outcome: 'resultAnswer' };
   const truthKey = source => Object.hasOwn(truthWho, source) ? truthWho[source] : 'truthAnswer';
@@ -65,7 +68,7 @@
         if (targetItem.waits_for_person !== false) targetSpec.waiting_for_person = Math.max(0, (targetSpec.waiting_for_person || 1) - 1); // also decrease "remaining" and the marker at the top (audit 0.9.1 low-to-medium-4)
       }
       if (res.calibrated) { toast(t('calibratedToast') + '\n' + (res.calibration || '').split('\n').slice(-2).join('\n'), 8000); }
-      else { toast(t('done')(name(targetItem.choices.find(c => c.truth === res.truth) || { label: res.truth }))); } // the name on the button, not the id (from the card that was answered: `it` is the next card, or none, by now)
+      else { toast(t('done')(answerText(targetItem.choices, res.truth || ''))); } // the name on the button, not the id (from the card that was answered: `it` is the next card, or none, by now)
       if (targetItem.truth || targetItem.review || res.calibrated) await load();
     } catch (e) { toast(t('error')(e.message)); }
     finally { busy = false; }

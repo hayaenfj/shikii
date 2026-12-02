@@ -211,7 +211,7 @@ export async function checkWording(target) {
 
 // A notice (saved, answered, an error) has to reach a screen reader: a live region that is always on the page carries the text while it is shown (the visible
 // box is display:none when it is not shown, and a region that is hidden when its text changes is not read), and is empty again after, so the same words said twice are read twice.
-export function checkToastIsAnnounced(target) {
+export async function checkToastIsAnnounced(target) {
   toastState.shown = false; // an earlier check may have left its notice showing
   const app = mount(Toast, { target }); flushSync();
   const region = () => target.querySelector('[role="status"][aria-live="polite"]');
@@ -221,9 +221,18 @@ export function checkToastIsAnnounced(target) {
   const visibleOnce = target.querySelector('#toast')?.getAttribute('aria-hidden') === 'true' && target.querySelector('#toast')?.textContent === 'Saved the wording';
   toastState.shown = false; flushSync();
   const after = region()?.textContent === '';
+  // the same words twice in a row are two notices: a reader says what is added to the region, so the second one has to be added again
+  const added = [];
+  const watch = new window.MutationObserver(list => list.forEach(m => m.addedNodes.forEach(n => added.push(n.textContent))));
+  watch.observe(region(), { childList: true, subtree: true });
+  toast('Same words', 60000); flushSync(); await new Promise(r => setTimeout(r, 0));
+  toast('Same words', 60000); flushSync(); await new Promise(r => setTimeout(r, 0));
+  watch.disconnect();
+  const twice = added.filter(x => x === 'Same words').length === 2;
+  toastState.shown = false; flushSync();
   unmount(app);
-  const ok = before && announced && visibleOnce && after;
-  console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (a notice is in a live region: empty before=' + before + ', announced=' + announced + ', the visible copy is hidden from the reader=' + visibleOnce + ', empty after=' + after + ')');
+  const ok = before && announced && visibleOnce && after && twice;
+  console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (a notice is in a live region: empty before=' + before + ', announced=' + announced + ', the visible copy is hidden from the reader=' + visibleOnce + ', empty after=' + after + ', the same words twice are announced twice=' + twice + ')');
   return ok;
 }
 
@@ -413,9 +422,16 @@ export async function checkAnswerKeysLeaveWhatIsNotAnAnswer(target) {
   const fold = target.querySelector('.item details'); if (fold) fold.open = true; flushSync();
   press('4'); press('9'); await settle();
   const noFourth = calls.length === 0 && skipped.size === 0;
+  // "not B" (the button of the opened guess fold) is told by its name, not by its id ("!b")
+  target.querySelector('.item .partial-answer')?.click(); await settle();
+  const partialNotice = !!toastState.msg && !toastState.msg.includes('!b') && toastState.msg.includes('B');
+  calls.length = 0;
+  // a keyboard that types digits with Shift (AZERTY: Shift+& is "1") still answers: Shift only keeps Enter, the arrow and "s" from being answers
+  press('1', { shiftKey: true }); await settle();
+  const shiftedDigit = calls.length === 1 && calls[0].truth === 'a';
   unmount(app); globalThis.fetch = realFetch; data.state = state; Object.assign(ui, saved); skipped.clear();
-  const ok = modifiersIgnored && heldOnce && noFourth && toastNamesTheAnswer;
-  console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (Answer keys: a key with a modifier is left to the browser=' + modifiersIgnored + ' ' + swallowed.join(',') + ', a held Enter answers one card=' + heldOnce + ', a digit past the last answer presses nothing=' + noFourth + ', the notice names the answer by its label=' + toastNamesTheAnswer + ' ' + toastState.msg + ' ' + JSON.stringify(calls) + ')');
+  const ok = modifiersIgnored && heldOnce && noFourth && toastNamesTheAnswer && shiftedDigit && partialNotice;
+  console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (Answer keys: a key with a modifier is left to the browser=' + modifiersIgnored + ' ' + swallowed.join(',') + ', a held Enter answers one card=' + heldOnce + ', a digit past the last answer presses nothing=' + noFourth + ', the notice names the answer by its label=' + toastNamesTheAnswer + ', a digit typed with Shift answers=' + shiftedDigit + ', the notice of not-B has no id=' + partialNotice + ' ' + toastState.msg + ' ' + JSON.stringify(calls) + ')');
   return ok;
 }
 
