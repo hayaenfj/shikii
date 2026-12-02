@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,15 +16,24 @@ func (s *server) handleArticle(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 128<<10)
 	var change notebook.Change
-	d := json.NewDecoder(r.Body)
+	data, err := io.ReadAll(r.Body)
+	var limit *http.MaxBytesError
+	if errors.As(err, &limit) {
+		writeErr(w, 413, errors.New("article request exceeds 128 KiB"))
+		return
+	}
+	if err != nil {
+		writeErr(w, 400, errors.New("invalid article request"))
+		return
+	}
+	if err := notUTF8(data); err != nil { // as the other readers of a JSON body: a byte that is not UTF-8 is not saved as U+FFFD
+		writeErr(w, 400, err)
+		return
+	}
+	d := json.NewDecoder(bytes.NewReader(data))
 	d.DisallowUnknownFields()
 	if err := d.Decode(&change); err != nil {
-		var limit *http.MaxBytesError
-		if errors.As(err, &limit) {
-			writeErr(w, 413, errors.New("article request exceeds 128 KiB"))
-		} else {
-			writeErr(w, 400, errors.New("invalid article request"))
-		}
+		writeErr(w, 400, errors.New("invalid article request"))
 		return
 	}
 	var extra any

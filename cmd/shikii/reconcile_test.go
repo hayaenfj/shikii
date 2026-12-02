@@ -149,3 +149,17 @@ func TestCollectiveReconcileExplainsConflicts(t *testing.T) {
 		t.Fatal("conflict reporting must not change knowledge")
 	}
 }
+
+// The page's article entry read its body with a decoder of its own and kept "caf\xe9" as "caf\ufffd" (a 200 and a saved article): it refuses a body
+// that is not valid UTF-8 as the other readers of a JSON body do.
+func TestTheArticleEntryRefusesABodyThatIsNotValidUTF8(t *testing.T) {
+	b, _ := loopBook(t)
+	s := &server{o: serveOpts{storeDir: b.Root, projectScope: b.Scope}}
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/v1/wiki/article", strings.NewReader("{\"action\":\"edit\",\"body\":\"caf\xe9 raw\"}"))
+	req.Header.Set("Content-Type", "application/json")
+	s.handleArticle(w, req)
+	if w.Code != 400 || !strings.Contains(w.Body.String(), "UTF-8") {
+		t.Fatalf("a body with a byte that is not UTF-8 must be refused as such: %d %s", w.Code, w.Body.String())
+	}
+}
