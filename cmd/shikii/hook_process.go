@@ -43,6 +43,7 @@ func treeStateWithScope(cwd string) (hash, listing string, listed bool, project,
 	dir := cwd
 	run := func(env []string, args ...string) (string, bool) {
 		cmd := exec.CommandContext(ctx, "git", args...)
+		cmd.WaitDelay = hookGitWaitDelay
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), env...)
 		var out bytes.Buffer
@@ -88,19 +89,16 @@ func treeStateWithScope(cwd string) (hash, listing string, listed bool, project,
 	// `rm --cached` of the records and no `write-tree` is needed). It is read to the end, also past the part kept (a huge repo is
 	// not read into memory and then thrown away: only the first listingMax bytes are kept).
 	ls := exec.CommandContext(ctx, "git", "ls-files", "--stage", "--full-name", "--", ".", ":(exclude).shikii")
+	ls.WaitDelay = hookGitWaitDelay
 	ls.Dir = dir
 	// GIT_LITERAL_PATHSPECS=1 (some tools export it) would read `:(exclude).shikii` as the name of a file and let the records in, and
 	// GIT_ICASE_PATHSPECS=1 would leave out a folder that differs from it only in case
 	ls.Env = append(append(os.Environ(), env...), "GIT_LITERAL_PATHSPECS=0", "GIT_ICASE_PATHSPECS=0")
 	ls.Stderr = io.Discard
-	pipe, err := ls.StdoutPipe()
-	if err != nil || ls.Start() != nil {
-		return "", "", false, project, scope
-	}
 	sum := sha256.New()
 	kept := &headWriter{max: listingMax + 1}
-	_, rerr := io.Copy(io.MultiWriter(sum, kept), pipe)
-	if werr := ls.Wait(); rerr != nil || werr != nil {
+	ls.Stdout = io.MultiWriter(sum, kept) // a writer, not StdoutPipe: then Run reads to the end and WaitDelay can close the pipe a child of git holds
+	if ls.Run() != nil {
 		return "", "", false, project, scope // a listing cut short is another tree's hash: unknown, as for every other failed step
 	}
 	hash = treeHashPrefix + hex.EncodeToString(sum.Sum(nil))[:16]
@@ -133,6 +131,7 @@ func (w *headWriter) Write(p []byte) (int, error) {
 // as they are removed right after. ok is false when git fails (the listing is then unknown, as for the other steps).
 func addTrackedIgnored(ctx context.Context, top string, env []string) bool {
 	ls := exec.CommandContext(ctx, "git", "ls-files", "-z", "--cached", "--ignored", "--exclude-standard")
+	ls.WaitDelay = hookGitWaitDelay
 	ls.Dir = top
 	ls.Stderr = io.Discard
 	out, err := ls.Output()
@@ -154,12 +153,17 @@ func addTrackedIgnored(ctx context.Context, top string, env []string) bool {
 		return true
 	}
 	add := exec.CommandContext(ctx, "git", "update-index", "--add", "-z", "--stdin")
+	add.WaitDelay = hookGitWaitDelay
 	add.Dir = top
 	add.Env = append(os.Environ(), env...)
 	add.Stdin = &paths
 	add.Stdout, add.Stderr = io.Discard, io.Discard
 	return add.Run() == nil
 }
+
+// hookGitWaitDelay is how long a git command of the hook waits for its output pipes once its context has ended and git is killed. What git
+// started (an fsmonitor hook, a clean filter) can outlive it and hold the pipes, and without a delay Run waits for the child to end.
+const hookGitWaitDelay = 200 * time.Millisecond
 
 func hookLog(msg string) { hookLogWithin(msg, hookLogLineMax) }
 

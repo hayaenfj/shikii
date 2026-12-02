@@ -177,6 +177,7 @@ func askPlace(ctx context.Context, dir, base string) (place gitPlace, found, ans
 	// --verify -q HEAD goes last: with a commit the answer is a fourth line and git exits 0; before the first commit git prints the
 	// three lines before it, says nothing and exits 1; outside a working tree it prints nothing and exits 128.
 	cmd := exec.CommandContext(ctx, "git", "rev-parse", "--show-toplevel", "--git-path", "objects", "--git-path", "info/exclude", "--verify", "-q", "HEAD")
+	cmd.WaitDelay = hookGitWaitDelay
 	cmd.Dir = dir
 	var out bytes.Buffer
 	cmd.Stdout = &out
@@ -247,6 +248,7 @@ func physicalFolder(dir string) string {
 func placeApart(ctx context.Context, dir, base string) (gitPlace, bool) {
 	ask := func(args ...string) (string, bool) {
 		cmd := exec.CommandContext(ctx, "git", append([]string{"rev-parse"}, args...)...)
+		cmd.WaitDelay = hookGitWaitDelay
 		cmd.Dir = dir
 		cmd.Stderr = io.Discard
 		out, err := cmd.Output()

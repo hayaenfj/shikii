@@ -31,6 +31,7 @@ func gitRun(ctx context.Context, dir string, args ...string) (string, bool) {
 // git that did not start.
 func gitRunAnswered(ctx context.Context, dir string, args ...string) (out string, ok, answered bool) {
 	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.WaitDelay = hookGitWaitDelay
 	cmd.Dir = dir
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
