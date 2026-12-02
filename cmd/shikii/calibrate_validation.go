@@ -6,9 +6,11 @@ import (
 )
 
 // crossValidatePlatt fits Platt with k folds and sums precision@act, Brier and the share of "no" below ask on the held-out folds.
-func crossValidatePlatt(sp *spec.Spec, samples []calib.Sample, k int) (precision, brier, discard float64) {
+// measured=false when it could not run (fewer truths than folds, or no fold whose training part has both answers): the values are then the stand-ins
+// 0, 1, 0 that keep platt from being chosen, not measurements, and are not to be printed as such.
+func crossValidatePlatt(sp *spec.Spec, samples []calib.Sample, k int) (precision, brier, discard float64, measured bool) {
 	if k < 2 || len(samples) < k {
-		return 0, 1, 0
+		return 0, 1, 0, false
 	}
 	var probs []float64
 	var truths []bool
@@ -33,9 +35,9 @@ func crossValidatePlatt(sp *spec.Spec, samples []calib.Sample, k int) (precision
 		}
 	}
 	if len(probs) == 0 {
-		return 0, 1, 0
+		return 0, 1, 0, false
 	}
-	return precisionAt(sp.Thresholds.Act, probs, truths, weights), calib.Brier(probs, truths, weights), precisionBelow(sp.Thresholds.Ask, probs, truths, weights)
+	return precisionAt(sp.Thresholds.Act, probs, truths, weights), calib.Brier(probs, truths, weights), precisionBelow(sp.Thresholds.Ask, probs, truths, weights), true
 }
 
 // precisionBelow is the weighted share of "no" among the probabilities below th (the discard band). 0 when none is below: a band

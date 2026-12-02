@@ -91,12 +91,18 @@ func calibrateNoul(sp *spec.Spec, labels []store.Label, bins int, reports ...io.
 	// For models whose raw probabilities are already calibrated (Jev, Kev's noul, etc.), platt does not improve, so choose identity.
 	rawPrec := precisionAt(sp.Thresholds.Act, rawProbs, truths, weights)
 	rawBrier := calib.Brier(rawProbs, truths, weights)
-	cvPrec, cvBrier, cvDiscard := crossValidatePlatt(sp, samples, 5)
-	fmt.Fprintf(stdout, "platt 5-fold CV: precision@act=%.3f brier=%.4f (raw: precision@act=%.3f brier=%.4f)\n", cvPrec, cvBrier, rawPrec, rawBrier)
+	cvPrec, cvBrier, cvDiscard, cvMeasured := crossValidatePlatt(sp, samples, 5)
+	cvBrierText, cvDiscardText := fmt.Sprintf("%.4f", cvBrier), fmt.Sprintf("%.3f", cvDiscard)
+	if cvMeasured {
+		fmt.Fprintf(stdout, "platt 5-fold CV: precision@act=%.3f brier=%.4f (raw: precision@act=%.3f brier=%.4f)\n", cvPrec, cvBrier, rawPrec, rawBrier)
+	} else {
+		cvBrierText, cvDiscardText = "not measured", "not measured"
+		fmt.Fprintf(stdout, "platt 5-fold CV: not measured (it needs at least 5 truths and both answers in the training part of a fold) (raw: precision@act=%.3f brier=%.4f)\n", rawPrec, rawBrier)
+	}
 	// the confident "no" side (p < ask): the share of real "no" among those. A question answered "yes" nine times in ten can rank well and
 	// still put many "yes" below ask, so a "this looks wrong" notice is only given when this share reaches act too (hookDecide, 0.10)
 	rawDiscard := precisionBelow(sp.Thresholds.Ask, rawProbs, truths, weights)
-	fmt.Fprintf(stdout, "discard (p < ask): share of \"no\" raw=%.3f platt CV=%.3f\n", rawDiscard, cvDiscard)
+	fmt.Fprintf(stdout, "discard (p < ask): share of \"no\" raw=%.3f platt CV=%s\n", rawDiscard, cvDiscardText)
 	identityOK, plattOK := rawPrec >= sp.Thresholds.Act, cvPrec >= sp.Thresholds.Act
 	identity := spec.Calibration{Method: "identity", PrecisionAt: rawPrec, PrecisionAtDiscard: rawDiscard, Brier: rawBrier, ECE: calib.ECE(rawProbs, truths, weights, bins)}
 	// The Brier written to the spec is the CV value (in-sample is optimistic and too lenient as a baseline for drift; audit C6)
@@ -107,13 +113,17 @@ func calibrateNoul(sp *spec.Spec, labels []store.Label, bins int, reports ...io.
 		fmt.Fprintf(stdout, "choose platt: both satisfy act; CV brier %.4f < raw %.4f\n", cvBrier, rawBrier)
 		return platt, true, nil
 	case identityOK:
-		fmt.Fprintf(stdout, "choose identity: raw precision at act %.3f >= act and platt does not improve brier (CV %.4f vs raw %.4f)\n", rawPrec, cvBrier, rawBrier)
+		fmt.Fprintf(stdout, "choose identity: raw precision at act %.3f >= act and platt does not improve brier (CV %s vs raw %.4f)\n", rawPrec, cvBrierText, rawBrier)
 		return identity, true, nil
 	case plattOK:
 		fmt.Fprintf(stdout, "choose platt: CV precision at act %.3f >= act (raw was %.3f)\n", cvPrec, rawPrec)
 		return platt, true, nil
 	default:
-		fmt.Fprintf(stdout, "WARNING: neither raw (%.3f) nor platt-calibrated (CV %.3f) precision at act reaches thresholds.act (%.2f): act must not be allowed for this model.\n", rawPrec, cvPrec, sp.Thresholds.Act)
+		cvPrecText := fmt.Sprintf("%.3f", cvPrec)
+		if !cvMeasured {
+			cvPrecText = "not measured"
+		}
+		fmt.Fprintf(stdout, "WARNING: neither raw (%.3f) nor platt-calibrated (CV %s) precision at act reaches thresholds.act (%.2f): act must not be allowed for this model.\n", rawPrec, cvPrecText, sp.Thresholds.Act)
 		return platt, false, nil
 	}
 }
