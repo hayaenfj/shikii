@@ -253,6 +253,7 @@ func pruneSessionRecord(root *os.Root, name string) {
 		return
 	}
 	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+	gone := true // nothing of the session is alive after this: its record was removed (or was not there) and no cache of it is newer than the time to live
 	f, err := rootfile.OpenNoFollow(root, name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err == nil {
 		info, statErr := f.Stat()
@@ -314,8 +315,31 @@ func pruneSessionRecord(root *os.Root, name string) {
 		}
 		info, err = f.Stat()
 		_ = f.Close()
-		if err == nil && info.Mode().IsRegular() && time.Since(info.ModTime()) > hookSessionTTL {
-			_ = root.Remove(cache)
+		if err == nil && info.Mode().IsRegular() {
+			if time.Since(info.ModTime()) > hookSessionTTL {
+				_ = root.Remove(cache)
+			} else {
+				gone = false
+			}
 		}
 	}
+	if gone {
+		dropSessionLocks(root, name)
+	}
+}
+
+// dropSessionLocks removes the three lock files of a session that is gone (<name>.lock, which the caller holds, and the work and planning
+// locks, only when nobody holds them). They were left for good: each session ever seen kept up to three empty files.
+func dropSessionLocks(root *os.Root, name string) {
+	for _, suffix := range []string{".work.lock", ".planning.lock"} {
+		f, err := rootfile.OpenNoFollow(root, name+suffix, os.O_RDWR|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+		if err != nil {
+			continue
+		}
+		if info, err := f.Stat(); err == nil && info.Mode().IsRegular() && syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil {
+			_ = root.Remove(name + suffix)
+		}
+		_ = f.Close()
+	}
+	_ = root.Remove(name + ".lock")
 }
