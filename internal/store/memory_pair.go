@@ -2,10 +2,14 @@ package store
 
 import (
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
+
+	"github.com/hayaenfj/shikii/internal/rootfile"
 )
 
 // PairKey is the key of PairEffects: the quote's key and the door it came through.
@@ -47,8 +51,19 @@ func (e *PairEffect) add(result string) bool {
 // eachAssessment calls fn for every assessment of this project that can be read. It never fails: a file that cannot be read or
 // is too large is skipped, so a broken assessment never changes what is delivered.
 func (s Store) eachAssessment(scope string, fn func(MemoryAssessment)) {
-	dir := s.recordPath("memory-reviews", "", scope)
-	entries, err := os.ReadDir(dir)
+	// Read the way MemoryAssessments reads the same folder: from a Root (no link on the way), a name that is a link is not followed, and
+	// the file is opened without waiting (a named pipe would wait for a writer for ever) and read only if it is an ordinary file, at most 32 KiB
+	root, _, err := s.parentRoot(filepath.Join(s.recordPath("memory-reviews", "", scope), "entry"), false)
+	if err != nil {
+		return
+	}
+	defer root.Close()
+	folder, err := rootfile.OpenNoFollow(root, ".", os.O_RDONLY, 0)
+	if err != nil {
+		return
+	}
+	entries, err := folder.ReadDir(-1)
+	folder.Close()
 	if err != nil {
 		return
 	}
@@ -56,7 +71,17 @@ func (s Store) eachAssessment(scope string, fn func(MemoryAssessment)) {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		f, err := rootfile.OpenNoFollow(root, e.Name(), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+		if err != nil {
+			continue
+		}
+		info, err := f.Stat()
+		if err != nil || !info.Mode().IsRegular() {
+			f.Close()
+			continue
+		}
+		data, err := io.ReadAll(io.LimitReader(f, (32<<10)+1))
+		f.Close()
 		if err != nil || len(data) > 32<<10 {
 			continue
 		}

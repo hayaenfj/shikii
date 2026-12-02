@@ -69,7 +69,14 @@ func ReviewQuality(reviews map[string]Review, labels map[string]Label) ReviewSta
 		}
 	}
 	// the newest check first: of several scores of the same text, the one checked last counts
-	sort.Slice(ordered, func(i, j int) bool { return labels[ordered[i].TraceID].At.After(labels[ordered[j].TraceID].At) })
+	// (two checks of the same time are told apart by the trace id: the order of a map would give another result from run to run)
+	sort.Slice(ordered, func(i, j int) bool {
+		a, b := labels[ordered[i].TraceID].At, labels[ordered[j].TraceID].At
+		if !a.Equal(b) {
+			return a.After(b)
+		}
+		return ordered[i].TraceID < ordered[j].TraceID
+	})
 	seen := map[string]bool{}
 	for _, r := range ordered {
 		l, ok := labels[r.TraceID]
