@@ -12,6 +12,15 @@ test('resolveLang: saved → navigator → fallback, unknown languages fall to e
   assert.equal(resolveLang(null, undefined), fallback);
 });
 
+test('resolveLang and translate: a name from Object.prototype is not a language', () => {
+  // a saved value left over in localStorage ("constructor") was taken for a language, and new Date().toLocaleString('constructor') throws
+  for (const name of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) {
+    assert.equal(resolveLang(name, ''), fallback, name);
+    assert.equal(resolveLang(name, 'ja-JP'), fallback, name);
+    assert.equal(translate(name, 'gotIt'), locales.en.gotIt, name);
+  }
+});
+
 test('translate: a key missing in one language comes from en, a key missing everywhere is returned as is', () => {
   assert.equal(translate('ja', 'gotIt'), locales.ja.gotIt);
   const probe = { ...locales.en, onlyEn: 'only in en' };

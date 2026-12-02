@@ -11,12 +11,12 @@ export const fallback = 'en';
 // Saved value → the first 2 letters of the browser's language → fallback. A language with no dictionary falls back
 export function resolveLang(saved, navigatorLanguage) {
   const cand = saved || (navigatorLanguage || fallback).slice(0, 2);
-  return locales[cand] ? cand : fallback;
+  return Object.hasOwn(locales, cand) ? cand : fallback; // not locales[cand]: 'constructor' and '__proto__' are on every object
 }
 
 // Key → text (or a function that returns text). If the language lacks it, from the fallback dictionary. If nowhere, the key itself (so the page is never blank)
 export function translate(lang, key) {
-  const d = locales[lang] || locales[fallback];
+  const d = Object.hasOwn(locales, lang) ? locales[lang] : locales[fallback];
   if (key in d) return d[key];
   if (key in locales[fallback]) return locales[fallback][key];
   return key;

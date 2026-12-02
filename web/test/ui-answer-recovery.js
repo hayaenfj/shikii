@@ -38,7 +38,7 @@ export async function checkAnswerTargetLifetime(target) {
               const correctCounts = data.state.specs.every((sp, j) => sp.labels === (j <= i ? 1 : 0) && sp.unlabeled === (j <= i ? 0 : 1) && sp.waiting_for_person === (j <= i ? 0 : 1));
               const next = i + 1 < ids.length;
               const screen = next ? target.querySelector('.item')?.textContent.includes(ids[i + 1]) && target.querySelector('[data-answer-left]')?.textContent.includes('1') : !!target.querySelector('[data-answer-empty]') && !target.querySelector('.item') && !target.querySelector('[data-answer-left]') && !target.querySelector('[data-page="answer"] .badge');
-              const message = calibrated ? toastState.msg.startsWith(t('calibratedToast')) : toastState.msg === t('done')('yes');
+              const message = calibrated ? toastState.msg.startsWith(t('calibratedToast')) : toastState.msg === t('done')('Yes');
               results.push(correctCounts && screen && message && calls.length === i + 1 && calls[i].spec === ids[i] && calls[i].trace_id === 'synthetic-' + ids[i] && (!calibrated || statusReads > i + 1));
             }
           } finally { if (app) unmount(app); }

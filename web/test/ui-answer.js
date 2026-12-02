@@ -338,6 +338,44 @@ export async function checkAnswerKeys(target) {
 }
 
 
+// The keys must not take over what the browser does with a modifier (Cmd+2 / Ctrl+1 switch tabs, Cmd+S saves the page, Alt+→ goes forward in the history,
+// Shift+Enter and Ctrl+Enter are not "Enter"), must not repeat while a key is held (each repeat would answer the next card with the AI's guess), and
+// the digits are the numbered answers only: a 4th key on a card with 3 answers pressed "skip", and with the guess fold open the unnumbered "not b" button.
+// What it must not send is checked on cards that would take the key: nothing is sent, nothing is skipped, the key is not swallowed (defaultPrevented stays false).
+export async function checkAnswerKeysLeaveWhatIsNotAnAnswer(target) {
+  const realFetch = globalThis.fetch, state = data.state, saved = { ...ui };
+  const calls = [];
+  const choiceItem = id => ({ trace_id: id, at: '2026-10-22T00:00:00Z', band: 'ask', top: 'b', p: 0.6, model: 'm', answerable: true, waits_for_person: true, inputs: { message: 'CHOICE-' + id }, choices: [{ truth: 'a', label: 'A' }, { truth: 'b', label: 'B' }, { truth: 'c', label: 'C' }] });
+  const spec = (id, type, n) => ({ id, type, titles: {}, questions: { ja: id }, keys: [], min_n: 50, records: n, labels: 0, unlabeled: n, waiting_for_person: n, person_answers: true });
+  const specs = [spec('prompt-kind', 'choice', 3)], queue = { 'prompt-kind': [choiceItem('c1'), choiceItem('c2'), choiceItem('c3')] };
+  globalThis.fetch = async (url, opts) => { if (opts?.body) calls.push(JSON.parse(opts.body)); return { ok: true, json: async () => url === 'v1/status' ? { specs } : url.startsWith('v1/queue') ? { items: queue[new URLSearchParams(url.split('?')[1]).get('spec')] || [] } : opts?.body ? { truth: JSON.parse(opts.body).truth } : {} }; };
+  const settle = async () => { await new Promise(r => setTimeout(r, 0)); flushSync(); };
+  const press = (k, init = {}) => { const ev = new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }); document.body.dispatchEvent(ev); flushSync(); return ev.defaultPrevented; };
+  data.state = null; Object.assign(ui, { page: 'answer', tab: '', done: false, pinned: '', showHelp: false }); skipped.clear();
+  const app = mount(App, { target }); await settle(); await settle();
+  const swallowed = [];
+  for (const [k, init] of [['s', { metaKey: true }], ['s', { ctrlKey: true }], ['ArrowRight', { altKey: true }], ['1', { ctrlKey: true }], ['2', { metaKey: true }], ['Enter', { ctrlKey: true }], ['Enter', { shiftKey: true }]]) {
+    if (press(k, init)) swallowed.push((init.metaKey ? 'Cmd+' : init.ctrlKey ? 'Ctrl+' : init.altKey ? 'Alt+' : 'Shift+') + k);
+  }
+  await settle();
+  const modifiersIgnored = calls.length === 0 && skipped.size === 0 && swallowed.length === 0;
+  // a key held down: only the first press counts
+  press('Enter'); press('Enter', { repeat: true }); press('Enter', { repeat: true }); await settle();
+  const heldOnce = calls.length === 1 && calls[0].trace_id === 'c1';
+  // the notice names the answer as its button does ("B"), not its id ("b")
+  const toastNamesTheAnswer = /(^|\W)B$/.test(toastState.msg) && !/\bb$/.test(toastState.msg);
+  calls.length = 0;
+  // 3 answers: the 4th digit presses nothing (the 4th button is "skip"), also with the guess fold open (then the 4th is the unnumbered "not b")
+  const fold = target.querySelector('.item details'); if (fold) fold.open = true; flushSync();
+  press('4'); press('9'); await settle();
+  const noFourth = calls.length === 0 && skipped.size === 0;
+  unmount(app); globalThis.fetch = realFetch; data.state = state; Object.assign(ui, saved); skipped.clear();
+  const ok = modifiersIgnored && heldOnce && noFourth && toastNamesTheAnswer;
+  console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (Answer keys: a key with a modifier is left to the browser=' + modifiersIgnored + ' ' + swallowed.join(',') + ', a held Enter answers one card=' + heldOnce + ', a digit past the last answer presses nothing=' + noFourth + ', the notice names the answer by its label=' + toastNamesTheAnswer + ' ' + toastState.msg + ' ' + JSON.stringify(calls) + ')');
+  return ok;
+}
+
+
 // Audit 0.9.2 ui test hole 2: what the wording box on the Answer screen sends. "Keep it" → review keep:true, "undo" → keep:false, "same meaning" → adopt meaning_same:true,
 // "different" → adopt meaning_same:false with the note; every one with the latest run's id. Also (low-4) the fold's names match the box's ("wording until now / from now on" after the AI switched)
 export async function checkWordingAskSends(target) {

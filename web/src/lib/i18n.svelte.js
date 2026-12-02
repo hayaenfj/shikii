@@ -6,7 +6,7 @@ import { read, write } from './prefs.js';
 export const i18n = $state({ lang: resolveLang(read('shikii.lang'), typeof navigator !== 'undefined' ? navigator.language : '') });
 
 export function setLang(code) {
-  if (!locales[code]) return;
+  if (!Object.hasOwn(locales, code)) return;
   i18n.lang = code;
   write('shikii.lang', code);
 }

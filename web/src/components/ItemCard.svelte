@@ -1,6 +1,6 @@
 <script>
   // One card: the text, the answer buttons (numbered), "not …" (partial truth !top), skip, and "ask the AI again" (redo). On an answered card, another button changes the answer (the newest answer is used).
-  // Key handling (App.svelte) presses .btns button on the first .item card, so do not change the classes here (top = the AI's guess for Enter, skip)
+  // Key handling (App.svelte) presses .btns button.answer-choice (the digits, in order) and .top (the AI's guess for Enter) and .skip on the first .item card, so do not change the classes here
   // On the Answer screen (question passed; 0.9.2): a short title on top and the question once, above the buttons. The AI's guess, "same as the AI" and "ask the AI again"
   // stay in the fold "see the AI's guess" until the person opens it, and the answer buttons look the same before that (the person is not pulled toward the AI).
   // On the AI page (no question) the guess is shown as before, because there a person reviews what the AI did.
@@ -65,7 +65,7 @@
         if (targetItem.waits_for_person !== false) targetSpec.waiting_for_person = Math.max(0, (targetSpec.waiting_for_person || 1) - 1); // also decrease "remaining" and the marker at the top (audit 0.9.1 low-to-medium-4)
       }
       if (res.calibrated) { toast(t('calibratedToast') + '\n' + (res.calibration || '').split('\n').slice(-2).join('\n'), 8000); }
-      else { toast(t('done')(res.truth)); }
+      else { toast(t('done')(name(targetItem.choices.find(c => c.truth === res.truth) || { label: res.truth }))); } // the name on the button, not the id (from the card that was answered: `it` is the next card, or none, by now)
       if (targetItem.truth || targetItem.review || res.calibrated) await load();
     } catch (e) { toast(t('error')(e.message)); }
     finally { busy = false; }
