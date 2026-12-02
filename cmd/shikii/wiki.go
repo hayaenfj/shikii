@@ -79,17 +79,35 @@ func readClaimPage(path string) (claimPage, string, error) {
 			if key == nil {
 				return pg, "", fmt.Errorf("%s: front matter: the aliases of the front matter expand to more than %d nodes", path, claimAliasBudget)
 			}
-			if known[key.Value] {
+			if known[claimKeyName(key)] {
 				continue
 			}
 			value := withoutAliases(pairs[i+1], &budget, false)
 			if value == nil {
 				return pg, "", fmt.Errorf("%s: front matter: the aliases of the front matter expand to more than %d nodes", path, claimAliasBudget)
 			}
+			// two keys that are the same once their aliases are written out (an anchored key and an alias of it) are one key to a reader, and the
+			// later one wins; written twice, the page could not be read again
+			for j := 0; j+1 < len(pg.extra); j += 2 {
+				if k := pg.extra[j]; k.Kind == yaml.ScalarNode && key.Kind == yaml.ScalarNode && k.Value == key.Value {
+					pg.extra = append(pg.extra[:j], pg.extra[j+2:]...)
+					break
+				}
+			}
 			pg.extra = append(pg.extra, key, value)
 		}
 	}
 	return pg, body, nil
+}
+
+// claimKeyName is the text a reader takes a key to be: a key with a tag (!!binary Y2xhaW0= is claim) is read by what it decodes to, so it is
+// the page's own key and not an unknown one that would be written as well.
+func claimKeyName(key *yaml.Node) string {
+	var name string
+	if key.Kind == yaml.ScalarNode && key.Decode(&name) == nil {
+		return name
+	}
+	return key.Value
 }
 
 // claimAliasBudget is how many nodes the aliases of a front matter may bring in, all together, when they are written out as what they point to.
