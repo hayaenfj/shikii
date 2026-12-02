@@ -169,7 +169,7 @@ func buildProposerPrompt(sp *spec.Spec, cur candScore, bank []bankRow, wikiText 
 		sort.Strings(preds)
 		for _, p := range preds {
 			if p != t {
-				fmt.Fprintf(&b, "  %s → %s: %.0f\n", t, p, cur.confusion[t][p])
+				fmt.Fprintf(&b, "  %s → %s: %s\n", t, p, weightedCountText(cur.confusion[t][p]))
 			}
 		}
 	}

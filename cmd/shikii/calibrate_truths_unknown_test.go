@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -44,6 +45,21 @@ func TestCalibrateAndCheckRefuseALabeledRowWhoseTruthIsNotAnOption(t *testing.T)
 		sp.Eval.Labeled = rows(good)
 		if labels, err := collectLabels(sp, st, "m", sp.Eval.Labeled); err != nil || len(labels) != 1 {
 			t.Errorf("check: truth %s is an answer: %v %+v", good, err, labels)
+		}
+	}
+}
+
+// A truth with spaces around it ("  question ") was known as an answer (truthKnown trims) but returned with its spaces, so the row was
+// counted as a wrong answer: the same silent miscount this check exists to stop. The row reads as the answer it names.
+func TestFileRowTruthReadsAnAnswerWithSpacesAroundItWithoutThem(t *testing.T) {
+	sp, err := spec.Load(writeSpec(t, t.TempDir(), "false"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, in := range []string{`" question "`, `"question\n"`} {
+		got, err := fileRowTruth(sp, 0, json.RawMessage(in))
+		if err != nil || got != "question" {
+			t.Errorf("truth %s: want %q, got %q %v", in, "question", got, err)
 		}
 	}
 }

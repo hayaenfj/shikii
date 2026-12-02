@@ -155,3 +155,15 @@ func TestProposalsMayCarrySteps(t *testing.T) {
 		t.Fatalf("the proposer must be told it may decompose a choice into yes/no steps:\n%s", system)
 	}
 }
+
+// The confusion handed to the proposer is a sum of weights: 0.5 and 0.25 were written with %.0f as 0, so the proposer read "no mistakes".
+func TestProposerPromptKeepsAWeightedCountThatIsNotWhole(t *testing.T) {
+	sp := mustLoad(t, writeSpec(t, t.TempDir(), "false"))
+	cur := candScore{name: "current", correct: []bool{false}, weights: []float64{0.5}, confusion: map[string]map[string]float64{"question": {"change_request": 0.5}, "other": {"question": 0.25}, "change_request": {"other": 3}}}
+	_, prompt := buildProposerPrompt(sp, cur, nil, "", 2, true)
+	for _, want := range []string{"question → change_request: 0.5\n", "other → question: 0.25\n", "change_request → other: 3\n"} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("the confusion must say %q:\n%s", strings.TrimSpace(want), prompt)
+		}
+	}
+}
