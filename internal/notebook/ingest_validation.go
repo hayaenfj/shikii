@@ -48,7 +48,7 @@ func validateIngestDraft(d *Draft) (string, error) {
 		name  string
 		size  int
 		limit int
-	}{{"title", len(d.Title), 200}, {"lesson", len(d.Lesson), 2000}, {"applies_to", len(d.AppliesTo), 1000}, {"body", len(body), 16 << 10}, {"change_reason", len(d.ChangeReason), 1000}} {
+	}{{"title", len(d.Title), 200}, {"lesson", len(d.Lesson), 2000}, {"applies_to", len(d.AppliesTo), 1000}, {"body", len(body), 16 << 10}, {"change_reason", len(d.ChangeReason), ChangeReasonMax}} {
 		if f.size > f.limit {
 			return "", fmt.Errorf("wiki %s is %d bytes, over the limit of %d bytes: shorten it, or move older parts to a new page and link it with related", f.name, f.size, f.limit)
 		}
@@ -91,3 +91,7 @@ func badIDRefusal(field string, i int, got string) error {
 	}
 	return errors.New(text)
 }
+
+// ChangeReasonMax is the most bytes a change_reason takes in a wiki save. A work record adds its own mark to a note's change_reason before
+// the save (cmd/shikii/work_record_note.go), so the text it takes from the agent is shorter by the length of that mark.
+const ChangeReasonMax = 1000

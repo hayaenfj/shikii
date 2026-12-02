@@ -31,7 +31,7 @@ func recordWorkNote(book notebook.Book, w *workState, n workNote, resolve func([
 		return item, nil, e
 	}
 	publicationIntent := requiredPublicationIntent(w, n, d)
-	d.ChangeReason = strings.TrimSpace(d.ChangeReason + " [work " + w.Nonce[:8] + " " + signature[:12] + "]")
+	d.ChangeReason = strings.TrimSpace(d.ChangeReason + workNoteMark(w.Nonce[:8], signature[:12]))
 	// Recovery after a published article but a failed checkpoint uses the exact
 	// expected revision, never a newly read page as permission to overwrite it.
 	expected, hasExpected := w.Expected[key]
@@ -79,3 +79,9 @@ func recordWorkNote(book notebook.Book, w *workState, n workNote, resolve func([
 	}
 	return publishWorkNote(book, w, n, d, item, key, publicationIntent, save, commit)
 }
+
+// workNoteMark is what a work record adds to the end of a note's change_reason: which work (its nonce) and which note (its signature) made the save.
+func workNoteMark(nonce, signature string) string { return " [work " + nonce + " " + signature + "]" }
+
+// workNoteMarkBytes is the length of that mark (the nonce is 8 characters and the signature 12).
+var workNoteMarkBytes = len(workNoteMark(strings.Repeat("0", 8), strings.Repeat("0", 12)))

@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -51,6 +52,11 @@ func validateWorkRecording(req workRequest) error {
 		// The check runs before anything is saved, so the whole record is refused: "send the rest" alone made an agent send only
 		// the items over the limit and lose the others (audit of 0.33.0, A-1).
 		return errors.New("the recording batch exceeds its fixed item limits (" + strings.Join(over, "; ") + "); nothing of this record was saved: send it again with each field within its limit, and send the rest in another work record with the same receipt or hook ids")
+	}
+	for i, n := range req.Notes { // the wiki's limit is checked on the sum with the mark the record adds, which would refuse it after the note became a required one
+		if limit := notebook.ChangeReasonMax - workNoteMarkBytes; n.Ref == "" && len(strings.TrimSpace(n.ChangeReason)) > limit {
+			return fmt.Errorf("note %d: change_reason is %d bytes, and a work record adds a %d-byte mark of its own to it, so it takes at most %d bytes here (the wiki's limit is %d); nothing of this record was saved: shorten it and send it again with the same receipt", i+1, len(strings.TrimSpace(n.ChangeReason)), workNoteMarkBytes, limit, notebook.ChangeReasonMax)
+		}
 	}
 	if req.Result == nil && req.Reading == nil && req.Trial == nil && req.Comparison == nil && req.Reasoning == nil && req.Agreed == nil && req.Open == nil && req.ContinuesPrevious == nil && len(req.Observations)+len(req.Notes)+len(req.Reviews)+len(req.Memory)+len(req.Reviewed)+len(req.Maintenance)+len(req.Discoveries)+len(req.Outcomes) == 0 {
 		return errNoRecordContent
