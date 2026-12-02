@@ -34,6 +34,12 @@ func cmdBias(args []string) error {
 	if err != nil {
 		return err
 	}
+	if *rows < 1 {
+		return fmt.Errorf("bias: --rows must be at least 1, got %d (nothing would be measured)", *rows)
+	}
+	if *perms < 1 {
+		return fmt.Errorf("bias: --permutations must be at least 1, got %d (nothing would be measured)", *perms)
+	}
 	sp, err := spec.Load(path)
 	if err != nil {
 		return err

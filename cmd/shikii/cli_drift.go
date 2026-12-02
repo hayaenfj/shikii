@@ -26,6 +26,12 @@ func cmdDrift(args []string) error {
 	if *model == "" {
 		return fmt.Errorf("drift: --model is required")
 	}
+	if *window < 1 {
+		return fmt.Errorf("drift: --window must be at least 1, got %d (how many recent labels to look at)", *window)
+	}
+	if !(*tol >= 0) { // not `*tol < 0`: NaN passes that, and `brier > calibrated + NaN` is never true, so a worsened line would be reported ok
+		return fmt.Errorf("drift: --tolerance must be a number of 0 or more, got %g", *tol)
+	}
 	sp, err := spec.Load(path)
 	if err != nil {
 		return err
