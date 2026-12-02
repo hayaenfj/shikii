@@ -73,3 +73,35 @@ func TestCheckRefusesACalibrationBlockWhoseConstantsAreNotFinite(t *testing.T) {
 		}
 	}
 }
+
+// The vector block is held to the same constants as the platt block: a NaN in biases made every answer NaN, marked "calibrated".
+func TestCheckRefusesAVectorBlockWhoseBiasesAreNotFinite(t *testing.T) {
+	dir := t.TempDir()
+	sp := mustLoad(t, writeSpec(t, dir, "false"))
+	sp.Calibration = []spec.Calibration{{Model: "m", SpecHash: sp.Hash(), Method: "vector", Temperature: 1, Biases: map[string]float64{"question": math.NaN()}, N: 5, FittedAt: "2026-12-01"}}
+	found := false
+	for _, v := range checkSpec(sp, store.Store{Dir: filepath.Join(dir, ".shikii")}) {
+		if strings.Contains(v, "finite") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("a NaN bias of a vector block must be refused as not finite")
+	}
+}
+
+// drift stops on a calibration whose constants cannot be applied, naming them (it checked the temperature only).
+func TestDriftRefusesACalibrationWhoseBiasIsNotAFiniteNumber(t *testing.T) {
+	dir := t.TempDir()
+	storeDir := filepath.Join(dir, ".shikii")
+	specPath := writeSpec(t, dir, "false")
+	sp := mustLoad(t, specPath)
+	sp.Calibration = []spec.Calibration{{Model: "m", SpecHash: sp.Hash(), Method: "vector", Temperature: 1, Biases: map[string]float64{"question": math.NaN()}, N: 5, FittedAt: "2026-12-01"}}
+	if err := sp.Save(); err != nil {
+		t.Fatal(err)
+	}
+	_, err := captureErr(func() error { return cmdDrift([]string{specPath, "--store", storeDir, "--model", "m"}) })
+	if err == nil || !strings.Contains(err.Error(), "constants that cannot be applied") {
+		t.Fatalf("drift must refuse a vector block with a NaN bias, got %v", err)
+	}
+}

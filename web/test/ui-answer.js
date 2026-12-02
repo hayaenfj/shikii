@@ -407,7 +407,7 @@ export async function checkAnswerKeysLeaveWhatIsNotAnAnswer(target) {
   data.state = null; Object.assign(ui, { page: 'answer', tab: '', done: false, pinned: '', showHelp: false }); skipped.clear();
   const app = mount(App, { target }); await settle(); await settle();
   const swallowed = [];
-  for (const [k, init] of [['s', { metaKey: true }], ['s', { ctrlKey: true }], ['ArrowRight', { altKey: true }], ['1', { ctrlKey: true }], ['2', { metaKey: true }], ['Enter', { ctrlKey: true }], ['Enter', { shiftKey: true }]]) {
+  for (const [k, init] of [['s', { metaKey: true }], ['s', { ctrlKey: true }], ['ArrowRight', { altKey: true }], ['1', { ctrlKey: true }], ['2', { metaKey: true }], ['Enter', { ctrlKey: true }], ['ArrowRight', { shiftKey: true }], ['Enter', { shiftKey: true }]]) {
     if (press(k, init)) swallowed.push((init.metaKey ? 'Cmd+' : init.ctrlKey ? 'Ctrl+' : init.altKey ? 'Alt+' : 'Shift+') + k);
   }
   await settle();
