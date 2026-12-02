@@ -28,7 +28,7 @@ type claimPage struct {
 	Evidence  []claimEvidence   `yaml:"evidence,omitempty"`
 	Retest    *claimRetest      `yaml:"retest,omitempty"`
 
-	extra map[string]any // front-matter fields the machine does not know (author: etc.). Written back as read (comments are not kept)
+	extra []*yaml.Node // front-matter fields the machine does not know (author: etc.), as key node, value node, ... Written back as the nodes that were read, so a value such as 1.10, 007 or a date keeps its text
 }
 
 type claimEvidence struct {
@@ -67,13 +67,14 @@ func readClaimPage(path string) (claimPage, string, error) {
 	if err := yaml.Unmarshal([]byte(front), &pg); err != nil {
 		return pg, "", fmt.Errorf("%s: front matter: %w", path, err)
 	}
-	var raw map[string]any
-	if err := yaml.Unmarshal([]byte(front), &raw); err == nil {
-		for _, k := range []string{"claim", "status", "applies_to", "evidence", "retest"} {
-			delete(raw, k)
-		}
-		if len(raw) > 0 {
-			pg.extra = raw
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(front), &doc); err == nil && doc.Kind == yaml.DocumentNode && len(doc.Content) == 1 && doc.Content[0].Kind == yaml.MappingNode {
+		known := map[string]bool{"claim": true, "status": true, "applies_to": true, "evidence": true, "retest": true}
+		pairs := doc.Content[0].Content
+		for i := 0; i+1 < len(pairs); i += 2 {
+			if !known[pairs[i].Value] {
+				pg.extra = append(pg.extra, pairs[i], pairs[i+1])
+			}
 		}
 	}
 	return pg, body, nil
@@ -90,11 +91,16 @@ func writeClaimPage(path string, pg claimPage, body string) error {
 	}
 	_ = enc.Close()
 	if len(pg.extra) > 0 {
-		b, err := yaml.Marshal(pg.extra)
-		if err != nil {
+		var rest bytes.Buffer // its own encoder: a second Encode on enc would start another document ("---")
+		restEnc := yaml.NewEncoder(&rest)
+		restEnc.SetIndent(2)
+		if err := restEnc.Encode(&yaml.Node{Kind: yaml.MappingNode, Content: pg.extra}); err != nil {
 			return err
 		}
-		buf.Write(b)
+		if err := restEnc.Close(); err != nil {
+			return err
+		}
+		buf.Write(rest.Bytes())
 	}
 	buf.WriteString("---\n")
 	buf.WriteString(body)
