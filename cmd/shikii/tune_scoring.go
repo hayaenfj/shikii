@@ -88,27 +88,19 @@ func truthBank(sp *spec.Spec, st store.Store, labeledPath string) (rows []bankRo
 	return rows, skipped, nil
 }
 
-// truthKnown reports whether a truth means something in the current spec (a choice id, a partial label !id, a level name, yes/no).
+// truthKnown reports whether a truth means something in the current spec: yes/no for noul, an option id for choice, a level's number
+// ("0".."n-1", spec.TruthKeys) for score, and for choice and score also the partial label !<key>.
 func truthKnown(sp *spec.Spec, truth string) bool {
 	truth = strings.TrimSpace(truth)
-	switch sp.Type {
-	case spec.Noul:
+	if sp.Type == spec.Noul {
 		return truth == "yes" || truth == "no"
-	case spec.Score:
-		for _, l := range sp.Levels {
-			if truth == l || truth == "!"+l {
-				return true
-			}
-		}
-		return false
-	default:
-		for _, o := range sp.Options {
-			if truth == o.ID || truth == "!"+o.ID {
-				return true
-			}
-		}
-		return false
 	}
+	for _, k := range sp.TruthKeys() {
+		if truth == k || truth == "!"+k {
+			return true
+		}
+	}
+	return false
 }
 
 // scorable keeps only rows that can be scored: the required inputs are present and there is somewhere to send them. The rest are counted and dropped (one row does not stop tune).
