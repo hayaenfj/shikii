@@ -31,7 +31,7 @@
   function parseOptions(text) {
     const out = {};
     for (const line of text.split('\n')) {
-      const i = line.indexOf(':');
+      const i = line.search(/[:\uff1a]/); // the colon a Japanese input method types (U+FF1A) separates too
       if (i > 0) out[line.slice(0, i).trim()] = line.slice(i + 1).trim();
     }
     return out;

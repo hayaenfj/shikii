@@ -34,7 +34,7 @@
 
   let lessons = $derived(wiki.lessons || []);
   let meta = $derived(wiki.lesson_meta || {});
-  let scene = $state(read('shikii.scene', ''));
+  let picked = $state(read('shikii.scene', '')); // what was chosen, last time too (localStorage); `scene` below is it only while it is still a choice on this page
   let words = $state('');
   let selectedId = $state('');
   let expanded = $state(new Set());
@@ -47,6 +47,8 @@
     const other = [...sceneCount.values()].filter(n => n === 1).length;
     return { list, other, none: lessons.filter(l => !(l.kind && l.scene)).length };
   });
+  // A saved scene that no article is in any more (deleted, moved to another scene) would leave the list empty with no word of why: it is no choice, and the whole list shows
+  let scene = $derived(!picked || scenes.list.some(([name]) => name === picked) || (picked === OTHER && scenes.other > 0) || (picked === NONE && scenes.none > 0) ? picked : '');
   const inScene = l => !scene || (scene === NONE ? !(l.kind && l.scene) : scene === OTHER ? !!(l.kind && l.scene) && sceneCount.get(l.scene) === 1 : l.scene === scene && !!l.kind);
   const matches = l => { const w = words.trim().toLowerCase(); return !w || [l.title, l.lesson, l.applies_to, l.body, l.rationale, l.scene].some(x => (x || '').toLowerCase().includes(w)); };
   let narrowed = $derived(!!scene || !!words.trim());
@@ -69,7 +71,7 @@
     selectedId = id;
     if (typeof matchMedia === 'function' && matchMedia('(max-width: 519px)').matches) queueMicrotask(() => detailEl?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }));
   }
-  function pick(s) { scene = s; write('shikii.scene', s); }
+  function pick(s) { picked = s; write('shikii.scene', s); }
   function toggleKind(k) { const next = new Set(expanded); next.has(k) ? next.delete(k) : next.add(k); expanded = next; }
   const fmtDate = s => s ? new Date(s).toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' }) : '';
 

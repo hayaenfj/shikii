@@ -16,7 +16,7 @@ import App from '../src/App.svelte';
 import { i18n, t } from '../src/lib/i18n.svelte.js';
 import { ui, skipped, wordingNeedsPerson } from '../src/lib/state.svelte.js';
 import Toast from '../src/components/Toast.svelte';
-import { toastState } from '../src/lib/toast.svelte.js';
+import { toastState, toast } from '../src/lib/toast.svelte.js';
 import { loadingSpecs, tunesOnce, utilityTable, variantPrefix, collectConflicts, mediaUtilities, mediaHolds, styleAt, shownAt } from './ui-fixtures.js';
 
 
@@ -204,6 +204,50 @@ export async function checkWording(target) {
   const sent = !!call && call.body.spec === 'intent' && call.body.name === 'plain-words' && call.body.question === 'What does this message want?' && JSON.stringify(call.body.options) === JSON.stringify({ other: 'greetings and thanks only' });
   const ok = hasForm && sent && noOptionsForNoul;
   console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (rewording form=' + hasForm + ', sent to v1/tune/variant=' + sent + ', no options box for noul=' + noOptionsForNoul + ')');
+  return ok;
+}
+
+
+
+// A notice (saved, answered, an error) has to reach a screen reader: a live region that is always on the page carries the text while it is shown (the visible
+// box is display:none when it is not shown, and a region that is hidden when its text changes is not read), and is empty again after, so the same words said twice are read twice.
+export function checkToastIsAnnounced(target) {
+  toastState.shown = false; // an earlier check may have left its notice showing
+  const app = mount(Toast, { target }); flushSync();
+  const region = () => target.querySelector('[role="status"][aria-live="polite"]');
+  const before = !!region() && region().textContent === '';
+  toast('Saved the wording', 60000); flushSync();
+  const announced = region()?.textContent === 'Saved the wording' && getComputedStyle(region()).display !== 'none';
+  const visibleOnce = target.querySelector('#toast')?.getAttribute('aria-hidden') === 'true' && target.querySelector('#toast')?.textContent === 'Saved the wording';
+  toastState.shown = false; flushSync();
+  const after = region()?.textContent === '';
+  unmount(app);
+  const ok = before && announced && visibleOnce && after;
+  console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (a notice is in a live region: empty before=' + before + ', announced=' + announced + ', the visible copy is hidden from the reader=' + visibleOnce + ', empty after=' + after + ')');
+  return ok;
+}
+
+
+
+// "id: description" lines of the rewording form: the colon a Japanese input method types (U+FF1A) separates as the ASCII one does. It was not read as a
+// separator, so the description was dropped without a word and the rewording was added with the options empty.
+export async function checkWordingFullWidthColon(target) {
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => { if (!opts || !opts.body) return { ok: true, json: async () => ({ specs: [] }) }; calls.push({ url, body: JSON.parse(opts.body) }); return { ok: true, json: async () => ({ added: 'w', variants: [] }) }; };
+  const app = mount(Wording, { target, props: { sp: { id: 'intent', type: 'choice', tune: { running: false, proposer: false, variants: [] } } } });
+  flushSync();
+  const form = target.querySelector('form.add-variant');
+  const fill = (el, v) => { el.value = v; el.dispatchEvent(new window.Event('input', { bubbles: true })); };
+  fill(form.querySelector('input[name=name]'), 'w'); fill(form.querySelector('textarea[name=question]'), 'q?');
+  fill(form.querySelector('textarea[name=options]'), 'yes\uff1a\u306f\u3044\nno: no (ascii)\nmaybe \uff1a with a space \uff1a and a second colon');
+  flushSync();
+  form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await new Promise(r => setTimeout(r, 0));
+  unmount(app); globalThis.fetch = realFetch;
+  const sent = calls.find(c => c.url.endsWith('v1/tune/variant'))?.body.options;
+  const ok = JSON.stringify(sent) === JSON.stringify({ yes: '\u306f\u3044', no: 'no (ascii)', maybe: 'with a space \uff1a and a second colon' });
+  console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (rewording options with a full-width colon, split at the first colon of either kind: ' + JSON.stringify(sent) + ')');
   return ok;
 }
 

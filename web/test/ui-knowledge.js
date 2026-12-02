@@ -331,6 +331,34 @@ export function checkLessons(target) {
 }
 
 
+// The scene chosen last time is kept in localStorage. When no article is in it any more (deleted, or moved to another scene), the list was empty with
+// "no pages match" and no rules box, and nothing on the page said why. A scene that is not in the list is no choice: the whole list shows (the saved value stays,
+// and comes back if the scene does). A scene that is in the list still narrows (the negative control).
+export function checkLessonsStaleScene(target) {
+  const mk = (i, kind, scene) => ({ id: String(i).padStart(16, '0'), title: '記事 ' + i, lesson: '教訓 ' + i, applies_to: 'a', kind, scene, sources: [], related: [] });
+  const lessons = [mk(1, 'howto', 'コミットする時'), mk(2, 'howto', 'コミットする時'), mk(3, 'rule', 'いつも'), mk(4, 'rule', 'いつも')];
+  const wiki = { lessons, lesson_meta: {}, inbox: [] };
+  const q = sel => target.querySelector(sel);
+  const withSaved = scene => {
+    try { localStorage.setItem('shikii.scene', scene); } catch { /* fine if missing */ }
+    const app = mount(Lessons, { target, props: { wiki } }); flushSync();
+    const seen = { rows: target.querySelectorAll('[data-kind="howto"] [data-open]').length, rules: !!q('[data-rules]'), cleared: !!q('[data-scene-clear]') };
+    unmount(app);
+    return seen;
+  };
+  const stale = withSaved('もう無い場面');
+  const staleOK = stale.rows === 2 && stale.rules && !stale.cleared;
+  const kept = withSaved('コミットする時');
+  const keptOK = kept.rows === 2 && !kept.rules && kept.cleared;
+  const none = withSaved('__none__'); // nothing is unclassified here: that is no choice either
+  const noneOK = none.rows === 2 && none.rules;
+  try { localStorage.removeItem('shikii.scene'); } catch { /* fine if missing */ }
+  const ok = staleOK && keptOK && noneOK;
+  console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (a saved scene that is gone: the whole list and the rules box=' + staleOK + ' ' + JSON.stringify(stale) + ', a saved scene that exists still narrows=' + keptOK + ' ' + JSON.stringify(kept) + ', "unclassified" with none unclassified=' + noneOK + ' ' + JSON.stringify(none) + ')');
+  return ok;
+}
+
+
 // Editing keeps the opened revision through conflicts; deletion needs an explicit confirmation.
 export async function checkManageArticle(target) {
   localStorage.removeItem('shikii.scene');
