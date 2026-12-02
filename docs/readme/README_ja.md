@@ -14,7 +14,7 @@ AIエージェントに仕事を任せると、同じ説明や訂正を何度も
 [![Tests](https://img.shields.io/badge/tests-3283%20go%20tests%20%2B%20CI-00ADD8?style=flat-square)](../../.github/workflows/test.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue?style=flat-square)](../../LICENSE)
 [![Status](https://img.shields.io/badge/status-prototype-orange?style=flat-square)](../decision-ops-framework.ja.md)
-[![Version](https://img.shields.io/badge/version-0.46.3-00ADD8?style=flat-square)](../../CHANGELOG_ja.md)
+[![Version](https://img.shields.io/badge/version-0.46.4-00ADD8?style=flat-square)](../../CHANGELOG_ja.md)
 
 **最近のバージョン**
 
@@ -133,7 +133,7 @@ export PATH="$HOME/.local/bin:$PATH"
 shikii hook install --yes
 ```
 
-シェルの設定でも `~/.local/bin` をPATHに加え、続けて手順3で利用するプロジェクトを初期化してください。バージョンを指定する時は、両方のコマンドの `@latest` を `@v0.46.3` のようなタグへ置き換えます。
+シェルの設定でも `~/.local/bin` をPATHに加え、続けて手順3で利用するプロジェクトを初期化してください。バージョンを指定する時は、両方のコマンドの `@latest` を `@v0.46.4` のようなタグへ置き換えます。
 
 Goを上げた後や実行ファイルを動かした後にhookが働かなくなったら、上のインストーラーのコマンドをもう一度流してください。多くは実行ファイルそのものが消えています(miseのようなGoのバージョンの管理ツールでは、Goを上げると `go install` が置いたバージョンごとのフォルダごと消えます)。`shikii` がまだ動く時は `shikii doctor` が、hookやCodexの登録が動かせないshikiiを指していないかを確かめ、直し方を出します。
 
