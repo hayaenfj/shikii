@@ -27,8 +27,8 @@ func decodeStrictObject(data []byte, target any) (err error, extra bool) {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 	// encoding/json reads a byte that is not UTF-8 as U+FFFD without an error, and what an agent sends as an observation is kept as a
 	// source: it would be saved changed and reported complete. Refuse it, where it is.
-	if at := firstInvalidUTF8(data); at >= 0 {
-		return fmt.Errorf("the JSON is not valid UTF-8 (the first bad byte is byte %d): send the text as UTF-8; shikii keeps what it is sent as it was, so it does not replace the byte", at+1), false
+	if err := notUTF8(data); err != nil {
+		return err, false
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
@@ -40,6 +40,15 @@ func decodeStrictObject(data []byte, target any) (err error, extra bool) {
 	}
 	var trailing any
 	return nil, dec.Decode(&trailing) != io.EOF
+}
+
+// notUTF8 is the refusal of JSON that holds a byte that is not UTF-8 (nil when it is all UTF-8): both readers of an agent's JSON say it in
+// the same words.
+func notUTF8(data []byte) error {
+	if at := firstInvalidUTF8(data); at >= 0 {
+		return fmt.Errorf("the JSON is not valid UTF-8 (the first bad byte is byte %d): send the text as UTF-8; shikii keeps what it is sent as it was, so it does not replace the byte", at+1)
+	}
+	return nil
 }
 
 // firstInvalidUTF8 is the offset of the first byte of data that is not part of valid UTF-8, or -1.
@@ -71,6 +80,9 @@ func decodeObject(body io.Reader, target any) error {
 		return err // the transport's own failure (a body over its limit): the entry answers it
 	}
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf")) // a byte order mark before the JSON is not part of it, as in decodeStrictObject
+	if err := notUTF8(data); err != nil {
+		return err
+	}
 	if err := json.NewDecoder(bytes.NewReader(data)).Decode(target); err != nil {
 		return jsonReadError(err, data, target)
 	}

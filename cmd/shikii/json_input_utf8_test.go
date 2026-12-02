@@ -37,3 +37,19 @@ func TestDecodeStrictObjectRefusesInputThatIsNotUTF8(t *testing.T) {
 		}
 	}
 }
+
+// The readers of the decision API and the page's bodies (decideObject) answered a byte that is not UTF-8 by replacing it with U+FFFD, as the
+// agent's reader did before it refused it: the decision was recorded for text that nobody sent. Both readers refuse it with the same words.
+func TestDecodeObjectRefusesABodyThatIsNotValidUTF8(t *testing.T) {
+	var into struct {
+		Reason string `json:"reason"`
+	}
+	err := decodeObject(strings.NewReader("{\"reason\":\"caf\xe9\"}"), &into)
+	if err == nil || !strings.Contains(err.Error(), "not valid UTF-8") || !strings.Contains(err.Error(), "byte 15") {
+		t.Fatalf("a body with a byte that is not UTF-8 must be refused naming it, got %v %q", err, into.Reason)
+	}
+	// a negative control: UTF-8 (Japanese, a byte order mark first) is read
+	if err := decodeObject(strings.NewReader("\xef\xbb\xbf{\"reason\":\"あい\"}"), &into); err != nil || into.Reason != "あい" {
+		t.Errorf("valid UTF-8 is read: %v %q", err, into.Reason)
+	}
+}
