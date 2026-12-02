@@ -130,22 +130,31 @@ func cmdWiki(args []string) error {
 	st := store.Store{Dir: *storeDir}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
+	// the project root is the folder above the store (<root>/.shikii/wiki), as updateClaims reads it: retest.spec is relative to it, not to the process's folder
+	root, err := filepath.Abs(filepath.Dir(filepath.Dir(wikiDirOf(*storeDir))))
+	if err != nil {
+		return err
+	}
+	var failed []error // a page that cannot be retested does not end the run: the pages after it are still verified, and the error names each
 	for _, path := range paths {
 		pg, body, err := readClaimPage(path)
 		if err != nil {
-			return err
+			failed = append(failed, err)
+			continue
 		}
 		if pg.Retest == nil {
 			fmt.Fprintf(stdout, "%s: no retest (not a verifiable claim yet)\n", filepath.Base(path))
 			continue
 		}
-		ev, err := runRetest(ctx, pg.Retest, *labeled, st, eps, ef.tainted)
+		ev, err := runRetest(ctx, root, pg.Retest, *labeled, st, eps, ef.tainted)
 		if err != nil {
-			return fmt.Errorf("%s: %w", path, err)
+			failed = append(failed, fmt.Errorf("%s: %w", path, err))
+			continue
 		}
 		pg.Evidence = append(pg.Evidence, ev)
 		if err := writeClaimPage(path, pg, body); err != nil {
-			return err
+			failed = append(failed, err)
+			continue
 		}
 		fmt.Fprintf(stdout, "%s: %s\n  retest %s: %s better than %s on %s: %s → %s\n", filepath.Base(path), pg.Claim, pg.Retest.Spec, pg.Retest.Better, pg.Retest.Than, ev.Model, ev.Result, ev.Verdict)
 		models := map[string]bool{}
@@ -164,12 +173,16 @@ func cmdWiki(args []string) error {
 		}
 		fmt.Fprintln(stdout)
 	}
-	return nil
+	return errors.Join(failed...)
 }
 
 // runRetest scores the 2 candidates on the saved truths and judges by pairwise wins and losses and a sign test.
-func runRetest(ctx context.Context, rt *claimRetest, labeled string, st store.Store, eps []decide.Endpoint, tainted bool) (claimEvidence, error) {
-	sp, err := spec.Load(rt.Spec)
+func runRetest(ctx context.Context, root string, rt *claimRetest, labeled string, st store.Store, eps []decide.Endpoint, tainted bool) (claimEvidence, error) {
+	specPath := rt.Spec
+	if !filepath.IsAbs(specPath) {
+		specPath = filepath.Join(root, specPath)
+	}
+	sp, err := spec.Load(specPath)
 	if err != nil {
 		return claimEvidence{}, err
 	}
