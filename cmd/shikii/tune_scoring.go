@@ -232,6 +232,10 @@ func describeVariant(base, c *spec.Spec) string {
 			parts = append(parts, fmt.Sprintf("decomposed into %d yes/no steps: %s", len(c.Steps), trim(c.Steps[0].Ask, 50)))
 		}
 	}
+	if len(parts) == 0 {
+		// The current candidate is a copy of the spec (WithoutContext), never the same pointer: a candidate that differs from it in nothing described here is the wording as it is
+		return "(as is)"
+	}
 	return strings.Join(parts, "; ")
 }
 
