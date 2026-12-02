@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -204,7 +205,17 @@ func markReport(w *workState, id string) {
 // evidence refs are pinned separately; neither the report nor a saved start is
 // an observed success, a human answer, or an evaluation of delivered memory.
 func captureWorkCompletion(book notebook.Book, w *workState, c workCompletion, resolve func([]string) ([]string, error), save func() error, commit workCommitter) (workItem, error) {
-	data, err := json.Marshal(c)
+	// What is saved is the JSON of the result with < > & as they are: json.Marshal writes each as a 6-byte escape, so a changed of 12000 "<" (inside its
+	// limit) became 72000 bytes and an observation holds 64 KiB. A result saved before this (waiting for its evidence) holds the escaped text, and is
+	// still the same result.
+	var encoded bytes.Buffer
+	encoder := json.NewEncoder(&encoded)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(c); err != nil {
+		return workItem{Kind: "result", Ref: "result"}, err
+	}
+	data := bytes.TrimSuffix(encoded.Bytes(), []byte("\n"))
+	escaped, err := json.Marshal(c)
 	if err != nil {
 		return workItem{Kind: "result", Ref: "result"}, err
 	}
@@ -223,7 +234,7 @@ func captureWorkCompletion(book notebook.Book, w *workState, c workCompletion, r
 			return workItem{Kind: "result", Ref: "result"}, e
 		}
 		originals := material["observations"].([]notebook.Observation)
-		if len(originals) != 1 || !isWorkSource(originals[0], notebook.WorkResult()) || originals[0].Content != string(data) {
+		if len(originals) != 1 || !isWorkSource(originals[0], notebook.WorkResult()) || originals[0].Content != string(data) && originals[0].Content != string(escaped) {
 			return workItem{Kind: "result", Ref: "result"}, errors.New("the saved result changed or is unavailable")
 		}
 		if w.Result.Ready {
