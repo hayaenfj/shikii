@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"strings"
 	"time"
 
 	"github.com/hayaenfj/shikii/internal/decide"
@@ -76,6 +77,9 @@ func cmdBias(args []string) error {
 	rep, model, err := measureBias(ctx, sp, lab, ep.Client, *perms, *seed)
 	if err != nil {
 		return err
+	}
+	if rep.rows == 0 { // every row lacks a required input: nothing was asked, and zeros under every threshold are not "no bias found"
+		return fmt.Errorf("bias: no row could be asked: each of the %d rows lacks an input the spec requires (%s)", len(lab), strings.Join(sp.State.Required, ", "))
 	}
 	fmt.Fprintf(stdout, "spec=%s hash=%s model=%s rows=%d permutations=%d queries=%d\n", sp.ID, sp.Hash(), model, rep.rows, *perms, rep.queries)
 	fmt.Fprintf(stdout, "flip rate (top changes with order): %.3f (%d/%d)\n", rep.flipRate, rep.flips, rep.compared)
