@@ -285,6 +285,13 @@ func Reliability(probs []float64, truths []bool, weights []float64, bins int) []
 	}
 	for i, p := range probs {
 		k := int(p * float64(bins))
+		// A value outside 0..1 (or not a number) goes to the first or the last bin before anything else: int() of a huge or infinite float is the
+		// integer limit, and the loops below would count up from it for hours
+		if !(p >= 0) || k < 0 {
+			k = 0
+		} else if p >= 1 || k >= bins {
+			k = bins - 1
+		}
 		// The product of floats can land a hair under an edge (0.29*100 = 28.999999999999996): settle on the bin whose range [Lo, Hi) holds p, as the
 		// edges above are computed
 		for k+1 < bins && p >= float64(k+1)/float64(bins) {
@@ -292,12 +299,6 @@ func Reliability(probs []float64, truths []bool, weights []float64, bins int) []
 		}
 		for k > 0 && p < float64(k)/float64(bins) {
 			k--
-		}
-		if k >= bins {
-			k = bins - 1
-		}
-		if k < 0 {
-			k = 0
 		}
 		w := weightAt(weights, i)
 		b := &out[k]
