@@ -71,44 +71,49 @@ func readClaimPage(path string) (claimPage, string, error) {
 	if err := yaml.Unmarshal([]byte(front), &doc); err == nil && doc.Kind == yaml.DocumentNode && len(doc.Content) == 1 && doc.Content[0].Kind == yaml.MappingNode {
 		known := map[string]bool{"claim": true, "status": true, "applies_to": true, "evidence": true, "retest": true}
 		pairs := doc.Content[0].Content
-		budget := claimAliasBudget // one for the whole front matter
+		budget := claimAliasBudget // one for the whole front matter: what the aliases expand to, not how large the page is
 		for i := 0; i+1 < len(pairs); i += 2 {
-			if !known[pairs[i].Value] {
-				// an alias (as a value, or in the place of a key) is written as what it points to: the anchor may sit on a key the machine owns,
-				// which is written without it
-				key, value := withoutAliases(pairs[i], &budget), withoutAliases(pairs[i+1], &budget)
-				if key == nil || value == nil {
-					return pg, "", fmt.Errorf("%s: front matter: the aliases of the front matter expand to more than %d nodes", path, claimAliasBudget)
-				}
-				if !known[key.Value] { // an alias that stands for a key the machine owns (claim: ...) is not another key
-					pg.extra = append(pg.extra, key, value)
-				}
+			// an alias (as a value, or in the place of a key) is written as what it points to: the anchor may sit on a key the machine owns,
+			// which is written without it. A key is judged by what it stands for, not by the name of its alias
+			key := withoutAliases(pairs[i], &budget, false)
+			if key == nil {
+				return pg, "", fmt.Errorf("%s: front matter: the aliases of the front matter expand to more than %d nodes", path, claimAliasBudget)
 			}
+			if known[key.Value] {
+				continue
+			}
+			value := withoutAliases(pairs[i+1], &budget, false)
+			if value == nil {
+				return pg, "", fmt.Errorf("%s: front matter: the aliases of the front matter expand to more than %d nodes", path, claimAliasBudget)
+			}
+			pg.extra = append(pg.extra, key, value)
 		}
 	}
 	return pg, body, nil
 }
 
-// claimAliasBudget is how many nodes the unknown keys of a front matter may have in all once their aliases are written out.
+// claimAliasBudget is how many nodes the aliases of a front matter may bring in, all together, when they are written out as what they point to.
 const claimAliasBudget = 10000
 
-// withoutAliases copies n with every alias replaced by a copy of the node it points to. It returns nil when the copy would pass the budget
-// (aliases of aliases grow exponentially).
-func withoutAliases(n *yaml.Node, budget *int) *yaml.Node {
+// withoutAliases copies n with every alias replaced by a copy of the node it points to. Only the nodes that an alias brings in count against
+// the budget (aliases of aliases grow exponentially); it returns nil when they pass it. inAlias is true below an alias.
+func withoutAliases(n *yaml.Node, budget *int, inAlias bool) *yaml.Node {
 	if n == nil {
 		return nil
 	}
-	if *budget--; *budget < 0 {
-		return nil
-	}
 	if n.Kind == yaml.AliasNode {
-		return withoutAliases(n.Alias, budget)
+		return withoutAliases(n.Alias, budget, true)
+	}
+	if inAlias {
+		if *budget--; *budget < 0 {
+			return nil
+		}
 	}
 	c := *n
 	c.Anchor = "" // nothing points at it any more (a second definition of the same anchor would be written)
 	c.Content = nil
 	for _, child := range n.Content {
-		cc := withoutAliases(child, budget)
+		cc := withoutAliases(child, budget, inAlias)
 		if cc == nil {
 			return nil
 		}

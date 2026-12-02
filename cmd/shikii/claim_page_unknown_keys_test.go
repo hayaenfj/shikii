@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -123,5 +124,47 @@ func TestClaimPageAliasesAreBoundedForThePageAndAlsoAsKeys(t *testing.T) {
 	}
 	if _, _, err := readClaimPage(keyed); err != nil {
 		t.Errorf("the page written after a status change must be readable: %v", err)
+	}
+}
+
+// The limit is for what aliases expand to, not for the size of a page: a front matter with no alias at all (5001 keys, or a list of 10001
+// items) was refused as "the aliases ... expand to more than 10000 nodes", and v0.46.3 read it. And an alias that stands for a key the machine
+// does not own is another key even when its anchor's name is the name of one (`claim: &status sum` and `*status : bar` is `sum: bar`).
+func TestClaimPageWithoutAliasesIsNotBoundedAndAnAliasKeyIsJudgedByWhatItStandsFor(t *testing.T) {
+	dir := t.TempDir()
+	many := "---\nclaim: a\n"
+	for i := 0; i < 5001; i++ {
+		many += "k" + strconv.Itoa(i) + ": v\n"
+	}
+	long := many + "---\n# body\n"
+	path := filepath.Join(dir, "many.md")
+	if err := os.WriteFile(path, []byte(long), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := readClaimPage(path); err != nil {
+		t.Errorf("5001 keys and no alias are read: %v", err)
+	}
+	list := "---\nclaim: a\nitems: [" + strings.TrimSuffix(strings.Repeat("x, ", 10001), ", ") + "]\n---\n# body\n"
+	listPath := filepath.Join(dir, "list.md")
+	if err := os.WriteFile(listPath, []byte(list), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := readClaimPage(listPath); err != nil {
+		t.Errorf("a list of 10001 items and no alias is read: %v", err)
+	}
+	named := filepath.Join(dir, "named.md")
+	if err := os.WriteFile(named, []byte("---\nclaim: &status sum\nstatus: tentative\n*status : bar\n---\n# body\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pg, body, err := readClaimPage(named)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pg.Status = "confirmed"
+	if err := writeClaimPage(named, pg, body); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(named); !strings.Contains(string(got), "sum: bar") {
+		t.Errorf("the key that the alias stands for is kept:\n%s", got)
 	}
 }
