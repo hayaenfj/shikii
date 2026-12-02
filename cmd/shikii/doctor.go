@@ -97,7 +97,7 @@ func cmdDoctor(args []string) error {
 		for _, sp := range specs {
 			n, labs, _ := st.Counts(sp.ID)
 			state := fmt.Sprintf("%d records, %d truths", n, len(labs))
-			if c := sp.CalibrationFor(""); c != nil {
+			if hasLine(sp) { // a line always names the model it was fitted for, so asking for the model "" found none
 				state += ", calibrated"
 			}
 			fmt.Fprintf(stdout, "     %-24s %s (pii=%v, send_to=%v)\n", sp.ID, state, sp.PIISensitive(), sp.Policy.SendTo)
