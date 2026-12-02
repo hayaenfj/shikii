@@ -34,6 +34,9 @@ func (s *Spec) Validate() error {
 			if o.ID == "" || strings.TrimSpace(o.Description) == "" {
 				return fmt.Errorf("choice option %q needs id and description", o.ID)
 			}
+			if strings.HasPrefix(o.ID, "!") { // a leading ! marks a partial label ("not this option"): LabelFor would read the answer "!x" as "not x"
+				return fmt.Errorf("choice option %q: an id must not start with \"!\" (that is how a partial truth \"not this option\" is written)", o.ID)
+			}
 			if ids[o.ID] { // the answer is keyed by id: two options with one id are one option
 				return fmt.Errorf("choice option %q appears twice: each option needs its own id", o.ID)
 			}
@@ -118,7 +121,7 @@ func (s *Spec) Validate() error {
 		}
 		if v.Template != "" {
 			for _, r := range s.State.Required {
-				if !strings.Contains(v.Template, "{{ "+r+" }}") && !strings.Contains(v.Template, "{{"+r+"}}") {
+				if !mentionsInput(v.Template, r) {
 					return fmt.Errorf("variants[%d] (%s).template: does not mention required input %q", i, v.Name, r)
 				}
 			}

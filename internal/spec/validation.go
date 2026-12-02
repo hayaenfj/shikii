@@ -2,6 +2,7 @@ package spec
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -19,6 +20,12 @@ func placeholders(tpl string) []string {
 		}
 	}
 	return out
+}
+
+// mentionsInput reports whether tpl has a placeholder for the input name, with any spacing inside the braces: the way fillTemplate fills it
+// and the inputs hash counts it ({{ a }}, {{a}}, {{  a }}). The name may be any text, not only a plain word.
+func mentionsInput(tpl, name string) bool {
+	return regexp.MustCompile(`\{\{\s*` + regexp.QuoteMeta(name) + `\s*\}\}`).MatchString(tpl)
 }
 
 // ContextInputs returns the inputs context adds (placeholders not in required), sorted by name. nil when there is no context.
@@ -45,7 +52,7 @@ func (s State) validateContext() error {
 		return nil
 	}
 	for _, r := range s.Required {
-		if !strings.Contains(s.Context, "{{ "+r+" }}") && !strings.Contains(s.Context, "{{"+r+"}}") {
+		if !mentionsInput(s.Context, r) {
 			return fmt.Errorf("state.context: does not mention required input %q", r)
 		}
 	}
