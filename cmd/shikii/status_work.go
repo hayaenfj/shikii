@@ -204,6 +204,6 @@ func statusSummary(st store.Store, root, scope string, person personWork, now ti
 
 // storeSpecPaths is the store's decisions/*.yaml (base layout). Read when status is given no spec paths.
 func storeSpecPaths(storeDir string) []string {
-	paths, _ := filepath.Glob(filepath.Join(specsDirOf(storeDir), "*.yaml"))
+	paths, _ := store.GlobIn(specsDirOf(storeDir), "*.yaml")
 	return paths
 }

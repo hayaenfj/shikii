@@ -120,7 +120,7 @@ func cmdWiki(args []string) error {
 		return err
 	}
 	if len(paths) == 0 {
-		paths, _ = filepath.Glob(filepath.Join(wikiDirOf(*storeDir), "patterns", "*.md"))
+		paths, _ = store.GlobIn(filepath.Join(wikiDirOf(*storeDir), "patterns"), "*.md")
 		sort.Strings(paths)
 	}
 	if len(paths) == 0 {
@@ -288,8 +288,8 @@ func updateClaims(wikiDir string, sp *spec.Spec, cands []candidate, scores []can
 			Result: fmt.Sprintf("%s %.3f vs %s %.3f (top-1 on %d truths, %d human; %d better / %d worse, p=%.3f)", a.name, a.acc, b.name, b.acc, len(a.correct), human, wins, losses, p)}, v
 	}
 	// 2. append evidence to existing claims
-	pages, _ := filepath.Glob(filepath.Join(wikiDir, "patterns", "*.md"))
-	drafts, _ := filepath.Glob(filepath.Join(wikiDir, "patterns", "drafts", "*.md"))
+	pages, _ := store.GlobIn(filepath.Join(wikiDir, "patterns"), "*.md")
+	drafts, _ := store.GlobIn(filepath.Join(wikiDir, "patterns", "drafts"), "*.md")
 	seen := map[string]bool{}
 	for _, path := range append(pages, drafts...) {
 		pg, body, err := readClaimPage(path)

@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/hayaenfj/shikii/internal/store"
 	"net/http"
 	"net/url"
-	"path/filepath"
 	"sort"
 	"strings"
 
@@ -15,7 +15,7 @@ import (
 
 // loadSpecs makes the folder's *.yaml lookupable by id. Read every time (the files are small).
 func loadSpecs(dir string) (map[string]*spec.Spec, error) {
-	files, err := filepath.Glob(filepath.Join(dir, "*.yaml"))
+	files, err := store.GlobIn(dir, "*.yaml")
 	if err != nil {
 		return nil, err
 	}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/hayaenfj/shikii/internal/store"
 	"os"
 	"path/filepath"
 	"strings"
@@ -96,7 +97,7 @@ var errTuneRunBusy = errors.New("this run is being adopted or undone right now (
 
 // latestTuneResult is the json of the spec's newest run.
 func latestTuneResult(wikiDir, specID string) (*tuneResult, error) {
-	files, _ := filepath.Glob(filepath.Join(wikiDir, "runs", "*.json"))
+	files, _ := store.GlobIn(filepath.Join(wikiDir, "runs"), "*.json")
 	var best *tuneResult
 	for _, f := range files {
 		res, err := loadTuneResult(wikiDir, filepath.Base(f))

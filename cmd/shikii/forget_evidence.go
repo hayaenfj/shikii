@@ -361,7 +361,7 @@ func (r *forgetRun) gatherLogs(ids map[string]bool) error {
 			r.touch(g.Session, g.At)
 		}
 	}
-	files, err := filepath.Glob(filepath.Join(r.root, "records", "work-reasoning-*.json"))
+	files, err := store.GlobIn(filepath.Join(r.root, "records"), "work-reasoning-*.json")
 	if err != nil {
 		return err
 	}
@@ -619,7 +619,7 @@ func (r *forgetRun) heldByOthers() (map[string]string, error) {
 		}
 		check(strings.TrimSuffix(name, ".json"), data)
 	}
-	files, _ := filepath.Glob(filepath.Join(r.root, "records", "work-reasoning-*.json"))
+	files, _ := store.GlobIn(filepath.Join(r.root, "records"), "work-reasoning-*.json")
 	ours := forgetSet(r.reasoning)
 	for _, path := range files {
 		if ours[filepath.Base(path)] {

@@ -183,7 +183,7 @@ func updateSessionLatest(sessionID string, change func(latest *sessionLatest, kn
 		hookLog(fmt.Sprintf("session %s: the state of the turn was not written (%v)", sessionID, err))
 		return
 	}
-	old, _ := filepath.Glob(filepath.Join(filepath.Dir(path), "*.json"))
+	old, _ := store.GlobIn(filepath.Dir(path), "*.json")
 	for _, p := range old {
 		// only a name the hook writes (sessionPath's), a file of its own
 		if !sessionLatestName.MatchString(filepath.Base(p)) {

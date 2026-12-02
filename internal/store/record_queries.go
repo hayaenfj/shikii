@@ -13,7 +13,7 @@ import (
 func (s Store) SpecIDs() ([]string, error) {
 	seen := map[string]bool{}
 	for _, sub := range []string{"records", "labels"} {
-		files, err := filepath.Glob(filepath.Join(s.Dir, sub, "*.jsonl"))
+		files, err := GlobIn(filepath.Join(s.Dir, sub), "*.jsonl")
 		if err != nil {
 			return nil, err
 		}

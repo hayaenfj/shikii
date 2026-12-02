@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/hayaenfj/shikii/internal/store"
 	"io"
 	"net"
 	"net/http"
@@ -87,7 +88,7 @@ func wikiContext(wikiDir string, sp *spec.Spec, model string) string {
 	add("How to ask this type of question", filepath.Join(wikiDir, "types", string(sp.Type)+".md"), 1500)
 	add("This model family", filepath.Join(wikiDir, "models", modelSlug(model)+".md"), 1200)
 	add("This decision's own rules and past lessons", filepath.Join(wikiDir, "specs", sp.ID+".md"), 1800)
-	if pats, _ := filepath.Glob(filepath.Join(wikiDir, "patterns", "*.md")); len(pats) > 0 {
+	if pats, _ := store.GlobIn(filepath.Join(wikiDir, "patterns"), "*.md"); len(pats) > 0 {
 		sort.Strings(pats)
 		for _, p := range pats {
 			if len([]rune(b.String())) > 5000 {

@@ -104,7 +104,7 @@ func unchangedProjectEntry(path string, wanted []byte) bool {
 // itself. An entry by the path for a store that already has its id was written by an older shikii on this machine: it is left as it is,
 // and its project is returned so the update can say so.
 func upgradeIndex(common string) (older []string) {
-	files, _ := filepath.Glob(filepath.Join(common, "projects", "*.json"))
+	files, _ := store.GlobIn(filepath.Join(common, "projects"), "*.json")
 	for _, path := range files {
 		p, ok := readEntry(path)
 		if !ok || p.StoreID != "" || filepath.Base(path) != p.ID+".json" || projectID(p.Path) != p.ID {
@@ -257,7 +257,7 @@ func entryFileName(path string, p projectEntry) bool {
 func registeredProjects(common string) []projectEntry {
 	projects := []projectEntry{}
 	seen := map[string]bool{}
-	files, _ := filepath.Glob(filepath.Join(common, "projects", "*.json"))
+	files, _ := store.GlobIn(filepath.Join(common, "projects"), "*.json")
 	for _, path := range files {
 		p, ok := readEntry(path)
 		if !ok || seen[p.Path] || !registeredEntryActive(path, p) {

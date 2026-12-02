@@ -21,7 +21,7 @@ func guardPath(root, id string) string { return filepath.Join(guardsDir(root), i
 func guardRecordsPath(root string) string { return filepath.Join(root, "records", "guards.jsonl") }
 
 func loadGuards(root string) ([]guard, error) {
-	files, _ := filepath.Glob(filepath.Join(guardsDir(root), "*.yaml"))
+	files, _ := store.GlobIn(guardsDir(root), "*.yaml")
 	sort.Strings(files)
 	var out []guard
 	for _, f := range files {
@@ -72,7 +72,7 @@ func saveGuard(root string, g guard) error {
 // enabledGuards are the checks the hooks run. A file that does not load (edited by hand and left invalid) is skipped with one line in
 // hook.log, so it never switches off the other checks; guard list, guard try and status still report it (loadGuards).
 func enabledGuards(root string) ([]guard, error) {
-	files, _ := filepath.Glob(filepath.Join(guardsDir(root), "*.yaml"))
+	files, _ := store.GlobIn(guardsDir(root), "*.yaml")
 	sort.Strings(files)
 	var out []guard
 	for _, f := range files {

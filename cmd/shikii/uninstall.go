@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/hayaenfj/shikii/internal/store"
 	"io"
 	"os"
 	"os/exec"
@@ -296,7 +297,7 @@ func shikiiSkillDir(dir string) (bool, error) {
 // runs `shikii serve --store <that project>/.shikii`. A pid now used by something else (or by another project's serve) is not listed.
 func runningPages(agent string) []pageRecord {
 	var out []pageRecord
-	files, _ := filepath.Glob(filepath.Join(agent, "pages", "*.json"))
+	files, _ := store.GlobIn(filepath.Join(agent, "pages"), "*.json")
 	for _, path := range files {
 		info, err := os.Lstat(path)
 		if err != nil || !info.Mode().IsRegular() {
@@ -481,7 +482,7 @@ func mcpProjects(agent string, registered []projectEntry) []projectEntry {
 	for _, p := range registered {
 		seen[p.Path] = true
 	}
-	files, _ := filepath.Glob(filepath.Join(agent, "projects", "*.json"))
+	files, _ := store.GlobIn(filepath.Join(agent, "projects"), "*.json")
 	for _, path := range files {
 		f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
 		if err != nil {

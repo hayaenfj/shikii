@@ -34,7 +34,7 @@ func (s Store) FindRecord(specID, traceID string) (*Record, error) {
 		files = []string{s.recordsPath(specID)}
 	} else {
 		var err error
-		files, err = filepath.Glob(filepath.Join(s.Dir, "records", "*.jsonl"))
+		files, err = GlobIn(filepath.Join(s.Dir, "records"), "*.jsonl")
 		if err != nil {
 			return nil, err
 		}

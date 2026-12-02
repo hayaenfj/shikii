@@ -485,7 +485,7 @@ func cmdHookVariantsCheck() error {
 // Unreadable files are skipped; if none can be read, the original <id>.yaml is returned (the caller's Load reports the error).
 func hookSpecPath(agent, id string) string {
 	base := filepath.Join(agent, "decisions", id+".yaml")
-	files, _ := filepath.Glob(filepath.Join(agent, "decisions", id+"-v*.yaml"))
+	files, _ := store.GlobIn(filepath.Join(agent, "decisions"), store.EscapePattern(id)+"-v*.yaml")
 	if len(files) == 0 {
 		return base // no adopted wording: the original, without reading it (the caller's Load reads it)
 	}

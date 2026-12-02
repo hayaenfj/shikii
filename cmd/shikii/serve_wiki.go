@@ -21,8 +21,8 @@ import (
 
 // wikiPages are the pages in wiki/patterns and wiki/patterns/drafts (pages without front matter are listed too, so it is clear they are not claims).
 func wikiPages(wikiRoot string) ([]string, error) {
-	a, _ := filepath.Glob(filepath.Join(wikiRoot, "patterns", "*.md"))
-	b, _ := filepath.Glob(filepath.Join(wikiRoot, "patterns", "drafts", "*.md"))
+	a, _ := store.GlobIn(filepath.Join(wikiRoot, "patterns"), "*.md")
+	b, _ := store.GlobIn(filepath.Join(wikiRoot, "patterns", "drafts"), "*.md")
 	all := append(a, b...)
 	sort.Strings(all)
 	return all, nil

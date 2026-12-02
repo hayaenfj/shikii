@@ -69,7 +69,7 @@ func cmdInit(args []string) error {
 	// person chose to have no hooks (audit of 0.31.0: the only project moved, or emptied to start over, got the hooks again).
 	firstProject := false
 	if agent, err := agentHome(); err == nil {
-		registrations, _ := filepath.Glob(filepath.Join(agent, "projects", "*.json"))
+		registrations, _ := store.GlobIn(filepath.Join(agent, "projects"), "*.json")
 		firstProject = len(registrations) == 0
 	}
 	if notice := relinkMovedStore(root, scope, true); strings.HasPrefix(notice, "shikii:") { // a moved folder (0.9.7)
