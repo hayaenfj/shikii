@@ -31,7 +31,7 @@ func recordWorkNote(book notebook.Book, w *workState, n workNote, resolve func([
 		return item, nil, e
 	}
 	publicationIntent := requiredPublicationIntent(w, n, d)
-	d.ChangeReason = strings.TrimSpace(d.ChangeReason + workNoteMark(w.Nonce[:8], signature[:12]))
+	d.ChangeReason = strings.TrimSpace(strings.TrimSpace(d.ChangeReason) + workNoteMark(w.Nonce[:8], signature[:12])) // the reason as the entrance measured it (trimmed), then the mark
 	// Recovery after a published article but a failed checkpoint uses the exact
 	// expected revision, never a newly read page as permission to overwrite it.
 	expected, hasExpected := w.Expected[key]
