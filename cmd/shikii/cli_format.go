@@ -53,6 +53,10 @@ func parseMixed(fs *flag.FlagSet, args []string) ([]string, error) {
 			return nil, err
 		}
 		rest := fs.Args()
+		if endedByTerminator(fs, args[:len(args)-len(rest)]) {
+			pos = append(pos, rest...) // after "--" everything is positional, a word that looks like a flag included
+			rest = nil
+		}
 		if len(rest) == 0 {
 			if err := resolveStoreFlag(fs); err != nil {
 				return nil, err
@@ -62,6 +66,36 @@ func parseMixed(fs *flag.FlagSet, args []string) ([]string, error) {
 		pos = append(pos, rest[0])
 		args = rest[1:]
 	}
+}
+
+// noArguments refuses a word left over after the flags, for the commands that take flags only. They read their arguments with fs.Parse,
+// which stops at the first word that is not a flag: the word was ignored, and the flags after it were never read.
+func noArguments(fs *flag.FlagSet, command string) error {
+	if fs.NArg() > 0 {
+		return fmt.Errorf("%s takes no arguments, only flags (got %q; a flag after it would not be read either)", command, fs.Arg(0))
+	}
+	return nil
+}
+
+// endedByTerminator reports whether the flags ended at a "--" (consumed is what Parse read: the last word is "--") and not because "--" was
+// the value of the flag before it (`--spec-id -- x` gives spec-id the value "--"). A "--" that follows a value-taking flag which itself was
+// the value of another one cannot be told from its spelling; that is not a case worth the guess.
+func endedByTerminator(fs *flag.FlagSet, consumed []string) bool {
+	n := len(consumed)
+	if n == 0 || consumed[n-1] != "--" {
+		return false
+	}
+	if n >= 2 {
+		prev := consumed[n-2]
+		if prev != "--" && strings.HasPrefix(prev, "-") && !strings.Contains(prev, "=") {
+			if f := fs.Lookup(strings.TrimLeft(prev, "-")); f != nil {
+				if b, ok := f.Value.(interface{ IsBoolFlag() bool }); !ok || !b.IsBoolFlag() {
+					return false
+				}
+			}
+		}
+	}
+	return true
 }
 
 func fmtDist(m map[string]float64) string {

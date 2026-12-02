@@ -26,6 +26,9 @@ func cmdDoctor(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if err := noArguments(fs, "doctor"); err != nil {
+		return err
+	}
 	if err := resolveStoreFlag(fs); err != nil {
 		return err
 	}

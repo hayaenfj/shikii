@@ -54,6 +54,9 @@ func cmdServe(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if err := noArguments(fs, "serve"); err != nil {
+		return err
+	}
 	if err := resolveStoreFlag(fs); err != nil {
 		return err
 	}

@@ -40,6 +40,9 @@ func cmdMCP(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if err := noArguments(fs, "mcp"); err != nil {
+		return err
+	}
 	log.SetOutput(os.Stderr) // stdout is the MCP channel. Logs go to stderr
 	o.ef.useForHookDecisions()
 	// A missing or unreadable project never stops the server before the handshake (0.9.3: Codex starts it in the folder its daemon started in,

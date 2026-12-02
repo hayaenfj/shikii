@@ -155,6 +155,12 @@ func cmdUp(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if err := noArguments(fs, "up"); err != nil {
+		return err
+	}
+	if err := checkUpPort(o.port); err != nil {
+		return err
+	}
 	if msg := upBlocked(*store); msg != "" {
 		return errors.New(msg)
 	}
@@ -260,4 +266,12 @@ func findReadout() (string, error) {
 		return p, nil
 	}
 	return "", errors.New("shikii-readout not found next to shikii or in PATH (the one-line installer in the README puts both in ~/.local/bin; make install does from a source checkout)")
+}
+
+// checkUpPort refuses a --port that readout cannot listen on or whose back port (llamaPortOffset above) is past 65535.
+func checkUpPort(port int) error {
+	if port < 1 || port+llamaPortOffset > 65535 {
+		return fmt.Errorf("--port %d: use 1 to %d (llama-server runs behind it on the port %d above)", port, 65535-llamaPortOffset, llamaPortOffset)
+	}
+	return nil
 }
