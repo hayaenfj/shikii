@@ -338,7 +338,7 @@ func runTune(o tuneOpts) (*tuneResult, error) {
 		res.Decision = "kept current (too few truths for a holdout)"
 		res.Lesson = fmt.Sprintf("%s looked better on the full bank (%.3f vs %.3f) but %d truths are too few for a holdout", scores[best].name, scores[best].acc, scores[0].acc, len(bank))
 		fmt.Fprintf(stdout, "winner: current (too few truths for a holdout; %s looked better on the full bank but that is not enough)\n", scores[best].name)
-	case res.Holdout <= scores[0].acc+1e-12 || res.PValue >= signTestAlpha:
+	case res.Holdout <= scores[0].acc+1e-12 || !(res.PValue < signTestAlpha): // not `>= alpha`: a NaN p-value must not adopt
 		// Even if it looks like a win over the whole bank, if the choosing does not beat the current one, or the margin can be explained by chance, do not change.
 		// Adding candidates does not raise the rate of adopting by mistake: the measuring fold is independent of the choosing side, so the sign test's p is as nominal
 		res.Decision = fmt.Sprintf("kept current (holdout %.3f vs %.3f, %d better / %d worse, p=%.3f: not enough evidence)", res.Holdout, scores[0].acc, res.HoldoutWins, res.HoldoutLosses, res.PValue)
