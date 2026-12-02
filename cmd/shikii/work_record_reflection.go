@@ -302,7 +302,7 @@ func earlierAssessedLessons(root, scope string, w *workState, token workToken) (
 // notThisRequestsLesson refuses a key that names no lesson delivered to the session's own agent during this request, with the
 // keys the record can take and, for an earlier request's lesson, the prepared refs.
 func notThisRequestsLesson(ref string, own []turnLesson, prepared []string) string {
-	text := fmt.Sprintf("unknown memory reference %q: not a lesson delivered to you during this request", ref)
+	text := fmt.Sprintf("unknown memory reference %q: not a lesson delivered to you during this request", workRefEcho(ref))
 	keys, seen := []string{}, map[string]bool{}
 	for _, l := range own {
 		if !seen[l.key] {

@@ -72,7 +72,7 @@ func listRefs(refs []string) string {
 // unknownPreparedRef refuses a memory or review reference the receipt did not prepare: it lists the ones it did, or says to leave
 // the field out when it prepared none (an agent often tries to assess a lesson it read by its knowledge ref or lesson id).
 func unknownPreparedRef(kind, ref string, prepared []string, where string) string {
-	text := fmt.Sprintf("unknown prepared %s reference %q", kind, ref)
+	text := fmt.Sprintf("unknown prepared %s reference %q", kind, workRefEcho(ref))
 	if len(prepared) > 0 {
 		return text + "; use the refs of " + where + " in the reply of prepare: " + listRefs(prepared)
 	}
@@ -85,7 +85,7 @@ func unknownPreparedRef(kind, ref string, prepared []string, where string) strin
 // unknownRelatedArticle refuses a related entry that is not an article the receipt read, with the refs it could use and how to
 // read another page into the receipt.
 func unknownRelatedArticle(ref string, read []string) string {
-	text := fmt.Sprintf("unknown related article %q", ref)
+	text := fmt.Sprintf("unknown related article %q", workRefEcho(ref))
 	if len(read) > 0 {
 		text += "; related takes the articles this receipt read: " + listRefs(read)
 	} else {
@@ -97,7 +97,7 @@ func unknownRelatedArticle(ref string, read []string) string {
 // unknownSourceRef refuses a source reference of a note, result or judgment. newN names observation N of the same call: when that
 // observation was refused, the note citing it is refused with it, and the fix is the observation's own error.
 func unknownSourceRef(ref string, observations int, usable []string) string {
-	text := fmt.Sprintf("unknown source reference %q", ref)
+	text := fmt.Sprintf("unknown source reference %q", workRefEcho(ref))
 	if number, ok := strings.CutPrefix(ref, "new"); ok {
 		if n, err := strconv.Atoi(number); err == nil && n >= 1 {
 			if n <= observations {
@@ -112,4 +112,15 @@ func unknownSourceRef(ref string, observations int, usable []string) string {
 	usable = append([]string{}, usable...)
 	sortRefs(usable)
 	return text + "; usable here: " + listRefs(usable) + " (and newN for observation N of the same call)"
+}
+
+// workRefMax is how much of a ref the reply of a record gives back. The refs shikii hands out are 16 characters or a short key; a longer one is
+// the agent's own text (the input allows 1 MiB), and the reply, which says it twice (the item and the refusal), has to stay in what a tool reply carries.
+const workRefMax = 200
+
+func workRefEcho(ref string) string {
+	if len(ref) <= workRefMax {
+		return ref
+	}
+	return assignmentClip(ref, workRefMax) + "..."
 }

@@ -175,6 +175,7 @@ func recordWork(root, scope string, req workRequest) (reply any, retErr error) {
 		}
 	}()
 	add := func(item workItem) {
+		item.Ref = workRefEcho(item.Ref) // a ref is the agent's free text: the reply gives back its start, not all of it
 		if item.Error != "" {
 			result.Complete = false
 			result.Errors = append(result.Errors, item)
