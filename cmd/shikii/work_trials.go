@@ -189,7 +189,11 @@ func bindWorkEvidence(book notebook.Book, w *workState, refs []string, resolve f
 			return nil, err
 		}
 		for _, id := range ids {
-			if !prepareWorkSource(book, id).Complete {
+			if s := prepareWorkSource(book, id); !s.Complete {
+				// the cause is in what the read returned (a page of the wiki that needs inspection, a source that is gone): without it the agent is told to send the evidence again, which cannot mend it
+				if cause, _ := s.Material["error"].(string); cause != "" {
+					return nil, fmt.Errorf("reasoning evidence is unavailable or incomplete (%s)", cause)
+				}
 				return nil, errors.New("reasoning evidence is unavailable or incomplete")
 			}
 			bound = append(bound, "source:"+id)

@@ -123,7 +123,7 @@ func (b Book) ReadSources(ids []string) (map[string]any, error) {
 	}
 	pages, issues, err := b.pages()
 	if err != nil || len(issues) > 0 {
-		return nil, errors.New("wiki pages need inspection before their sources can be read")
+		return nil, errors.New("wiki pages need inspection before their sources can be read (run `shikii wiki lint` and mend what it reports)")
 	}
 	expected := map[string]string{}
 	expectedText := map[string]string{}
