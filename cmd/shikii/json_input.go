@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 // decodeStrictObject is the one reader of a JSON object an agent sends (the CLI's standard input and the HTTP bodies behind the MCP
@@ -24,6 +25,11 @@ func decodeStrictObject(data []byte, target any) (err error, extra bool) {
 	// A byte order mark before the JSON (a file an editor saved, sent through a pipe) is not part of it: it was answered with
 	// "malformed (at byte 3)", which names no cause an agent can see.
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
+	// encoding/json reads a byte that is not UTF-8 as U+FFFD without an error, and what an agent sends as an observation is kept as a
+	// source: it would be saved changed and reported complete. Refuse it, where it is.
+	if at := firstInvalidUTF8(data); at >= 0 {
+		return fmt.Errorf("the JSON is not valid UTF-8 (the first bad byte is byte %d): send the text as UTF-8; shikii keeps what it is sent as it was, so it does not replace the byte", at+1), false
+	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(target); err != nil {
@@ -34,6 +40,18 @@ func decodeStrictObject(data []byte, target any) (err error, extra bool) {
 	}
 	var trailing any
 	return nil, dec.Decode(&trailing) != io.EOF
+}
+
+// firstInvalidUTF8 is the offset of the first byte of data that is not part of valid UTF-8, or -1.
+func firstInvalidUTF8(data []byte) int {
+	for i := 0; i < len(data); {
+		r, size := utf8.DecodeRune(data[i:])
+		if r == utf8.RuneError && size <= 1 {
+			return i
+		}
+		i += size
+	}
+	return -1
 }
 
 // noJSON reports whether an input holds no JSON at all: nothing, white space, or a byte order mark with nothing after it. The
