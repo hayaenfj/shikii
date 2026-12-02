@@ -73,11 +73,45 @@ func readClaimPage(path string) (claimPage, string, error) {
 		pairs := doc.Content[0].Content
 		for i := 0; i+1 < len(pairs); i += 2 {
 			if !known[pairs[i].Value] {
-				pg.extra = append(pg.extra, pairs[i], pairs[i+1])
+				// an alias is written as the value it points to: the anchor may sit on a key the machine owns, which is written without it
+				budget := claimAliasBudget
+				value := withoutAliases(pairs[i+1], &budget)
+				if value == nil {
+					return pg, "", fmt.Errorf("%s: front matter: the aliases of %q expand to more than %d nodes", path, pairs[i].Value, claimAliasBudget)
+				}
+				pg.extra = append(pg.extra, pairs[i], value)
 			}
 		}
 	}
 	return pg, body, nil
+}
+
+// claimAliasBudget is how many nodes the value of one unknown key may have once its aliases are written out.
+const claimAliasBudget = 10000
+
+// withoutAliases copies n with every alias replaced by a copy of the node it points to. It returns nil when the copy would pass the budget
+// (aliases of aliases grow exponentially).
+func withoutAliases(n *yaml.Node, budget *int) *yaml.Node {
+	if n == nil {
+		return nil
+	}
+	if *budget--; *budget < 0 {
+		return nil
+	}
+	if n.Kind == yaml.AliasNode {
+		return withoutAliases(n.Alias, budget)
+	}
+	c := *n
+	c.Anchor = "" // nothing points at it any more (a second definition of the same anchor would be written)
+	c.Content = nil
+	for _, child := range n.Content {
+		cc := withoutAliases(child, budget)
+		if cc == nil {
+			return nil
+		}
+		c.Content = append(c.Content, cc)
+	}
+	return &c
 }
 
 // writeClaimPage rewrites the front matter and puts the body back as is.

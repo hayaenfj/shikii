@@ -52,3 +52,44 @@ func TestWriteClaimPageKeepsTheValuesOfUnknownFrontMatterKeysAsWritten(t *testin
 		t.Errorf("a second write changed the page:\n--- first\n%s\n--- second\n%s", text, again)
 	}
 }
+
+// An unknown key that is an alias (summary: *c) to an anchor on a key the machine owns (claim: &c ...) lost its anchor when the page was
+// written (the known keys are written from their values), so the page could not be read again: "unknown anchor 'c' referenced". Each alias
+// of an unknown key is written as the value it points to.
+func TestWriteClaimPageKeepsAnAliasOfAnUnknownKeyReadable(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "p.md")
+	src := "---\nclaim: &c a claim\nstatus: tentative\nsummary: *c\nnotes: [*c, plain]\n---\n# body\n"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pg, body, err := readClaimPage(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pg.Status = "confirmed"
+	if err := writeClaimPage(path, pg, body); err != nil {
+		t.Fatal(err)
+	}
+	again, _, err := readClaimPage(path)
+	if err != nil {
+		t.Fatalf("the page written after a status change must be readable: %v", err)
+	}
+	got, _ := os.ReadFile(path)
+	if again.Status != "confirmed" || !strings.Contains(string(got), "summary: a claim") || !strings.Contains(string(got), "notes: [a claim, plain]") {
+		t.Errorf("the alias must be written as the value it points to:\n%s", got)
+	}
+	// a negative control: aliases that expand to a very large value are refused, not copied without a limit
+	bomb := "---\nclaim: a\nl0: &l0 [x, x, x, x, x, x, x, x, x, x]\n"
+	for i := 1; i <= 8; i++ {
+		bomb += "l" + string(rune('0'+i)) + ": &l" + string(rune('0'+i)) + " [*l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + "]\n"
+	}
+	bomb += "---\n# body\n"
+	bombPath := filepath.Join(dir, "bomb.md")
+	if err := os.WriteFile(bombPath, []byte(bomb), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := readClaimPage(bombPath); err == nil || !strings.Contains(err.Error(), "alias") {
+		t.Errorf("an alias that expands without limit must be refused naming the aliases, got %v", err)
+	}
+}
