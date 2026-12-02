@@ -211,7 +211,7 @@ func fitSourcePart(text string, fits func(int) bool, hints ...int) error {
 					break
 				}
 				high = boundary(high)
-				if !fits(high) {
+				if high <= low || !fits(high) { // doubling fell back to the same character boundary: nothing larger to try this way
 					break
 				}
 				low = high

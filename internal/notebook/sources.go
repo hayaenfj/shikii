@@ -144,7 +144,7 @@ func (o Observation) problem() string {
 		return "reference is longer than 1000 bytes"
 	case len(o.Version) > 200:
 		return "version is longer than 200 bytes"
-	case o.ObservedAt.IsZero() || o.ObservedAt.Year() < 1970 || o.ObservedAt.Year() > 9999:
+	case o.ObservedAt.IsZero() || o.ObservedAt.UTC().Year() < 1970 || o.ObservedAt.UTC().Year() > 9999: // the year it is saved with: the time is stored in UTC
 		return "observed_at is missing or out of range (RFC3339)"
 	}
 	return ""
@@ -159,7 +159,10 @@ func (b Book) capture(o Observation) (Observation, error) {
 		return Observation{}, errors.New("wiki capture: " + problem + " (a source needs kind, title, content, reference, version and observed_at)")
 	}
 	o.ObservedAt = o.ObservedAt.UTC()
-	data, _ := json.Marshal(o)
+	data, err := json.Marshal(o)
+	if err != nil { // never write what could not be encoded (an empty file was written, named by the hash of nothing)
+		return Observation{}, fmt.Errorf("wiki capture: the source record cannot be encoded: %w", err)
+	}
 	o.ID = digest(data)[:16] // the content alone: the same evidence has the same id wherever the folder is (0.9.7)
 	dir, err := b.directory(true, "sources")
 	if err != nil {
@@ -185,7 +188,9 @@ func (b Book) capture(o Observation) (Observation, error) {
 			return Observation{}, err
 		}
 	}
-	data, _ = json.Marshal(o)
+	if data, err = json.Marshal(o); err != nil {
+		return Observation{}, fmt.Errorf("wiki capture: the source record cannot be encoded: %w", err)
+	}
 	if len(data) > store.MaxLineBytes {
 		return Observation{}, fmt.Errorf("the source record JSON must be %d MiB or less (the store's line limit)", store.MaxLineBytes>>20)
 	}
