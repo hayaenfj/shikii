@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -58,6 +59,13 @@ func validateWorkRecording(req workRequest) error {
 }
 
 func recordWork(root, scope string, req workRequest) (reply any, retErr error) {
+	// the result and the notes are filled in below and normalized later: do that in copies. The caller's request shares the result (a pointer)
+	// and the notes (one array), and an assignment event hashes its request again after this call to tell a retry of the same content
+	if req.Result != nil {
+		result := *req.Result
+		req.Result = &result
+	}
+	req.Notes = slices.Clone(req.Notes)
 	if req.Result != nil && req.Result.Ref == "" && req.Reading != nil && req.Reading.Ref == "" {
 		if req.Result.Sufficient != nil && req.Reading.Sufficient != nil && *req.Result.Sufficient != *req.Reading.Sufficient {
 			return nil, errors.New("result and reading quality disagree; retain the actual checked result")
