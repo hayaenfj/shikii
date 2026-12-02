@@ -112,6 +112,7 @@ func excludeProjectStore(scope string) error {
 		if !eventPlaces.ask(ctx, func(ctx context.Context) bool {
 			cmd := exec.CommandContext(ctx, "git", "rev-parse", "--git-path", "info/exclude")
 			cmd.Dir = scope
+			cmd.WaitDelay = hookGitWaitDelay // as every git question of a hook: a child of git that outlives the time limit must not keep the pipe
 			raw, err = cmd.Output()
 			return gitAnswered(ctx, err)
 		}) || err != nil {
