@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/hayaenfj/shikii/internal/spec"
 	"gopkg.in/yaml.v3"
@@ -165,6 +167,11 @@ func cmdNew(args []string) error {
 			}
 		}
 	}
+	for _, name := range inputs {
+		if strings.TrimSpace(name) == "" { // an empty name cannot be filled into a template (and heads a line of it with nothing)
+			return fmt.Errorf("--input needs a name, got %q", name)
+		}
+	}
 	if len(inputs) > 0 {
 		sp.State.Required = append([]string(nil), inputs...)
 		if len(inputs) == 1 {
@@ -175,7 +182,7 @@ func cmdNew(args []string) error {
 				if i > 0 {
 					b.WriteString("\n")
 				}
-				fmt.Fprintf(&b, "%s: {{ %s }}\n", strings.ToUpper(name[:1])+name[1:], name)
+				fmt.Fprintf(&b, "%s: {{ %s }}\n", capitalize(name), name)
 			}
 			sp.State.Template = b.String()
 		}
@@ -266,4 +273,14 @@ func isSet(fs *flag.FlagSet, name string) bool {
 		}
 	})
 	return set
+}
+
+// capitalize puts the first letter of name in capitals. It cuts at the first letter, not the first byte: a name in katakana starts with a
+// multi-byte letter, and cutting it in the middle left a string that is not UTF-8.
+func capitalize(name string) string {
+	r, n := utf8.DecodeRuneInString(name)
+	if r == utf8.RuneError && n <= 1 {
+		return name
+	}
+	return string(unicode.ToUpper(r)) + name[n:]
 }
