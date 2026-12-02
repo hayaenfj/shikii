@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -152,6 +151,11 @@ func guardTurnInputStopped(root, cwd, before string, kept *keptLines, changed []
 	}
 	top := place.top
 	in.repo = top
+	topRoot, err := os.OpenRoot(top)
+	if err != nil {
+		return in
+	}
+	defer topRoot.Close()
 	var stopped *stoppedTable
 	if root != "" {
 		if scope := feedbackScope(top); scope != "" {
@@ -176,8 +180,8 @@ func guardTurnInputStopped(root, cwd, before string, kept *keptLines, changed []
 		if i >= guardFilesMax {
 			break
 		}
-		now, err := os.ReadFile(filepath.Join(top, filepath.FromSlash(p)))
-		if err != nil || len(now) > guardFileBytesMax || isBinary(now) {
+		now, ok := readGuardFile(topRoot, p)
+		if !ok || isBinary(now) {
 			continue
 		}
 		startHead := headOf(p)
@@ -255,12 +259,17 @@ func guardWorkingTreeInput(dir string) guardInput {
 		}
 		in.Changed = append(in.Changed, p)
 	}
+	topRoot, err := os.OpenRoot(top)
+	if err != nil {
+		return in
+	}
+	defer topRoot.Close()
 	for i, p := range in.Changed {
 		if i >= guardFilesMax {
 			break
 		}
-		now, err := os.ReadFile(filepath.Join(top, filepath.FromSlash(p)))
-		if err != nil || len(now) > guardFileBytesMax || isBinary(now) {
+		now, ok := readGuardFile(topRoot, p)
+		if !ok || isBinary(now) {
 			continue
 		}
 		var old []byte
@@ -312,12 +321,17 @@ func guardSinceInput(dir, base string) guardInput {
 			add(line[3:])
 		}
 	}
+	topRoot, err := os.OpenRoot(top)
+	if err != nil {
+		return in
+	}
+	defer topRoot.Close()
 	for i, p := range in.Changed {
 		if i >= guardFilesMax {
 			break
 		}
-		now, err := os.ReadFile(filepath.Join(top, filepath.FromSlash(p)))
-		if err != nil || len(now) > guardFileBytesMax || isBinary(now) {
+		now, ok := readGuardFile(topRoot, p)
+		if !ok || isBinary(now) {
 			continue
 		}
 		var old []byte
