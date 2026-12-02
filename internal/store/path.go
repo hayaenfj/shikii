@@ -14,6 +14,9 @@ import (
 // parentRoot opens from the storage location down to the last parent using only ordinary folders.
 // After opening each folder it checks it is still the same object, and from then on uses a Root that is not affected by renames.
 func (s Store) parentRoot(path string, create bool) (*os.Root, string, error) {
+	if s.Dir == "" { // Abs("") is the current folder: a store with no folder would write records/ there
+		return nil, "", errors.New("the store has no folder")
+	}
 	rootPath, err := filepath.Abs(s.Dir)
 	if err != nil {
 		return nil, "", err

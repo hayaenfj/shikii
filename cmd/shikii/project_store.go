@@ -56,6 +56,9 @@ func resolveStoreFlag(fs *flag.FlagSet) error {
 		return nil
 	}
 	path := f.Value.String()
+	if path == "" { // an empty path is the current folder to every file call: gc --apply --store "" removed records there
+		return errors.New("--store is empty: give the project's .shikii folder, or leave --store out")
+	}
 	if path == ".shikii" {
 		var err error
 		path, err = defaultProjectStore()
