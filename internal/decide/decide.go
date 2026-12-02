@@ -400,10 +400,10 @@ func applyCalibration(sp *spec.Spec, model string, raw map[string]float64) (map[
 	if c.Method == "identity" {
 		return out, true
 	}
-	if c.Method == "vector" && sp.Type != spec.Noul && c.Temperature > 0 {
+	if c.Method == "vector" && sp.Type != spec.Noul && c.UsableConstants() {
 		return calib.Vector{Temperature: c.Temperature, Biases: c.Biases}.Apply(raw), true
 	}
-	if sp.Type != spec.Noul || c.Method != "platt" || !(c.Temperature > 0) { // not `<= 0`: NaN passes it
+	if sp.Type != spec.Noul || c.Method != "platt" || !c.UsableConstants() {
 		return out, false
 	}
 	p := calib.Platt{Bias: c.Bias, Temperature: c.Temperature}.Apply(calib.Logit(raw["yes"]))

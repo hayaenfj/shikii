@@ -40,8 +40,8 @@ func cmdDrift(args []string) error {
 	if c == nil {
 		return fmt.Errorf("drift: no current calibration for model %s (hash %s); nothing to drift from", *model, sp.Hash())
 	}
-	if (c.Method == "platt" || c.Method == "vector") && !(c.Temperature > 0) {
-		return fmt.Errorf("drift: calibration for %s has temperature %g (not > 0); the block is broken or hand-written, run check", *model, c.Temperature)
+	if (c.Method == "platt" || c.Method == "vector") && !c.UsableConstants() {
+		return fmt.Errorf("drift: calibration for %s has constants that cannot be applied (temperature %g, bias %g: a temperature above 0 and finite numbers are needed); the block is broken or hand-written, run check", *model, c.Temperature, c.Bias)
 	}
 	all, err := (store.Store{Dir: *storeDir}).Labels(sp.ID, sp.Hash(), *model)
 	if err != nil {

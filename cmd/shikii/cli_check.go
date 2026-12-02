@@ -83,13 +83,13 @@ func checkSpec(sp *spec.Spec, st store.Store) []string {
 		switch c.Method {
 		case "identity":
 		case "platt":
-			if sp.Type != spec.Noul || !(c.Temperature > 0) { // not `<= 0`: NaN (.nan in the YAML) passes it
-				out = append(out, key+": platt requires noul and temperature > 0")
+			if sp.Type != spec.Noul || !c.UsableConstants() {
+				out = append(out, key+": platt requires noul, temperature > 0 and finite numbers for the temperature and the bias")
 				continue
 			}
 		case "vector":
-			if sp.Type == spec.Noul || !(c.Temperature > 0) {
-				out = append(out, key+": vector requires choice/score and temperature > 0")
+			if sp.Type == spec.Noul || !c.UsableConstants() {
+				out = append(out, key+": vector requires choice/score, temperature > 0 and finite numbers for the temperature and the biases")
 				continue
 			}
 		default:

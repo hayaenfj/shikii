@@ -50,3 +50,26 @@ func TestCheckRefusesAPlattBlockWithANaNTemperature(t *testing.T) {
 		t.Errorf("a NaN temperature must be named as such")
 	}
 }
+
+// The constants of a hand-written block must be finite, not only the temperature positive: a bias of .nan or a temperature of +Inf passed
+// the check, and the block then made every answer NaN or 0.5 with the mark "calibrated".
+func TestCheckRefusesACalibrationBlockWhoseConstantsAreNotFinite(t *testing.T) {
+	for name, c := range map[string]spec.Calibration{
+		"platt bias NaN":         {Method: "platt", Bias: math.NaN(), Temperature: 1},
+		"platt temperature +Inf": {Method: "platt", Temperature: math.Inf(1)},
+	} {
+		dir := t.TempDir()
+		st := mustLoad(t, writeNamedNoulSpec(t, dir, "noulspec"))
+		c.Model, c.SpecHash, c.N, c.FittedAt = "m", st.Hash(), 5, "2026-12-01"
+		st.Calibration = []spec.Calibration{c}
+		found := false
+		for _, v := range checkSpec(st, store.Store{Dir: filepath.Join(dir, ".shikii")}) {
+			if strings.Contains(v, "finite") {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s: the constants must be refused as not finite", name)
+		}
+	}
+}
