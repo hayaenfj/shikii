@@ -49,7 +49,7 @@ func TestDecodeObjectRefusesABodyThatIsNotValidUTF8(t *testing.T) {
 		t.Fatalf("a body with a byte that is not UTF-8 must be refused naming it, got %v %q", err, into.Reason)
 	}
 	// a negative control: UTF-8 (Japanese, a byte order mark first) is read
-	if err := decodeObject(strings.NewReader("\xef\xbb\xbf{\"reason\":\"あい\"}"), &into); err != nil || into.Reason != "あい" {
+	if err := decodeObject(strings.NewReader("\xef\xbb\xbf{\"reason\":\"\u3042\u3044\"}"), &into); err != nil || into.Reason != "\u3042\u3044" {
 		t.Errorf("valid UTF-8 is read: %v %q", err, into.Reason)
 	}
 }
