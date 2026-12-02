@@ -14,7 +14,7 @@ These fixes come from reading the whole project for bugs. Apart from starting a 
 - `shikii calibrate` shows the ranges and counts of its reliability table correctly when `--bins` is not 10. Before, it printed ranges such as `[0.1,0.1)` and showed a weighted count such as 0.25 as 0. A value exactly on the edge of a range is now counted in the right range.
 - `shikii calibrate` says "not measured" when it has too few answers to run its cross-validation. Before, it printed stand-in numbers as if they had been measured.
 - `shikii calibrate` and `shikii check` now refuse a value in the file of correct answers that is not one of the question's options (a misspelling, for example), and name the row. Before, `calibrate` counted it as a wrong answer and `check` used it as a label that matches nothing.
-- A value with spaces around it in the file of correct answers, such as ` question `, is now read as that option by `shikii calibrate` and `shikii check`. Before, `calibrate` counted it as a wrong answer.
+- A value with spaces around it in the file of correct answers, such as ` question `, is now read as that option by `shikii calibrate`, `shikii check` and `shikii tune`. Before, `calibrate` counted it as a wrong answer.
 - `shikii bias` no longer ends with "ok" when it could not ask a single row.
 - `shikii drift` now refuses a window below 1 and a tolerance that is negative or not a number, and `shikii bias` a number of rows or of permutations below 1, before they start. Before, they crashed, or reported success or a false warning.
 - The table of wrong answers that `shikii tune` hands to the AI that proposes wordings now shows weighted counts such as 0.5. Before, it showed them as 0.
