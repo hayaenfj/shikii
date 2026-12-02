@@ -79,10 +79,12 @@ func TestWriteClaimPageKeepsAnAliasOfAnUnknownKeyReadable(t *testing.T) {
 	if again.Status != "confirmed" || !strings.Contains(string(got), "summary: a claim") || !strings.Contains(string(got), "notes: [a claim, plain]") {
 		t.Errorf("the alias must be written as the value it points to:\n%s", got)
 	}
-	// a negative control: aliases that expand to a very large value are refused, not copied without a limit
+	// a negative control: aliases that expand to a very large value are refused. The bomb has 10^5 nodes when written out: more than the
+	// limit, and small enough to finish, so a missing limit fails this test instead of never ending
 	bomb := "---\nclaim: a\nl0: &l0 [x, x, x, x, x, x, x, x, x, x]\n"
-	for i := 1; i <= 8; i++ {
-		bomb += "l" + string(rune('0'+i)) + ": &l" + string(rune('0'+i)) + " [*l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + ", *l" + string(rune('0'+i-1)) + "]\n"
+	for i := 1; i <= 4; i++ {
+		prev := "*l" + string(rune('0'+i-1))
+		bomb += "l" + string(rune('0'+i)) + ": &l" + string(rune('0'+i)) + " [" + strings.TrimSuffix(strings.Repeat(prev+", ", 10), ", ") + "]\n"
 	}
 	bomb += "---\n# body\n"
 	bombPath := filepath.Join(dir, "bomb.md")
@@ -91,5 +93,35 @@ func TestWriteClaimPageKeepsAnAliasOfAnUnknownKeyReadable(t *testing.T) {
 	}
 	if _, _, err := readClaimPage(bombPath); err == nil || !strings.Contains(err.Error(), "alias") {
 		t.Errorf("an alias that expands without limit must be refused naming the aliases, got %v", err)
+	}
+}
+
+// The limit on what the aliases expand to is the page's, not each key's: many keys that each point to a large (but allowed) value
+// together took gigabytes. And an alias in the place of a key (`*c : bar`) is written out as the key it points to as well, or the
+// page cannot be read after a status change.
+func TestClaimPageAliasesAreBoundedForThePageAndAlsoAsKeys(t *testing.T) {
+	dir := t.TempDir()
+	big := "big: &big [" + strings.TrimSuffix(strings.Repeat("x, ", 6000), ", ") + "]\n"
+	path := filepath.Join(dir, "many.md")
+	if err := os.WriteFile(path, []byte("---\nclaim: a\n"+big+"u1: *big\nu2: *big\n---\n# body\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := readClaimPage(path); err == nil || !strings.Contains(err.Error(), "alias") {
+		t.Errorf("three copies of a 6000-node value pass the limit of the page: want a refusal naming the aliases, got %v", err)
+	}
+	keyed := filepath.Join(dir, "keyed.md")
+	if err := os.WriteFile(keyed, []byte("---\nclaim: &c sum\nstatus: tentative\n*c : bar\n---\n# body\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pg, body, err := readClaimPage(keyed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pg.Status = "confirmed"
+	if err := writeClaimPage(keyed, pg, body); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := readClaimPage(keyed); err != nil {
+		t.Errorf("the page written after a status change must be readable: %v", err)
 	}
 }

@@ -71,22 +71,25 @@ func readClaimPage(path string) (claimPage, string, error) {
 	if err := yaml.Unmarshal([]byte(front), &doc); err == nil && doc.Kind == yaml.DocumentNode && len(doc.Content) == 1 && doc.Content[0].Kind == yaml.MappingNode {
 		known := map[string]bool{"claim": true, "status": true, "applies_to": true, "evidence": true, "retest": true}
 		pairs := doc.Content[0].Content
+		budget := claimAliasBudget // one for the whole front matter
 		for i := 0; i+1 < len(pairs); i += 2 {
 			if !known[pairs[i].Value] {
-				// an alias is written as the value it points to: the anchor may sit on a key the machine owns, which is written without it
-				budget := claimAliasBudget
-				value := withoutAliases(pairs[i+1], &budget)
-				if value == nil {
-					return pg, "", fmt.Errorf("%s: front matter: the aliases of %q expand to more than %d nodes", path, pairs[i].Value, claimAliasBudget)
+				// an alias (as a value, or in the place of a key) is written as what it points to: the anchor may sit on a key the machine owns,
+				// which is written without it
+				key, value := withoutAliases(pairs[i], &budget), withoutAliases(pairs[i+1], &budget)
+				if key == nil || value == nil {
+					return pg, "", fmt.Errorf("%s: front matter: the aliases of the front matter expand to more than %d nodes", path, claimAliasBudget)
 				}
-				pg.extra = append(pg.extra, pairs[i], value)
+				if !known[key.Value] { // an alias that stands for a key the machine owns (claim: ...) is not another key
+					pg.extra = append(pg.extra, key, value)
+				}
 			}
 		}
 	}
 	return pg, body, nil
 }
 
-// claimAliasBudget is how many nodes the value of one unknown key may have once its aliases are written out.
+// claimAliasBudget is how many nodes the unknown keys of a front matter may have in all once their aliases are written out.
 const claimAliasBudget = 10000
 
 // withoutAliases copies n with every alias replaced by a copy of the node it points to. It returns nil when the copy would pass the budget
