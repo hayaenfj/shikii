@@ -142,7 +142,7 @@ func fileRowTruth(sp *spec.Spec, i int, raw json.RawMessage) (string, error) {
 	if !truthKnown(sp, truth) {
 		return "", fmt.Errorf("row %d: truth %q is not an option of %s (use an option id or level number; !<id> says \"not this one\")", i, truth, sp.ID)
 	}
-	return strings.TrimSpace(truth), nil // truthKnown looked at the trimmed answer: the row carries what it looked at
+	return truth, nil
 }
 
 func parseTruth(t spec.Type, raw json.RawMessage) (string, error) {
@@ -164,5 +164,5 @@ func parseTruth(t spec.Type, raw json.RawMessage) (string, error) {
 	if t == spec.Noul && s != "yes" && s != "no" {
 		return "", fmt.Errorf("noul truth must be yes or no (or true / false), got %q", s)
 	}
-	return s, nil
+	return strings.TrimSpace(s), nil // spaces around an answer are not part of it, for every reader of a labeled file (truthKnown looks at the trimmed one)
 }

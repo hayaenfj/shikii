@@ -112,3 +112,22 @@ func TestEveryReaderRefusesTheWeightOfARowItDoesNotUse(t *testing.T) {
 		t.Errorf("the truth bank skips a row without inputs: %v (%d rows)", err, len(bank))
 	}
 }
+
+// The truth bank of tune reads the labeled file with a reader of its own (parseTruth); the truth " question " was accepted as an answer
+// and kept with its spaces, so a row answered correctly was counted as wrong. Every reader of the file reads the truth without them.
+func TestTheTruthBankReadsATruthWithSpacesAroundItWithoutThem(t *testing.T) {
+	dir := t.TempDir()
+	sp, err := spec.Load(writeSpec(t, dir, "false"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := store.Store{Dir: filepath.Join(dir, "store")}
+	path := filepath.Join(dir, "rows.json")
+	if err := os.WriteFile(path, []byte(`[{"inputs":{"message":"why is this"},"truth":" question "}]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bank, _, err := truthBank(sp, st, path)
+	if err != nil || len(bank) != 1 || bank[0].truth != "question" {
+		t.Fatalf("want the truth %q, got %v %+v", "question", err, bank)
+	}
+}
