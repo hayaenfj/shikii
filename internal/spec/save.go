@@ -30,6 +30,9 @@ func (s *Spec) Save() error {
 	if err != nil {
 		return err
 	}
+	if err := oneDocument(src); err != nil {
+		return fmt.Errorf("%s: %w", s.path, err)
+	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(src, &doc); err != nil {
 		return err
