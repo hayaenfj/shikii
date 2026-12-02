@@ -32,7 +32,11 @@ func cmdStatus(args []string) error {
 		if err != nil {
 			return err
 		}
-		specs[sp.ID] = sp
+		// for the same id the larger version wins, as on the page and in the hook (tune keeps an adopted wording as <id>-v2.yaml beside <id>.yaml,
+		// and the file names sort the original last)
+		if cur, ok := specs[sp.ID]; !ok || sp.Version > cur.Version {
+			specs[sp.ID] = sp
+		}
 	}
 	ids, err := st.SpecIDs()
 	if err != nil {
