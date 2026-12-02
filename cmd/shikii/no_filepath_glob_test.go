@@ -11,8 +11,9 @@ import (
 	"testing"
 )
 
-// filepath.Glob reads the whole path it is given as a pattern. A project kept in a folder with [ ] * ? or \ in its name (proj[1]/.shikii)
-// matched nothing (status said "no records", gc removed nothing, "proj[x" was a syntax error), and 21 places listed their files that way.
+// filepath.Glob reads the whole path it is given as a pattern. A project kept in a folder with [ or \ in its name (proj[1]/.shikii)
+// matched nothing (status said "no records", gc removed nothing, "proj[x" was a syntax error; a name with only * or ? matched itself), and
+// 22 places listed their files that way.
 // store.GlobIn lists one folder as a plain path and takes a pattern for the names only. No shipped code may refer to filepath.Glob;
 // this test reads the syntax of every shipped Go file, so a different local name for the package, a dot import or a function value is
 // found too (a test of the call's spelling would miss them).
