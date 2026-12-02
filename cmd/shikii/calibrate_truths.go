@@ -63,9 +63,9 @@ func labelsFromFile(sp *spec.Spec, path string, ef endpointFlags, st store.Store
 	model := ""
 	out := make([]store.Label, 0, len(rows))
 	for i, r := range rows {
-		truth, err := parseTruth(sp.Type, r.Truth)
+		truth, err := fileRowTruth(sp, i, r.Truth)
 		if err != nil {
-			return nil, "", fmt.Errorf("row %d: %w", i, err)
+			return nil, "", err
 		}
 		// refused before the model is asked (a negative weight used to become a firm 1, and 5 went into the fit as it was)
 		weight, err := fileRowWeight(i, r.Weight)

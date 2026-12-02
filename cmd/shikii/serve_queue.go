@@ -196,7 +196,7 @@ func (s *server) maybeCalibrate(specID, hash, model string) (string, bool) {
 		return "", false
 	}
 	rs, rung := sp, "minimal" // this record's rung. A line is drawn only for this rung (other rungs' lines are not touched)
-	if hash == sp.ContextHash() {
+	if sp.IsContextHash(hash) {
 		rs, rung = sp.ContextSpec(), "context"
 	}
 	if c := rs.CalibrationFor(model); c != nil && c.SpecHash == hash {

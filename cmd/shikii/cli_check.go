@@ -50,11 +50,14 @@ func cmdCheck(args []string) error {
 			violations++
 			continue
 		}
-		for _, v := range checkSpec(sp, store.Store{Dir: *storeDir}) {
+		found := checkSpec(sp, store.Store{Dir: *storeDir})
+		for _, v := range found {
 			fmt.Fprintf(stdout, "FAIL %s: %s\n", sp.ID, v)
 			violations++
 		}
-		fmt.Fprintf(stdout, "ok   %s hash=%s calibrations=%d\n", sp.ID, sp.Hash(), len(sp.Calibration))
+		if len(found) == 0 { // a spec with a violation is not also said to be ok
+			fmt.Fprintf(stdout, "ok   %s hash=%s calibrations=%d\n", sp.ID, sp.Hash(), len(sp.Calibration))
+		}
 	}
 	if violations > 0 {
 		return fmt.Errorf("check: %d violation(s)", violations)
@@ -70,7 +73,7 @@ func checkSpec(sp *spec.Spec, st store.Store) []string {
 	for _, c := range sp.Calibration {
 		key := fmt.Sprintf("calibration(model=%s)", c.Model)
 		sp := base // the spec for this line's rung (a context-rung line is verified with the context rung's hash and truths)
-		if c.SpecHash == base.ContextHash() {
+		if base.IsContextHash(c.SpecHash) {
 			sp = base.ContextSpec()
 			key = fmt.Sprintf("calibration(model=%s, context rung)", c.Model)
 		} else if c.SpecHash != h {
@@ -80,12 +83,12 @@ func checkSpec(sp *spec.Spec, st store.Store) []string {
 		switch c.Method {
 		case "identity":
 		case "platt":
-			if sp.Type != spec.Noul || c.Temperature <= 0 {
+			if sp.Type != spec.Noul || !(c.Temperature > 0) { // not `<= 0`: NaN (.nan in the YAML) passes it
 				out = append(out, key+": platt requires noul and temperature > 0")
 				continue
 			}
 		case "vector":
-			if sp.Type == spec.Noul || c.Temperature <= 0 {
+			if sp.Type == spec.Noul || !(c.Temperature > 0) {
 				out = append(out, key+": vector requires choice/score and temperature > 0")
 				continue
 			}
@@ -209,7 +212,7 @@ func collectLabels(sp *spec.Spec, st store.Store, model, fittedOn string) ([]sto
 		if given == nil {
 			continue // rows that need the model are not used in check
 		}
-		truth, err := parseTruth(sp.Type, r.Truth)
+		truth, err := fileRowTruth(sp, i, r.Truth)
 		if err != nil {
 			return nil, err
 		}

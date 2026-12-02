@@ -130,6 +130,20 @@ func rawFromRow(sp *spec.Spec, raw json.RawMessage) (map[string]float64, error) 
 	return dist, nil
 }
 
+// fileRowTruth is the truth of row i of a labeled file for the spec: of the right form (parseTruth) and an answer of this spec. A typo
+// in a choice id or a level number was counted as a wrong answer by calibrate and check without a word, while import refuses it and tune
+// and bias count it as skipped.
+func fileRowTruth(sp *spec.Spec, i int, raw json.RawMessage) (string, error) {
+	truth, err := parseTruth(sp.Type, raw)
+	if err != nil {
+		return "", fmt.Errorf("row %d: %w", i, err)
+	}
+	if !truthKnown(sp, truth) {
+		return "", fmt.Errorf("row %d: truth %q is not an option of %s (use an option id or level number; !<id> says \"not this one\")", i, truth, sp.ID)
+	}
+	return truth, nil
+}
+
 func parseTruth(t spec.Type, raw json.RawMessage) (string, error) {
 	var b bool
 	if err := json.Unmarshal(raw, &b); err == nil {

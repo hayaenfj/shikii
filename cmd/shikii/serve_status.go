@@ -63,7 +63,7 @@ func (s *server) handleStatus(w http.ResponseWriter, r *http.Request) {
 			state := "collecting"
 			method, rung := "", "minimal"
 			rs := sp // this hash's rung
-			if hash == sp.ContextHash() {
+			if sp.IsContextHash(hash) {
 				rs, rung = sp.ContextSpec(), "context"
 			}
 			// n is the count calibration uses (0.9.3): the latest truth per input, from people and results only (machine truths and re-labels do not raise it)
@@ -75,7 +75,7 @@ func (s *server) handleStatus(w http.ResponseWriter, r *http.Request) {
 				state, method = "calibrated", rs.CalibrationFor(model).Method
 			default:
 				// Do not say "complete" from counts alone (0.8.3): separate having answers on only one side, tried and could not separate, and partway through automatic drawing
-				tried := (hash == sp.Hash() || hash == sp.ContextHash()) && triedWithoutLine(s.st.Dir, sp, model)
+				tried := sp.LiveHash(hash) && triedWithoutLine(s.st.Dir, sp, model)
 				if _, ok := readStopped(s.st.Dir, sp); ok && hash == sp.Hash() { // the wording's stop, on every model's key
 					state = "stopped" // the stop rule asks it on 1 request in 20 only (0.10)
 					break

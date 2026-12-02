@@ -48,9 +48,13 @@ func (s *Spec) ContextHash() string {
 	return ""
 }
 
+// IsContextHash reports whether h is the hash of this spec's context step. A spec without context has none, so no h is (ContextHash is ""
+// there, and an empty spec_hash of a hand-written block or a label would equal it and take a context rung that is nil).
+func (s *Spec) IsContextHash(h string) bool { return s.HasContext() && h == s.ContextHash() }
+
 // LiveHash reports whether h is the hash of either step of the current wording (anything else is an old hash from before the wording changed).
 func (s *Spec) LiveHash(h string) bool {
-	return h == s.Hash() || (s.HasContext() && h == s.ContextHash())
+	return h == s.Hash() || s.IsContextHash(h)
 }
 
 // WithoutContext returns a copy that asks only the minimal question (same hash). Use it to measure without moving up a step, as in tune scoring or re-asking.

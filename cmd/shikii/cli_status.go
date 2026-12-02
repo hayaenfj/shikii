@@ -127,7 +127,7 @@ func cmdStatus(args []string) error {
 			if sp != nil {
 				parts := strings.SplitN(key, " @ ", 2)
 				rs := sp // the rung for this hash
-				if parts[1] == sp.ContextHash() {
+				if sp.IsContextHash(parts[1]) {
 					rs = sp.ContextSpec()
 					note = "  (context rung)"
 				}
@@ -141,8 +141,8 @@ func cmdStatus(args []string) error {
 					note += "  calibrated: " + rs.CalibrationFor(parts[0]).Method
 				default:
 					// Do not say "a line can be drawn" from counts alone (0.8.3): separate only one kind of answer, tried but could not separate, and on the way to drawing automatically
-					tried := (parts[1] == sp.Hash() || parts[1] == sp.ContextHash()) && triedWithoutLine(*storeDir, sp, parts[0]) // the context rung is tried at the same time
-					if stop, ok := readStopped(*storeDir, sp); ok && parts[1] == sp.Hash() {                                      // the wording's stop, on every model's line
+					tried := sp.LiveHash(parts[1]) && triedWithoutLine(*storeDir, sp, parts[0]) // the context rung is tried at the same time
+					if stop, ok := readStopped(*storeDir, sp); ok && parts[1] == sp.Hash() {    // the wording's stop, on every model's line
 						note += stop.stopNote()
 						break
 					}
