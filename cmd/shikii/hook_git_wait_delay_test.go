@@ -16,10 +16,7 @@ func TestTreeStateReturnsWithinTheGitLimitWhenAChildOfGitHangs(t *testing.T) {
 		t.Fatal(err)
 	}
 	gitCommitAll(t, repo, "init")
-	script := filepath.Join(t.TempDir(), "fsmonitor.sh")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\nsleep 8\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	script := writeStub(t, t.TempDir(), "fsmonitor.sh", "sleep 8\n")
 	t.Setenv("GIT_CONFIG_COUNT", "1")
 	t.Setenv("GIT_CONFIG_KEY_0", "core.fsmonitor")
 	t.Setenv("GIT_CONFIG_VALUE_0", script)

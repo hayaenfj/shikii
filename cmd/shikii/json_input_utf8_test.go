@@ -27,9 +27,9 @@ func TestDecodeStrictObjectRefusesInputThatIsNotUTF8(t *testing.T) {
 	}
 	// the ordinary cases stay (a negative control): Japanese text, a byte order mark, and an escape
 	for name, data := range map[string]string{
-		"japanese text":         "{\"query\":\"日本語\"}",
+		"japanese text":         "{\"query\":\"\u65e5\u672c\u8a9e\"}",
 		"a byte order mark":     "\xef\xbb\xbf{\"query\":\"x\"}",
-		"an escaped code point": `{"query":"日"}`,
+		"an escaped code point": `{"query":"\u65e5"}`,
 	} {
 		var req workRequest
 		if err, _ := decodeStrictObject([]byte(data), &req); err != nil || req.Query == "" {

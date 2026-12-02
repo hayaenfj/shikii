@@ -335,8 +335,8 @@ export function checkLessons(target) {
 // "no pages match" and no rules box, and nothing on the page said why. A scene that is not in the list is no choice: the whole list shows (the saved value stays,
 // and comes back if the scene does). A scene that is in the list still narrows (the negative control).
 export function checkLessonsStaleScene(target) {
-  const mk = (i, kind, scene) => ({ id: String(i).padStart(16, '0'), title: '記事 ' + i, lesson: '教訓 ' + i, applies_to: 'a', kind, scene, sources: [], related: [] });
-  const lessons = [mk(1, 'howto', 'コミットする時'), mk(2, 'howto', 'コミットする時'), mk(3, 'rule', 'いつも'), mk(4, 'rule', 'いつも')];
+  const mk = (i, kind, scene) => ({ id: String(i).padStart(16, '0'), title: 'article ' + i, lesson: 'lesson ' + i, applies_to: 'a', kind, scene, sources: [], related: [] });
+  const lessons = [mk(1, 'howto', 'committing'), mk(2, 'howto', 'committing'), mk(3, 'rule', 'always'), mk(4, 'rule', 'always')];
   const wiki = { lessons, lesson_meta: {}, inbox: [] };
   const q = sel => target.querySelector(sel);
   const withSaved = scene => {
@@ -346,9 +346,9 @@ export function checkLessonsStaleScene(target) {
     unmount(app);
     return seen;
   };
-  const stale = withSaved('もう無い場面');
+  const stale = withSaved('a scene that is gone');
   const staleOK = stale.rows === 2 && stale.rules && !stale.cleared;
-  const kept = withSaved('コミットする時');
+  const kept = withSaved('committing');
   const keptOK = kept.rows === 2 && !kept.rules && kept.cleared;
   const none = withSaved('__none__'); // nothing is unclassified here: that is no choice either
   const noneOK = none.rows === 2 && none.rules;
