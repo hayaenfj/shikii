@@ -565,8 +565,9 @@ func (r *forgetRun) gatherLinked() error {
 		}
 	}
 	r.plan.Children = forgetSorted(r.children)
-	for child, session := range r.childOnly {
-		r.plan.Children = append(r.plan.Children, child+" (under "+session+")")
+	// in the order of the ids, not of the map: the digest of the plan is compared between the question and the person's yes
+	for _, child := range forgetSorted(forgetKeys(r.childOnly)) {
+		r.plan.Children = append(r.plan.Children, child+" (under "+r.childOnly[child]+")")
 	}
 	r.plan.Turns = forgetSorted(r.turns)
 	return nil
