@@ -285,6 +285,14 @@ func Reliability(probs []float64, truths []bool, weights []float64, bins int) []
 	}
 	for i, p := range probs {
 		k := int(p * float64(bins))
+		// The product of floats can land a hair under an edge (0.29*100 = 28.999999999999996): settle on the bin whose range [Lo, Hi) holds p, as the
+		// edges above are computed
+		for k+1 < bins && p >= float64(k+1)/float64(bins) {
+			k++
+		}
+		for k > 0 && p < float64(k)/float64(bins) {
+			k--
+		}
 		if k >= bins {
 			k = bins - 1
 		}
