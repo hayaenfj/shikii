@@ -358,9 +358,19 @@ func (s *server) decisionList(w http.ResponseWriter, r *http.Request, id string)
 
 func supersededRecords(records []store.Record) map[string]bool {
 	out := map[string]bool{}
+	newest := map[string]store.Record{} // the original's trace -> its newest redo: an earlier redo of the same original is replaced too
 	for _, rec := range records {
-		if rec.RedoOf != "" {
-			out[rec.RedoOf] = true
+		if rec.RedoOf == "" {
+			continue
+		}
+		out[rec.RedoOf] = true
+		if cur, ok := newest[rec.RedoOf]; !ok || rec.At.After(cur.At) {
+			if ok {
+				out[cur.TraceID] = true
+			}
+			newest[rec.RedoOf] = rec
+		} else {
+			out[rec.TraceID] = true
 		}
 	}
 	return out
