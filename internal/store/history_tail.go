@@ -24,3 +24,16 @@ func (s Store) openRecentHistory(path string) (*os.File, int64, error) {
 	}
 	return f, start, nil
 }
+
+// startsMidLine reports whether the tail at start begins inside a line (the byte before it is not a newline): only then is its first
+// line cut and not taken.
+func startsMidLine(f *os.File, start int64) (bool, error) {
+	if start == 0 {
+		return false, nil
+	}
+	var before [1]byte
+	if _, err := f.ReadAt(before[:], start-1); err != nil {
+		return false, err
+	}
+	return before[0] != '\n', nil
+}

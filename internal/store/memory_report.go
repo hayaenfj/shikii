@@ -98,8 +98,12 @@ func (s Store) MemoryDeliveries(scope string) ([]MemoryDelivery, error) {
 	}
 	defer f.Close()
 
+	mid, err := startsMidLine(f, start)
+	if err != nil {
+		return nil, err
+	}
 	r := bufio.NewReader(io.LimitReader(f, feedbackReadMax))
-	if start > 0 {
+	if mid {
 		if _, err := r.ReadString('\n'); err != nil {
 			return out, nil
 		}

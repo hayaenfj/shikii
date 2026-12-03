@@ -47,8 +47,12 @@ func (r FeedbackRead) CurrentHash(scratch []byte) (string, error) {
 	}
 	defer f.Close()
 
+	mid, err := startsMidLine(f, start)
+	if err != nil {
+		return "", err
+	}
 	h.Write([]byte("present\n"))
-	if start > 0 {
+	if mid {
 		h.Write([]byte("skip-first\n"))
 	}
 	_, err = io.CopyBuffer(h, io.LimitReader(f, feedbackReadMax), scratch)

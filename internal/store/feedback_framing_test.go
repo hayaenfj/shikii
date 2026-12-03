@@ -133,7 +133,7 @@ func TestFeedbackReadRevalidatesWindowFraming(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if e = os.WriteFile(path, []byte("synthetic prefix\n"+body), 0600); e != nil {
+	if e = os.WriteFile(path, []byte("synthetic prefix\n"+body+"\n"), 0600); e != nil {
 		t.Fatal(e)
 	}
 	current, e := view.CurrentHash(make([]byte, 32<<10))

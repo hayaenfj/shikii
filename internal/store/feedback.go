@@ -89,16 +89,20 @@ func (s Store) readRecentFeedback(scope string, capture hash.Hash) ([]Feedback, 
 	}
 	defer f.Close()
 
+	mid, err := startsMidLine(f, start)
+	if err != nil {
+		return nil, err
+	}
 	var input io.Reader = io.LimitReader(f, feedbackReadMax)
 	if capture != nil {
 		capture.Write([]byte("present\n"))
-		if start > 0 {
+		if mid {
 			capture.Write([]byte("skip-first\n"))
 		}
 		input = io.TeeReader(input, capture)
 	}
 	r := bufio.NewReader(input)
-	if start > 0 {
+	if mid {
 		if _, err := r.ReadString('\n'); err != nil {
 			return nil, nil
 		}
