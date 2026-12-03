@@ -235,6 +235,12 @@ func rankPagesWith(pages []Page, query string, recall bool, shared *pageTerms) (
 		names, weights = []string{"title", "applies_to", "rationale", "discovery"}, []float64{4, 3, 2, 3}
 	}
 	terms := searchTerms(query)
+	single := ""
+	if q := []rune(strings.TrimSpace(searchText(query))); !recall && len(terms) == 0 && len(q) == 1 && unicode.In(q[0], unicode.Han, unicode.Katakana) {
+		single = string(q)
+		terms = map[string]bool{single: true}
+		shared = nil
+	}
 	// Accumulate every page in the same order: rounding must not break ties
 	// between equal contributions when map iteration chooses another order.
 	orderedTerms := make([]string, 0, len(terms))
@@ -260,6 +266,11 @@ func rankPagesWith(pages []Page, query string, recall bool, shared *pageTerms) (
 		for j, text := range texts[:len(names)] {
 			var field map[string]bool
 			switch {
+			case single != "":
+				field = map[string]bool{}
+				if strings.Contains(searchText(text), single) {
+					field[single] = true
+				}
 			case recall:
 				field = searchTerms(text)
 			case split != nil:
