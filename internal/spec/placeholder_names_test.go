@@ -4,12 +4,12 @@ import "testing"
 
 // A placeholder whose name is not a plain ASCII word is filled by Render, so it must also key the inputs hash.
 func TestNonASCIIPlaceholderKeysTheInputsHash(t *testing.T) {
-	sp := renderSpec("Body: {{ body }}\nFrom: {{ 送り主 }}", "body")
+	sp := renderSpec("Body: {{ body }}\nFrom: {{ \u9001\u308a\u4e3b }}", "body")
 	if err := sp.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	a := map[string]string{"body": "x", "送り主": "alice"}
-	b := map[string]string{"body": "x", "送り主": "bob"}
+	a := map[string]string{"body": "x", "\u9001\u308a\u4e3b": "alice"}
+	b := map[string]string{"body": "x", "\u9001\u308a\u4e3b": "bob"}
 	sa, _ := sp.Render(a)
 	sb, _ := sp.Render(b)
 	if sa == sb {

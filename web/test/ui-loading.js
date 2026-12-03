@@ -127,7 +127,7 @@ export async function checkReloadFinishedDuringAnswerSend(target) {
   const lang = i18n.lang; i18n.lang = 'ja';
   const realFetch = globalThis.fetch, state = data.state, saved = { ...ui };
   const settle = async () => { await new Promise(r => setTimeout(r, 0)); flushSync(); };
-  const item = (trace, text) => ({ trace_id: trace, at: '2026-10-19T00:00:00Z', band: 'ask', top: 'yes', p: 0.6, model: 'm', inputs: { request: text }, inputs_hash: trace, raw: { yes: 0.6, no: 0.4 }, stale: false, answerable: true, waits_for_person: true, choices: [{ truth: 'yes', label: 'はい' }, { truth: 'no', label: 'いいえ' }], rung: 'minimal', audit: false });
+  const item = (trace, text) => ({ trace_id: trace, at: '2026-10-19T00:00:00Z', band: 'ask', top: 'yes', p: 0.6, model: 'm', inputs: { request: text }, inputs_hash: trace, raw: { yes: 0.6, no: 0.4 }, stale: false, answerable: true, waits_for_person: true, choices: [{ truth: 'yes', label: 'Yes' }, { truth: 'no', label: 'No' }], rung: 'minimal', audit: false });
   const spec = { id: 'needs-plan', type: 'noul', titles: {}, questions: { ja: 'q' }, keys: [], min_n: 50, records: 2, labels: 0, unlabeled: 2, waiting_for_person: 2, person_answers: true };
   let holdQueue = false, releaseQueue, releaseLabel, labels = 0, labeled = false;
   globalThis.fetch = async (url, opts) => {
