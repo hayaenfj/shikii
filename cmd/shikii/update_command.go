@@ -18,7 +18,7 @@ import (
 )
 
 func cmdUpdate(args []string) error {
-	if len(args) == 1 && helpFlag(args[0]) {
+	if helpAsked(args, 0) {
 		fmt.Fprintln(stdout, "usage: shikii update (no arguments or options; updates shikii and readout to the latest stable release)")
 		return nil
 	}

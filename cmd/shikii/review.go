@@ -414,7 +414,7 @@ func decodeReview(input io.Reader) (reviewRequest, error) {
 
 func cmdReview(args []string) error {
 	const usage = "usage: shikii review query | submit (JSON on standard input)"
-	if len(args) == 1 && helpFlag(args[0]) {
+	if helpAsked(args, 1) {
 		fmt.Fprintln(stdout, usage)
 		return nil
 	}

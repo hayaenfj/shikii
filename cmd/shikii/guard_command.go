@@ -13,7 +13,7 @@ import (
 
 func cmdGuard(args []string) error {
 	usage := errors.New("usage: shikii guard list | add (JSON on standard input) | enable <id> | disable <id> | try")
-	if len(args) >= 1 && helpFlag(args[len(args)-1]) { // asked for (also after a word such as add): the usage on standard output, and success
+	if helpAsked(args, 0) { // asked for (wherever the flag stands): the usage on standard output, and success
 		fmt.Fprintln(stdout, usage)
 		return nil
 	}

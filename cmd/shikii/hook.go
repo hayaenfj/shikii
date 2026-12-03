@@ -73,6 +73,10 @@ func cmdHook(args []string) error {
 		fmt.Fprint(stdout, usage)
 		return nil
 	}
+	if helpAsked(args[1:], 0) && isHookEventEntry(args[0]) { // typed by hand: the usage, not a wait for the hook's JSON on standard input
+		fmt.Fprint(stdout, usage)
+		return nil
+	}
 	switch args[0] {
 	case "install":
 		return hookInstall(args[1:], true)
@@ -99,6 +103,15 @@ func cmdHook(args []string) error {
 		return nil
 	}
 	return fmt.Errorf("hook: unknown event %q (install | uninstall | user-prompt-submit | stop | subagent-start | subagent-stop | session-start | agent-task | tool-lesson)", args[0])
+}
+
+// isHookEventEntry reports whether name is an event the agent runs (it reads the hook's JSON on standard input).
+func isHookEventEntry(name string) bool {
+	switch name {
+	case "user-prompt-submit", "stop", "subagent-start", "subagent-stop", "agent-task", "tool-lesson", "session-start":
+		return true
+	}
+	return false
 }
 
 // ---------------------------------------------------------------- Claude Code / Codex JSON

@@ -17,7 +17,7 @@ import (
 
 func cmdHash(args []string) error {
 	const usage = "usage: shikii hash <spec.yaml>\n  prints the spec's hash (question, options, template; not display/variants/calibration)"
-	if len(args) == 1 && helpFlag(args[0]) {
+	if helpAsked(args, 0) {
 		fmt.Fprintln(stdout, usage)
 		return nil
 	}
