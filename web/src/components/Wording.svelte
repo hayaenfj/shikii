@@ -18,10 +18,12 @@
   let review = $derived(!!(latest && latest.auto_adopted && latest.adopted && !latest.reverted && !personDone && latest.winner_wording));
   let showDiff = $derived(!!(latest && latest.winner_wording && !latest.reverted && (review || (latest.adoptable && !latest.adopted && check?.verdict !== 'different'))));
 
-  async function run(propose) {
+  let busy = $state(false); // one request at a time: a second press before the answer would send the same decision again
+  async function once(send) { if (busy) return; busy = true; try { await send(); } finally { busy = false; } }
+  const run = propose => once(async () => {
     try { await api.tuneRun({ spec: sp.id, propose }); toast(t('running')); load(); }
     catch (e) { toast(t('error')(e.message)); }
-  }
+  });
 
   // The person writes a candidate in their own words. It is only added (scored by the next tune, adopted by a person). Option descriptions are "id: description" lines
   let candName = $state('');
@@ -47,12 +49,8 @@
     adding = false;
   }
 
-  async function decide(keep) {
-    await reviewWording(() => ({ spec: sp.id, run: latest.run }), keep);
-  }
-  async function judge(same) {
-    await judgeWording(() => ({ spec: sp.id, run: latest.run }), same);
-  }
+  const decide = keep => once(() => reviewWording(() => ({ spec: sp.id, run: latest.run }), keep));
+  const judge = same => once(() => judgeWording(() => ({ spec: sp.id, run: latest.run }), same));
 
 </script>
 
@@ -118,10 +116,10 @@
           <div><div class="k">{#if review}{t('wordingAfter')}{:else}{t('wordingNew')} <span class="text-muted" data-variant-name>({latest.winner})</span>{/if}</div>{#if check?.candidate_translation}<div class="text mb-1.5 wrap-anywhere" data-wording-ja>{t('translation')}: {check.candidate_translation}</div>{/if}<div class="text mb-3.5 wrap-anywhere text-muted">{w.question || ''}</div>{@render options(w.options, cur.options)}{@render steps(w.steps)}</div>
         </div>
         {#if review}
-          <div class="btns flex flex-wrap items-center gap-2.5"><button type="button" class="top" data-wording-keep onclick={() => decide(true)}>{t('keepWording')}</button><button type="button" class="weak" data-wording-undo onclick={() => decide(false)}>{t('undoWording')}</button></div>
+          <div class="btns flex flex-wrap items-center gap-2.5"><button type="button" class="top" data-wording-keep disabled={busy} onclick={() => decide(true)}>{t('keepWording')}</button><button type="button" class="weak" data-wording-undo disabled={busy} onclick={() => decide(false)}>{t('undoWording')}</button></div>
         {:else}
           <div class="k">{t('checkHint')}</div>
-          <div class="btns flex flex-wrap items-center gap-2.5"><button type="button" class="top" data-wording-same onclick={() => judge(true)}>{t('sameMeaning')}</button><button type="button" class="weak" data-wording-different onclick={() => judge(false)}>{t('changedMeaning')}</button></div>
+          <div class="btns flex flex-wrap items-center gap-2.5"><button type="button" class="top" data-wording-same disabled={busy} onclick={() => judge(true)}>{t('sameMeaning')}</button><button type="button" class="weak" data-wording-different disabled={busy} onclick={() => judge(false)}>{t('changedMeaning')}</button></div>
         {/if}
       {:else if check?.verdict === 'different'}
         <div class="k" data-wording-agent>{t('wordingAgentDifferent')(check.difference || '')}</div>
@@ -140,8 +138,8 @@
     {/if}
     {#if tu && !tu.running}
       <div class="btns flex flex-wrap items-center gap-2.5">
-        <button type="button" onclick={() => run(0)}>{t('runTune')}</button>
-        {#if tu.proposer}<button type="button" onclick={() => run(3)}>{t('runPropose')(3)}</button>{/if}
+        <button type="button" disabled={busy} onclick={() => run(0)}>{t('runTune')}</button>
+        {#if tu.proposer}<button type="button" disabled={busy} onclick={() => run(3)}>{t('runPropose')(3)}</button>{/if}
       </div>
     {/if}
   </div>

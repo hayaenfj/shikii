@@ -486,6 +486,32 @@ export async function checkWordingAskSends(target) {
 }
 
 
+// "Same meaning" pressed again before the first reply sent the same adoption twice on the AI page (the second was refused and its error covered
+// the success; "different" wrote two records of the person's check, "measure" asked for two runs). The answer box waits for the reply; so does this page
+export async function checkWordingButtonsSendOnceWhileWaiting(target) {
+  const lang = i18n.lang; i18n.lang = 'ja';
+  const realFetch = globalThis.fetch;
+  let sends = [], release = [];
+  globalThis.fetch = async (url, opts) => { if (opts?.method === 'POST') { sends.push(url); return { ok: true, json: () => new Promise(r => release.push(r)) }; } return { ok: true, json: async () => ({}) }; };
+  const latest = { run: 'r1', winner: 'w', model: 'm', truths: 50, at: '2026-10-25T00:00:00Z', adoptable: true, adopted: false, candidates: [{ name: 'current', top1: 0.3, brier: 0.3, prec_at_act: 0.1, rec_at_act: 0.1, change: '' }, { name: 'w', top1: 0.8, brier: 0.2, prec_at_act: 0.8, rec_at_act: 0.3, change: 'q' }], decision: 'd', winner_wording: { question: 'new?' }, current_wording: { question: 'old?' }, meaning_checks: [{ by: 'agent', verdict: 'unsure', difference: 'd' }] };
+  const sp = { id: 'prompt-kind', type: 'choice', tune: { running: false, proposer: false, variants: [], latest } };
+  const results = {};
+  for (const [name, component] of [['Wording', Wording], ['WordingAsk', WordingAsk]]) {
+    sends = []; release = [];
+    const app = mount(component, { target, props: { sp } }); flushSync();
+    const button = target.querySelector('[data-wording-same]');
+    button.click(); flushSync(); button.click(); flushSync(); await new Promise(r => setTimeout(r, 0)); flushSync();
+    results[name] = sends.length;
+    release.forEach(r => r({ adopted: true, path: 'a/b.yaml' })); await new Promise(r => setTimeout(r, 0)); flushSync();
+    unmount(app);
+  }
+  globalThis.fetch = realFetch; i18n.lang = lang;
+  const ok = results.Wording === 1 && results.WordingAsk === 1;
+  console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (a second press before the reply sends nothing: AI page=' + results.Wording + ' request(s), answer box=' + results.WordingAsk + ')');
+  return ok;
+}
+
+
 // Audit 0.9.2 ui low-4: the AI page's wording section. The inputs of "write a rewording" have names a screen reader reads (a label), and the rewordings' names
 // (unasked-first) are not the words people read: they are only small secondary text after a plain label (outside the folded numbers)
 export function checkWordingPlain(target) {
