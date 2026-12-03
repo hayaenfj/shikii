@@ -121,6 +121,34 @@ export async function checkReloadDuringAnswerSend(target) {
   return !back;
 }
 
+// A reload that started before the answer and finished while the answer was still being sent puts a list from before the answer on the page, and the
+// answer's own reply came too late to notice it: the answered card stayed (and could be answered twice). The reply reloads when a list was put on the page meanwhile
+export async function checkReloadFinishedDuringAnswerSend(target) {
+  const lang = i18n.lang; i18n.lang = 'ja';
+  const realFetch = globalThis.fetch, state = data.state, saved = { ...ui };
+  const settle = async () => { await new Promise(r => setTimeout(r, 0)); flushSync(); };
+  const item = (trace, text) => ({ trace_id: trace, at: '2026-10-19T00:00:00Z', band: 'ask', top: 'yes', p: 0.6, model: 'm', inputs: { request: text }, inputs_hash: trace, raw: { yes: 0.6, no: 0.4 }, stale: false, answerable: true, waits_for_person: true, choices: [{ truth: 'yes', label: 'はい' }, { truth: 'no', label: 'いいえ' }], rung: 'minimal', audit: false });
+  const spec = { id: 'needs-plan', type: 'noul', titles: {}, questions: { ja: 'q' }, keys: [], min_n: 50, records: 2, labels: 0, unlabeled: 2, waiting_for_person: 2, person_answers: true };
+  let holdQueue = false, releaseQueue, releaseLabel, labels = 0, labeled = false;
+  globalThis.fetch = async (url, opts) => {
+    if (url === 'v1/label') { labels++; return { ok: true, json: () => new Promise(r => { releaseLabel = v => { labeled = true; r(v); }; }) }; }
+    if (holdQueue && url.startsWith('v1/queue')) { holdQueue = false; return { ok: true, json: () => new Promise(r => { releaseQueue = r; }) }; }
+    return { ok: true, json: async () => url === 'v1/status' ? { specs: [{ ...spec }] } : url.startsWith('v1/queue') ? { items: labeled ? [item('b', 'SECOND')] : [item('a', 'FIRST'), item('b', 'SECOND')] } : url.startsWith('v1/tune') ? null : {} };
+  };
+  data.state = null; Object.assign(ui, { page: 'answer', tab: '', done: false, pinned: '' }); skipped.clear();
+  const app = mount(App, { target }); await settle(); await settle();
+  holdQueue = true; const reload = load(); await settle(); // the reload starts (the list it reads is from before the answer)
+  target.querySelector('.item .btns button[data-truth="yes"]')?.click(); await settle(); // the person answers the first card: the answer is on its way
+  releaseQueue?.({ items: [item('a', 'FIRST'), item('b', 'SECOND')] }); await reload; await settle(); // the reload finishes before the answer's reply
+  releaseLabel?.({ truth: 'yes' }); await settle(); await settle(); await settle();
+  const shown = target.querySelector('.item')?.textContent || '';
+  const back = shown.includes('FIRST');
+  unmount(app); globalThis.fetch = realFetch; data.state = state; Object.assign(ui, saved); i18n.lang = lang;
+  const ok = !back && shown.includes('SECOND') && labels === 1;
+  console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (answered card does not stay when a reload finished while sending=' + ok + ', answers sent=' + labels + ')');
+  return ok;
+}
+
 // Fetch only what the current screen needs, plus the ways of asking of every question a person answers (the wording box on the Answer screen, the marker on "Answer" and the landing
 // screen need them; audit 0.9.2 ui middle-1). The Answer screen: the lists of questions with something waiting; AI status: the open question's list (only answered when looking at answered); Knowledge: only when chosen
 export async function checkFocusedLoading() {

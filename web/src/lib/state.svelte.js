@@ -57,12 +57,13 @@ export function answerSpecs(st, selection = ui) {
 let loadVersion = 0;
 let pendingLoad = null;
 let queuedRefresh = false;
+let applied = 0; // counts lists put on the page, so a list that arrived while an answer was being sent is noticed
 // dropPendingLoads drops the responses of pending reloads (so that after answering, the card does not come back from the old list from before the answer)
-export function loadMark() { return loadVersion; }
+export function loadMark() { return { version: loadVersion, applied }; }
 // If another load (switching screens or the 15-second reload) started while the answer was being sent, drop that too and reload with the current state
 // (the card does not come back from a list older than the answer, and the screen switched to still appears. Final audit 0.9.1 low-F1)
-export function dropPendingLoads(mark = loadVersion) {
-  const raced = loadVersion !== mark;
+export function dropPendingLoads(mark = loadMark()) {
+  const raced = loadVersion !== mark.version || applied !== mark.applied;
   loadVersion++;
   queuedRefresh = false;
   pendingLoad?.controller.abort();
@@ -136,7 +137,7 @@ async function loadSelection(selection, version, signal) {
       }
       await tunes;
     }
-    if (version === loadVersion && !signal.aborted) { data.state = st; data.loadError = ''; }
+    if (version === loadVersion && !signal.aborted) { data.state = st; data.loadError = ''; applied++; }
   } catch (e) {
     if (version === loadVersion && !signal.aborted) data.loadError = e.status === 409 ? t(e.decisionList ? 'decisionsStale' : 'wikiStale') : e.message; // 409: still changing after reading again from the start
   }

@@ -1,7 +1,7 @@
 import { checkLang, checkAiPageStatus, checkPagePurpose, checkSummary, checkModelChoice, checkMachineOnlySpec, checkLanesForPersonSpec, checkKeysOnlyOnDecisions, checkPlanningContext, checkCalibrationReport, checkCorrection, checkMemoryEffect, checkRejectedAnswers, checkFullText, checkReview, checkDisagreement, checkProjectEntrances, checkTurnContext, checkBinaryPrediction, checkNavigation, checkLanding } from './ui-context.js';
 import { checkPinned, checkAnswerMerge, checkWordingAgent, checkAnswerCardOnce, checkAnswerWordingBox, checkAnswerNothingToDo, checkWording, checkWordingFullWidthColon, checkToastIsAnnounced, checkAnswerAdvances, checkAnswerFocus, checkAuditWordingWithoutWaiting, checkWordingLanding, checkAnswerKeys, checkAnswerKeysLeaveWhatIsNotAnAnswer, checkWordingAskSends, checkWordingPlain } from './ui-answer.js';
 import { checkNotebookTree, checkRulesPanel, checkKnowledgeFront, checkNotebookArticle, checkNotebook, checkClaimEvidence, checkHandoff, checkLessons, checkLessonsStaleScene, checkManageArticle, checkWithdrawnArticles, checkWithdrawnLeavesTheListWhenDecided, checkBackgroundArticleDraft, checkCompareArticle, checkComparisonReason } from './ui-knowledge.js';
-import { checkAnswerNotRevertedByOldLoad, checkSwitchDuringAnswerKeepsLoad, checkAnswerCountOnlyForNewWaits, checkReloadDuringAnswerSend, checkFocusedLoading, checkLoadOrdering, checkLazyNavigation, checkDecisionContinuation } from './ui-loading.js';
+import { checkAnswerNotRevertedByOldLoad, checkSwitchDuringAnswerKeepsLoad, checkAnswerCountOnlyForNewWaits, checkReloadDuringAnswerSend, checkReloadFinishedDuringAnswerSend, checkFocusedLoading, checkLoadOrdering, checkLazyNavigation, checkDecisionContinuation } from './ui-loading.js';
 import { checkUtilityConflicts, checkPhoneAnswerBar } from './ui-css.js';
 import { checkAnswerTargetLifetime } from './ui-answer-recovery.js';
 
@@ -40,7 +40,7 @@ export async function run() {
   const conflictsOK = await checkUtilityConflicts(target);
   const handoffOK = await checkHandoff(target);
   const lessonsOK = checkLessons(target) && checkLessonsStaleScene(target);
-  const reloadOK = await checkReloadDuringAnswerSend(target);
+  const reloadOK = await checkReloadDuringAnswerSend(target) && await checkReloadFinishedDuringAnswerSend(target);
   const switchOK = await checkSwitchDuringAnswerKeepsLoad(target);
   const countOK = await checkAnswerCountOnlyForNewWaits(target);
   const rulesOK = await checkRulesPanel(target);
