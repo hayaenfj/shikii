@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -15,8 +16,13 @@ import (
 )
 
 func cmdHash(args []string) error {
+	const usage = "usage: shikii hash <spec.yaml>\n  prints the spec's hash (question, options, template; not display/variants/calibration)"
+	if len(args) == 1 && helpFlag(args[0]) {
+		fmt.Fprintln(stdout, usage)
+		return nil
+	}
 	if len(args) != 1 || strings.HasPrefix(args[0], "-") {
-		return fmt.Errorf("usage: shikii hash <spec.yaml>\n  prints the spec's hash (question, options, template; not display/variants/calibration)")
+		return errors.New(usage)
 	}
 	sp, err := spec.Load(args[0])
 	if err != nil {

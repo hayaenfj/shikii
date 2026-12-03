@@ -110,6 +110,10 @@ func variantsNotice(specID string, n int, path string) string {
 }
 
 func cmdHookVariants(args []string) error {
+	if len(args) >= 1 && helpFlag(args[len(args)-1]) {
+		fmt.Fprintln(stdout, "usage: shikii hook variants submit | check (JSON on standard input)")
+		return nil
+	}
 	if len(args) == 1 && args[0] == "check" {
 		return cmdHookVariantsCheck()
 	}

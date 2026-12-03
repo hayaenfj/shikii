@@ -27,3 +27,27 @@ func TestGuardPageAndInitAnswerHelpWithTheUsage(t *testing.T) {
 		}
 	}
 }
+
+// hash, `guard add` and `hook variants submit` answered --help with their usage as an error and a failure code, the same as the commands
+// the test above covers.
+func TestHashGuardAddAndHookVariantsAnswerHelpWithTheUsage(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	for name, run := range map[string]func(string) error{
+		"hash":           func(f string) error { return cmdHash([]string{f}) },
+		"guard":          func(f string) error { return cmdGuard([]string{"add", f}) },
+		"hook variants":  func(f string) error { return cmdHookVariants([]string{"submit", f}) },
+		"hook variants ": func(f string) error { return cmdHookVariants([]string{f}) },
+	} {
+		for _, flagName := range []string{"--help", "-h"} {
+			var out strings.Builder
+			old := stdout
+			stdout = &out
+			err := run(flagName)
+			stdout = old
+			if err != nil || !strings.Contains(out.String(), "usage: shikii "+strings.TrimSpace(name)) {
+				t.Errorf("shikii %s %s: err=%v, standard output %q (want the usage and no error)", name, flagName, err, out.String())
+			}
+		}
+	}
+}
