@@ -63,6 +63,11 @@ func (c *mcpConn) serve(data []byte, h http.Handler) error {
 	if isRPCAnswer(req) {
 		return nil // a late answer to a question nobody waits for any more (it timed out or was cancelled)
 	}
+	if req.Method == "tools/call" && len(req.ID) > 0 && string(req.ID) != "null" {
+		if err := duplicateKeyError(data, &req); err != nil { // params given twice: only the later would run
+			return c.write(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": toolError(err)})
+		}
+	}
 	if resp := c.handle(req, h); resp != nil {
 		return c.write(resp)
 	}

@@ -27,3 +27,35 @@ func TestMCPToolCallParamsRefuseAKeyGivenTwice(t *testing.T) {
 		}
 	}
 }
+
+// The refusal is a tool error (isError, naming the key), as for a key given twice inside arguments, not a JSON-RPC error: the notes of
+// 0.46.6 say a tool error.
+func TestMCPToolCallParamsRefusalIsAToolError(t *testing.T) {
+	dir := t.TempDir()
+	h := newServer(serveOpts{specsDir: filepath.Join(dir, "decisions"), storeDir: filepath.Join(dir, ".shikii")})
+	var in, out bytes.Buffer
+	in.WriteString(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"shikii_status","arguments":{},"name":"shikii_status"}}` + "\n")
+	if err := runMCP(bufio.NewReader(&in), &out, h); err != nil {
+		t.Fatal(err)
+	}
+	s := out.String()
+	if !strings.Contains(s, `"isError":true`) || strings.Contains(s, `"error":{"code"`) || !strings.Contains(s, "twice") {
+		t.Errorf("want a tool error naming the key, got %s", strings.TrimSpace(s))
+	}
+}
+
+// params given twice in the message around a tool call: only the later would run, as with name or arguments twice inside params. The
+// refusal is a tool error, like the others.
+func TestMCPToolCallEnvelopeRefusesParamsGivenTwice(t *testing.T) {
+	dir := t.TempDir()
+	h := newServer(serveOpts{specsDir: filepath.Join(dir, "decisions"), storeDir: filepath.Join(dir, ".shikii")})
+	var in, out bytes.Buffer
+	in.WriteString(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"shikii_wiki","arguments":{"operation":"forget"}},"params":{"name":"shikii_status","arguments":{}}}` + "\n")
+	if err := runMCP(bufio.NewReader(&in), &out, h); err != nil {
+		t.Fatal(err)
+	}
+	s := out.String()
+	if !strings.Contains(s, `"isError":true`) || strings.Contains(s, `"error":{"code"`) || !strings.Contains(s, "twice") {
+		t.Errorf("want a tool error naming the key, got %s", strings.TrimSpace(s))
+	}
+}
