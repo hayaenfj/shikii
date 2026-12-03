@@ -664,7 +664,10 @@ func firstDuplicateKey(data []byte, target any) (path, key string, found bool) {
 			if failed {
 				return false
 			}
-			dec.Token()
+			if _, err := dec.Token(); err != nil { // a closing bracket of the other kind ([1}): stop here, not at every level above
+				failed = true
+				return false
+			}
 		case json.Delim('['):
 			var elem reflect.Type
 			if t != nil && (t.Kind() == reflect.Slice || t.Kind() == reflect.Array) {
@@ -680,7 +683,10 @@ func firstDuplicateKey(data []byte, target any) (path, key string, found bool) {
 			if failed {
 				return false
 			}
-			dec.Token()
+			if _, err := dec.Token(); err != nil { // a closing bracket of the other kind ([1}): stop here, not at every level above
+				failed = true
+				return false
+			}
 		}
 		return false
 	}

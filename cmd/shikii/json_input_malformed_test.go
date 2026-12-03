@@ -82,13 +82,26 @@ func TestDuplicateKeyCheckStopsReadingAfterTheFirstFailure(t *testing.T) {
 		"arrays":  strings.Repeat("[", 10001) + strings.Repeat("]", 10001),
 		"objects": strings.Repeat(`{"a":`, 10001) + `1` + strings.Repeat("}", 10001),
 		"mixed":   strings.Repeat(`[{"a":`, 5001) + `1` + strings.Repeat("}]", 5001),
+		// a closing bracket of the other kind, or a stray word, deep down: the Token that fails is the closing one or the key, at every level
+		"arrays closed by }":    strings.Repeat("[", 9999) + "1" + strings.Repeat("}", 9999),
+		"objects closed by ]":   strings.Repeat(`{"a":`, 9999) + "1" + strings.Repeat("]", 9999),
+		"a stray key deep down": strings.Repeat(`{"a":`, 9999) + `1 "b":2` + strings.Repeat("}", 9999),
 	} {
 		best := time.Duration(1 << 62)
 		for range 3 {
-			start := cpuTimeNow()
-			var rows []labeled
-			duplicateKeyError([]byte(body), &rows)
-			best = min(best, cpuTimeNow()-start)
+			done := make(chan time.Duration, 1)
+			go func() { // a check that never ends fails this test; it must not hold the whole group of tests up to the limit of go test
+				start := cpuTimeNow()
+				var rows []labeled
+				duplicateKeyError([]byte(body), &rows)
+				done <- cpuTimeNow() - start
+			}()
+			select {
+			case d := <-done:
+				best = min(best, d)
+			case <-time.After(20 * time.Second):
+				t.Fatalf("%s: the check did not end", name)
+			}
 		}
 		if best > 250*time.Millisecond {
 			t.Errorf("%s: the check of a body nested past the limit took %v of CPU at best (want a few milliseconds)", name, best)
