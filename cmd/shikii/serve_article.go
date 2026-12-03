@@ -36,6 +36,10 @@ func (s *server) handleArticle(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errors.New("invalid article request"))
 		return
 	}
+	if err := duplicateKeyError(data, &change); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
 	var extra any
 	if err := d.Decode(&extra); err != io.EOF {
 		writeErr(w, 400, errors.New("article request must contain exactly one JSON object"))
