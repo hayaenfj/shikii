@@ -385,8 +385,13 @@ func TestUsageMentionsCurrentToolsAndFlags(t *testing.T) {
 			t.Fatalf("usage must mention %q", must)
 		}
 	}
-	if err := cmdHash([]string{"--help"}); err == nil || !strings.Contains(err.Error(), "usage") {
-		t.Fatalf("hash --help must print usage, got %v", err)
+	var out strings.Builder
+	was := stdout
+	stdout = &out
+	err := cmdHash([]string{"--help"})
+	stdout = was
+	if err != nil || !strings.Contains(out.String(), "usage: shikii hash") {
+		t.Fatalf("hash --help must print usage and not fail, got %v and %q", err, out.String())
 	}
 }
 
