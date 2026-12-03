@@ -303,8 +303,7 @@ func cmdPage(args []string) error {
 		url = waitForPage(scope, 5*time.Second) // the CLI can wait (the hook does not)
 	}
 	if url == "" {
-		fmt.Fprintln(stdout, "page: not running (could not start it; see ~/.shikii/agent/serve-"+projectID(scope)+".log)")
-		return nil
+		return errors.New("page: not running (could not start it; see ~/.shikii/agent/serve-" + projectID(scope) + ".log)")
 	}
 	rec, _ := readPageRecord(common, scope)
 	state := "up"
