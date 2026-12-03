@@ -60,6 +60,19 @@ func cmdLabel(args []string) error {
 
 // labeled is one row of labeled data. Truth is true/false or "yes"/"no" for noul, and an id/number for choice/score.
 // If Raw (noul's raw probability) is present, the model is not called.
+// decodeLabeledRows reads a labeled file (the person's own, read by calibrate and check). A row that holds the same key twice is refused,
+// naming the key: encoding/json would keep the later value and drop the earlier one without a word.
+func decodeLabeledRows(b []byte, path string) ([]labeled, error) {
+	var rows []labeled
+	if err := duplicateKeyError(b, &rows); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if err := json.Unmarshal(b, &rows); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return rows, nil
+}
+
 type labeled struct {
 	Inputs map[string]string `json:"inputs"`
 	Truth  json.RawMessage   `json:"truth"`

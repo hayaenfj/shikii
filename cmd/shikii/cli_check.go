@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -195,9 +194,9 @@ func collectLabels(sp *spec.Spec, st store.Store, model, fittedOn string) ([]sto
 		}
 		return nil, err
 	}
-	var rows []labeled
-	if err := json.Unmarshal(b, &rows); err != nil {
-		return nil, fmt.Errorf("%s: %w", sp.Eval.Labeled, err)
+	rows, err := decodeLabeledRows(b, sp.Eval.Labeled)
+	if err != nil {
+		return nil, err
 	}
 	for i, r := range rows {
 		// outside (0, 1]: refused, as calibrate refuses the same file, also for a row check itself does not use

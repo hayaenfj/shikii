@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -26,9 +25,9 @@ func labelsFromFile(sp *spec.Spec, path string, ef endpointFlags, st store.Store
 	if err != nil {
 		return nil, "", err
 	}
-	var rows []labeled
-	if err := json.Unmarshal(b, &rows); err != nil {
-		return nil, "", fmt.Errorf("%s: %w", path, err)
+	rows, err := decodeLabeledRows(b, path)
+	if err != nil {
+		return nil, "", err
 	}
 	eps := ef.endpoints()
 	sess := decide.Session{Tainted: ef.tainted}
