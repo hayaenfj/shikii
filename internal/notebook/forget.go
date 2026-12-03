@@ -235,6 +235,19 @@ func (b Book) namedSources(owned []string, journal forgetJournal) (map[string]st
 		check("named by the assignment "+name, text)
 	}
 	check("named by the wiki's search records", journal.remaining)
+	if journal.dir != "" {
+		text, err := readFile(filepath.Join(journal.dir, ".procedure-policy-v1.json"))
+		if err != nil && !os.IsNotExist(err) {
+			return nil, err
+		}
+		check("named by the wiki's procedure journal", text)
+	} else if dir, err := b.directory(false, "searches"); err == nil {
+		if text, err := readFile(filepath.Join(dir, ".procedure-policy-v1.json")); err == nil {
+			check("named by the wiki's procedure journal", text)
+		} else if !os.IsNotExist(err) {
+			return nil, err
+		}
+	}
 	return named, nil
 }
 
