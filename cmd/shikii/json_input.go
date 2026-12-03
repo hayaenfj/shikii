@@ -622,19 +622,21 @@ func firstDuplicateKey(data []byte, target any) (path, key string) {
 		switch tok {
 		case json.Delim('{'):
 			fields := structFields(t)
-			var seen []string
+			seen := map[string]bool{}
 			for dec.More() {
 				k, err := dec.Token()
 				if err != nil {
 					return "", "", false
 				}
 				name, _ := k.(string)
-				for _, other := range seen {
-					if other == name || fields != nil && strings.EqualFold(other, name) {
-						return path, name, true
-					}
+				same := name
+				if fields != nil {
+					same = foldedKey(name)
 				}
-				seen = append(seen, name)
+				if seen[same] {
+					return path, name, true
+				}
+				seen[same] = true
 				if p, n, found := walk(joinJSONPath(path, name), memberType(t, fields, name)); found {
 					return p, n, found
 				}
@@ -698,4 +700,18 @@ func memberType(t reflect.Type, fields map[string]reflect.Type, name string) ref
 		return t.Elem()
 	}
 	return nil
+}
+
+// foldedKey writes each rune as the smallest rune of its simple case folding orbit: two keys are equal under strings.EqualFold exactly
+// when their folded keys are equal. Keys are looked up in a map by it, so the check takes time in proportion to the number of keys.
+func foldedKey(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		m := r
+		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+			m = min(m, f)
+		}
+		b.WriteRune(m)
+	}
+	return b.String()
 }
