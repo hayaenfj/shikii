@@ -18,7 +18,7 @@ func lockPlanningSession(dir *os.Root, name string) (func(), error) {
 		lock.Close()
 		return nil, errors.New("cannot check the session lock")
 	}
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if err := flockSessionWithin(lock, hookLockWait); err != nil { // a hook holds the lock for a short read, change and write: wait as it does
 		lock.Close()
 		return nil, errors.New("the request record is being updated; retry")
 	}
