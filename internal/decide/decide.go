@@ -355,8 +355,10 @@ func usableDistribution(sp *spec.Spec, ans systemone.Answer, raw map[string]floa
 		return usableNoul(questionKey, ans)
 	}
 	positive := false
+	sum := 0.0
 	for _, k := range sortedKeys(raw) {
 		p := raw[k]
+		sum += p
 		if !(p >= 0 && p <= 1+1e-9) { // also refuses NaN
 			return fmt.Errorf("response probabilities are not usable: %q is %v, not a probability", k, p)
 		}
@@ -364,6 +366,11 @@ func usableDistribution(sp *spec.Spec, ans systemone.Answer, raw map[string]floa
 			return fmt.Errorf("response probabilities are not usable: %q is not an option of this question", k)
 		}
 		positive = positive || p > 0
+	}
+	// A score decided by thresholds.level adds levels together, so the values must be one distribution: rounded values may add up to
+	// a little over one, more would make P(level >= k) pass 1 (choice keeps per-option readouts that need not sum to one)
+	if sp.Type == spec.Score && sp.Thresholds.Level > 0 && sum > 1.02 {
+		return fmt.Errorf("response probabilities are not usable: they add up to %v, more than one", sum)
 	}
 	if !positive {
 		return fmt.Errorf("response probabilities are not usable: no option has a probability above 0 (%d options answered)", len(raw))
