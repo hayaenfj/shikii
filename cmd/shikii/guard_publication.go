@@ -13,16 +13,16 @@ import (
 func publicationCommands(command string) [][]string {
 	var commands [][]string
 	for _, words := range shellSegments(publicationCommandText(readablePart(command))) {
-		wrapped := false
 		for len(words) > 0 && (assignment.MatchString(words[0]) || commandPrefixes[words[0]]) {
-			wrapped = wrapped || commandPrefixes[words[0]]
 			words = words[1:]
 		}
 		if len(words) > 0 && path.Base(words[0]) == "rtk" {
 			words = words[1:]
 		}
-		// a wrapper that runs the command after its own options (timeout 60 git push, sudo -u x git push): the command starts at git or gh
-		if len(words) > 0 && (publicationWrappers[path.Base(words[0])] || wrapped && strings.HasPrefix(words[0], "-")) {
+		// A program that runs the command it is given (timeout 60 git push, sudo -u x git push, doas git push, flock l git push, op run --
+		// git push) is not known by name: the command starts at the first git or gh word. Only the programs that read their words as text
+		// are left as they are (echo git push is not a push). An allow-list, because a list of the wrappers misses the next one.
+		if len(words) > 0 && !readsItsWordsAsText[path.Base(words[0])] && path.Base(words[0]) != "git" && path.Base(words[0]) != "gh" {
 			for i := 1; i < len(words); i++ {
 				if b := path.Base(words[i]); b == "git" || b == "gh" {
 					words = words[i:]
@@ -37,7 +37,8 @@ func publicationCommands(command string) [][]string {
 	return commands
 }
 
-var publicationWrappers = map[string]bool{"sudo": true, "env": true, "time": true, "timeout": true, "gtimeout": true, "nice": true, "ionice": true, "nohup": true, "xargs": true, "stdbuf": true, "caffeinate": true, "command": true, "exec": true}
+// readsItsWordsAsText are the programs that print, search or look up their words and never run one of them as a command.
+var readsItsWordsAsText = map[string]bool{"echo": true, "printf": true, "cat": true, "grep": true, "egrep": true, "fgrep": true, "rg": true, "ag": true, "ack": true, "less": true, "more": true, "head": true, "tail": true, "wc": true, "sort": true, "uniq": true, "tr": true, "cut": true, "sed": true, "awk": true, "man": true, "help": true, "which": true, "whereis": true, "type": true, "whatis": true, "test": true, "[": true, "[[": true, "true": true, "false": true, ":": true, "ls": true, "stat": true, "file": true, "diff": true, "cmp": true, "basename": true, "dirname": true, "realpath": true, "cd": true, "pushd": true, "mkdir": true, "rm": true, "cp": true, "mv": true, "touch": true}
 
 // FD redirections contain an ampersand without starting another command. Hide
 // only that operator from the shared coarse segmenter, preserving quoted text.
