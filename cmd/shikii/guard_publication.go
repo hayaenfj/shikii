@@ -13,11 +13,22 @@ import (
 func publicationCommands(command string) [][]string {
 	var commands [][]string
 	for _, words := range shellSegments(publicationCommandText(readablePart(command))) {
+		wrapped := false
 		for len(words) > 0 && (assignment.MatchString(words[0]) || commandPrefixes[words[0]]) {
+			wrapped = wrapped || commandPrefixes[words[0]]
 			words = words[1:]
 		}
 		if len(words) > 0 && path.Base(words[0]) == "rtk" {
 			words = words[1:]
+		}
+		// a wrapper that runs the command after its own options (timeout 60 git push, sudo -u x git push): the command starts at git or gh
+		if len(words) > 0 && (publicationWrappers[path.Base(words[0])] || wrapped && strings.HasPrefix(words[0], "-")) {
+			for i := 1; i < len(words); i++ {
+				if b := path.Base(words[i]); b == "git" || b == "gh" {
+					words = words[i:]
+					break
+				}
+			}
 		}
 		if len(words) > 0 {
 			commands = append(commands, words)
@@ -25,6 +36,8 @@ func publicationCommands(command string) [][]string {
 	}
 	return commands
 }
+
+var publicationWrappers = map[string]bool{"sudo": true, "env": true, "time": true, "timeout": true, "gtimeout": true, "nice": true, "ionice": true, "nohup": true, "xargs": true, "stdbuf": true, "caffeinate": true, "command": true, "exec": true}
 
 // FD redirections contain an ampersand without starting another command. Hide
 // only that operator from the shared coarse segmenter, preserving quoted text.
