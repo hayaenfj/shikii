@@ -25,3 +25,19 @@ func TestLogEventStartsANewLineAfterACutTail(t *testing.T) {
 		t.Fatalf("the new entry was joined to the cut line before it: %q", got)
 	}
 }
+
+// The newline before an entry is added only when the last line was cut: appending twice to a log.md that ends in a newline leaves two
+// lines and no blank line between them.
+func TestLogEventAddsNoBlankLineAfterACompleteLine(t *testing.T) {
+	dir := t.TempDir()
+	for _, key := range []string{"ingest 00000000000000aa@0000000000000001", "ingest 00000000000000bb@0000000000000002"} {
+		if err := logEvent(dir, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, _ := os.ReadFile(filepath.Join(dir, "log.md"))
+	lines := strings.Split(strings.TrimSuffix(string(got), "\n"), "\n")
+	if len(lines) != 2 || lines[0] == "" || lines[1] == "" || !strings.HasSuffix(string(got), "\n") {
+		t.Fatalf("want two lines and no blank line: %q", got)
+	}
+}

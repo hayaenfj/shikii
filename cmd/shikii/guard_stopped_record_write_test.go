@@ -46,21 +46,22 @@ func TestStopWithARecordNearItsLimitReadsItOnceAndStaysNearTheComparisonWithHead
 	if len(changed) != 1 {
 		t.Fatalf("premise: one changed file, got %v", changed)
 	}
-	// the fastest of timedRuns runs of each, so the load of the machine in one run does not decide
+	// the CPU time (not the clock: the groups of make test run at once and stretch the clock several times over) of the fastest of
+	// timedRuns runs of each, so the load of the machine in one run does not decide
 	var withRecord, withHead time.Duration
 	for i := 0; i < timedRuns; i++ {
 		reads, done := countStoppedReads(t)
-		start := time.Now()
+		start := cpuTimeNow()
 		in := guardTurnInputStopped(root, repo, before, nil, changed, true, head, time.Time{})
 		keepStoppedLines(root, nil, in, head)
-		d := time.Since(start)
+		d := cpuTimeNow() - start
 		done()
 		if *reads != 1 && i == 0 {
 			t.Errorf("the Stop read the record %d times, want once", *reads)
 		}
-		start = time.Now()
+		start = cpuTimeNow()
 		guardTurnInputKept(repo, before, nil, changed, true, head, time.Time{})
-		e := time.Since(start)
+		e := cpuTimeNow() - start
 		if i == 0 || d < withRecord {
 			withRecord = d
 		}
