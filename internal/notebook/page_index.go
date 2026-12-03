@@ -223,7 +223,11 @@ func logEvent(dir, key string) error {
 		return err
 	}
 	if !bytes.Contains(tail, []byte(" | "+key+"\n")) {
-		_, err = fmt.Fprintf(f, "- %s | %s\n", time.Now().UTC().Format(time.RFC3339), key)
+		start := ""
+		if len(tail) > 0 && tail[len(tail)-1] != '\n' {
+			start = "\n" // an interrupted write left the last line without its newline
+		}
+		_, err = fmt.Fprintf(f, "%s- %s | %s\n", start, time.Now().UTC().Format(time.RFC3339), key)
 	}
 	return err
 }
