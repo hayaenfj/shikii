@@ -2,6 +2,57 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
+## 0.46.5 — Bug fixes for the wiki, the hooks, the answer page and the guard
+
+These fixes come from reading the whole project for bugs a second time, including code that older versions already had. Apart from starting a new session after the update, there is nothing for you to do. A few inputs are now refused where they used to be accepted or ignored; the items below say which.
+
+### Your files and records
+
+- `shikii forget` could stop half-way and leave behind labels that the machine had written, and running it again did not remove them. It now removes them when you run it again.
+- `shikii forget` deleted source records that an adopted procedure still points to. It now keeps them.
+- A record file that ended in a half-written line could swallow the next record added after it. This affected the guard's log, the backup `forget` keeps, and the list of lessons the agent has read. The next record is now written on a line of its own.
+- Reading a record file stopped at a line longer than 8 MiB and ignored everything after it. Such a line is now skipped like any other broken line. `shikii gc` refuses to delete anything while one exists, because the line may hold a decision or a label.
+- A record that started exactly where shikii begins reading the end of a file was dropped. It is now read.
+- `shikii hook install`, `hook uninstall` and `update` read your `settings.json` or `hooks.json` too loosely and could silently drop what you had written. They now stop, say how to fix the file, and leave it unchanged. A file that contains comments is also left unchanged.
+- `shikii update` could stop at its last step on a settings file that `hook install` reads without trouble. It now reads it the same way.
+
+### Saving and searching the wiki
+
+- An article that had been saved was reported as failed when updating the table of contents or a log afterwards failed. It now reports success with a warning to run `shikii wiki lint`.
+- A new `related` link to an article that was deleted or withdrawn is now refused, unless the article already had that link.
+- A patch that only changed spaces at the start or end of a field was reported as saved, although nothing changed. It is now refused with the reason.
+- Search treated full-width letters and digits and half-width katakana as different words from their usual forms. It now treats them as the same word.
+- Searching for a single kanji or katakana found nothing, even when an article had that character as its title. It now finds it.
+- "The same lesson is not handed over again within an hour" stopped working after about 17 deliveries in one hour. It now keeps working.
+- A claim page whose header writes a key such as `status` through a YAML alias or tag could not be read after its state changed. It is now read correctly.
+- Saving a spec could break a spec file that uses YAML aliases, for example when an alias pointed into the part being replaced. It now writes the value the alias points to. A spec whose aliases expand to more than 10,000 entries in one part is refused before anything is written.
+- When shikii hands wiki pages to the AI that proposes wordings, it now includes only pages whose state is confirmed. Before, it looked for the word `confirmed` in the file.
+
+### Questions and decisions
+
+- `shikii bias` sent sentences recorded as tainted (not to be sent out) to the host's model. `shikii tune --tainted` sent examples to a remote proposer. Both now keep such sentences on the local model.
+- The proposer URL given with `--proposer` could show its user name or token in an error message. It is now hidden.
+- A `score` question whose reply gives probabilities that add up to clearly more than 1 is now refused as an unusable reply.
+- A name in `{{name}}` that is not made of letters, digits and `_`, a Japanese name for example, was not counted as an input of the question. It now is. A question with such an input gets a different hash of its inputs, so earlier records for it are treated as records of another input.
+- A candidate wording whose question or explanation is only spaces was accepted. The check now refuses it.
+- Redoing the same decision twice left two identical entries in the queue. It now leaves one.
+
+### The agent's hooks and records
+
+- The agent's record of its work and its plan failed at once with "the session is being updated" while a hook was writing. They now wait for a short time, as the hooks do.
+- A work record accepted `max_bytes`, which only applies to preparing, and ignored it. It now refuses it and says so.
+- The check before publishing did not notice a `git push` wrapped in another program, such as `timeout`, `nice` or `sudo -E`. It now checks it. A `git push` inside `bash -c '...'` is still not read, as the guide says.
+- A JSON input that has the same key twice, or the same key written with different capital letters where the field ignores them, was accepted and one value was silently dropped. It is now refused, and the message names the key. This also applies to the inputs from MCP and HTTP.
+- An HTTP request whose JSON object is followed by extra data is now refused.
+
+### Commands and the answer page
+
+- `shikii --help`, `-h` and `help`, and `--help` of `guard`, `page`, `init`, `update`, `review`, `hook install` and `hook uninstall`, now print the usage and finish with success. Before, they finished with a failure code.
+- `shikii page` finished with success when it could not start the page. It now reports the error and finishes with a failure code.
+- Another site could embed the local page and its API in a frame and make you click in it. They are no longer shown inside a frame.
+- On the answer page, an answer you had just sent could come back as unanswered when the automatic refresh, which runs every 15 seconds, finished while you were sending it. It now stays answered.
+- Where you check whether a new wording of a question means the same, pressing a button twice sent the same decision twice. It now sends it once.
+
 ## 0.46.4 — A round of bug fixes in the commands, the agent's records and the answer page
 
 These fixes come from reading the whole project for bugs. Apart from starting a new session after the update, there is nothing for you to do. A few commands and files are now refused where they used to be accepted or ignored; the items below say which.
