@@ -90,10 +90,18 @@ func decodeObject(body io.Reader, target any) error {
 	if err := notUTF8(data); err != nil {
 		return err
 	}
-	if err := json.NewDecoder(bytes.NewReader(data)).Decode(target); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if err := dec.Decode(target); err != nil {
 		return jsonReadError(err, data, target)
 	}
-	return notAnObject(data, target)
+	if err := notAnObject(data, target); err != nil {
+		return err
+	}
+	var trailing any
+	if dec.Decode(&trailing) != io.EOF {
+		return errors.New("send exactly one JSON object, with nothing after it")
+	}
+	return nil
 }
 
 // writeBodyErr answers a body decodeObject could not read: 413 with the bound when it was over it, otherwise 400 in the reader's
