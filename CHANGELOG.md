@@ -2,6 +2,25 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
+## 0.46.6 — Fixes to the check for a key given twice and to `--help`
+
+This follows 0.46.5 and fixes mistakes in the changes it made, found by an audit after it came out. Apart from starting a new session after the update, there is nothing for you to do. A few inputs are now refused where they used to be accepted; the items below say which.
+
+### Your files and records
+
+- The check for a key given twice, added in 0.46.5, used memory in proportion to the square of the nesting depth. One MCP call under 1 MiB that nested objects about ten thousand levels deep could make `shikii mcp` use several gigabytes (5.8 GB in a test; 0.46.4 used 32 MB). It now uses memory in proportion to the size of the input.
+- The same check let the empty key `""` given twice through. It now refuses it like any other key.
+- The file of correct answers that `shikii tune`, `shikii bias` and `shikii wiki verify` read is now refused when it has the same key twice, as 0.46.5 already did for `shikii calibrate` and `shikii check`. Before, the later value was used and the earlier one was dropped without a word.
+- An MCP call that gave `name` or `arguments` twice ran only the later one, and the earlier one was dropped without a word. It is now refused with a tool error.
+
+### Commands
+
+- 0.46.5 made `shikii hash`, `guard add` and `hook variants` print their usage on `--help` and finish with success, but its notes did not list them.
+- `--help` and `-h` now work wherever they stand among the arguments of `hash`, `guard`, `hook variants`, `hook install`, `hook uninstall`, `init`, `page` and `update`. Before, `shikii hash intent.yaml --help` printed the usage as an error and finished with a failure code.
+- `shikii review query --help` and `shikii review submit --help` print the usage and finish with success. Before, they failed.
+- `shikii hook stop --help` and the other event hooks (`user-prompt-submit`, `subagent-start`, `subagent-stop`, `agent-task`, `tool-lesson` and `session-start`) print the usage. Before, they ignored `--help` and waited for the hook's JSON on standard input, which looked like a hang when typed by hand. The hooks the agent runs are unchanged.
+- The usage of the commands that read flags, such as `decide`, `calibrate` and `tune`, is still printed on standard error, and the command finishes with success.
+
 ## 0.46.5 — Bug fixes for the wiki, the hooks, the answer page and the guard
 
 These fixes include bugs that older versions already had. Apart from starting a new session after the update, there is nothing for you to do. A few inputs are now refused where they used to be accepted or ignored; the items below say which.
