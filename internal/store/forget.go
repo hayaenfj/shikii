@@ -365,7 +365,7 @@ func (s Store) ForgetDecisions(spec string, want map[string]bool, f *Forgotten, 
 			for _, one := range []struct {
 				path string
 				drop func([]byte) bool
-			}{{records, dropRecord}, {labels, dropLabel}} {
+			}{{labels, dropLabel}, {records, dropRecord}} { // labels first: the records are how a run done again finds the decision
 				rel, err := s.Rel(one.path)
 				if err != nil {
 					return err
