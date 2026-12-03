@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -46,9 +45,9 @@ func truthBank(sp *spec.Spec, st store.Store, labeledPath string) (rows []bankRo
 		if err != nil {
 			return nil, 0, err
 		}
-		var file []labeled
-		if err := json.Unmarshal(b, &file); err != nil {
-			return nil, 0, fmt.Errorf("%s: %w", labeledPath, err)
+		file, err := decodeLabeledRows(b, labeledPath)
+		if err != nil {
+			return nil, 0, err
 		}
 		for i, r := range file {
 			// a file row outside (0, 1] is refused, not counted as a firm truth; also a row the bank does not use
