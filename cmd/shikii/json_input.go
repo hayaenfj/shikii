@@ -38,6 +38,13 @@ func decodeStrictObject(data []byte, target any) (err error, extra bool) {
 	if err := notAnObject(data, target); err != nil {
 		return err, false
 	}
+	if path, key := firstDuplicateKey(data); key != "" {
+		where := "at the top level"
+		if path != "" {
+			where = "in " + path
+		}
+		return fmt.Errorf("the JSON has the key %q twice %s: send each key once (only one of the values would be kept)", key, where), false
+	}
 	var trailing any
 	return nil, dec.Decode(&trailing) != io.EOF
 }
@@ -574,4 +581,46 @@ func indexlessPath(path string) string {
 		}
 	}
 	return out.String()
+}
+
+// firstDuplicateKey finds the first object of the first JSON value in data that holds the same key twice: encoding/json keeps the
+// last value (and merges two objects), so the other one would be dropped without a word.
+func firstDuplicateKey(data []byte) (path, key string) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	var walk func(path string) (string, string, bool)
+	walk = func(path string) (string, string, bool) {
+		tok, err := dec.Token()
+		if err != nil {
+			return "", "", false
+		}
+		switch tok {
+		case json.Delim('{'):
+			seen := map[string]bool{}
+			for dec.More() {
+				k, err := dec.Token()
+				if err != nil {
+					return "", "", false
+				}
+				name, _ := k.(string)
+				if seen[name] {
+					return path, name, true
+				}
+				seen[name] = true
+				if p, n, found := walk(joinJSONPath(path, name)); found {
+					return p, n, found
+				}
+			}
+			dec.Token()
+		case json.Delim('['):
+			for i := 0; dec.More(); i++ {
+				if p, n, found := walk(path + "[" + strconv.Itoa(i) + "]"); found {
+					return p, n, found
+				}
+			}
+			dec.Token()
+		}
+		return "", "", false
+	}
+	path, key, _ = walk("")
+	return path, key
 }
