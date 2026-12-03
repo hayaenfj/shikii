@@ -61,21 +61,14 @@ func (f *Forgotten) SaveFile(rel string, data []byte) error {
 	return err
 }
 
-// AppendLines keeps removed lines of a JSONL file at rel, as they were.
+// AppendLines keeps removed lines of a JSONL file at rel, as they were. They start on a line of their own after an interrupted tail
+// (appendJSONLBytesLocked); the run is the only writer of its folder, so it holds no lock file of its own for this.
 func (f *Forgotten) AppendLines(rel string, lines [][]byte) error {
-	file, err := f.s.openFile(filepath.Join(f.Dir, rel), os.O_CREATE|os.O_APPEND|os.O_WRONLY)
-	if err != nil {
-		return err
-	}
 	var out []byte
 	for _, line := range lines {
 		out = append(append(out, line...), '\n')
 	}
-	_, err = file.Write(out)
-	if closeErr := file.Close(); err == nil {
-		err = closeErr
-	}
-	return err
+	return f.s.appendJSONLBytesLocked(filepath.Join(f.Dir, rel), out)
 }
 
 // WriteFile writes a file of the folder whole, replacing what was there (the run's plan, which is written again when the run ends).

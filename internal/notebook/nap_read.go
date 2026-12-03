@@ -52,15 +52,26 @@ func (b Book) RecordNapRead(ids []string) {
 	if len(ids) == 0 {
 		return
 	}
-	f, err := os.OpenFile(napReadPath(b.Root), os.O_WRONLY|os.O_APPEND|os.O_CREATE|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0o600)
+	f, err := os.OpenFile(napReadPath(b.Root), os.O_RDWR|os.O_APPEND|os.O_CREATE|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0o600)
 	if err != nil {
 		return
 	}
 	defer f.Close()
-	if info, err := f.Stat(); err != nil || !NapStateUsable(f) || info.Size() >= napReadMax {
+	info, err := f.Stat()
+	if err != nil || !NapStateUsable(f) || info.Size() >= napReadMax {
 		return
 	}
-	_, _ = f.WriteString(strings.Join(ids, "\n") + "\n")
+	text := strings.Join(ids, "\n") + "\n"
+	if info.Size() > 0 {
+		var last [1]byte
+		if _, err := f.ReadAt(last[:], info.Size()-1); err != nil {
+			return
+		}
+		if last[0] != '\n' {
+			text = "\n" + text // an interrupted write left the last id without its newline: the new ids start on a line of their own
+		}
+	}
+	_, _ = f.WriteString(text)
 }
 
 // NapReadIDs is the set of ids .shikii/nap-read holds: empty when the file is not there or is not an ordinary file with one name.
