@@ -29,9 +29,14 @@ func TestIngestCommittedThenIndexFails(t *testing.T) {
 	if saved && err != nil {
 		t.Fatalf("the article was saved at %s but the save replied with an error: %v", p.Revision, err)
 	}
+	if saved && len(res.Warnings) == 0 {
+		t.Fatalf("the article was saved but the broken index, log or review records are not told to the agent: no warning")
+	}
 	// the same failure through a patch
 	pr, perr := b.Patch(Patch{ID: p.ID, Revision: p.Revision, Sources: d.Sources, ChangeReason: "x", Edits: []TextEdit{{Field: "lesson", Before: "changed", After: "patched"}}})
-	t.Logf("patch: err=%v warnings=%v", perr, pr.Warnings)
+	if perr != nil || len(pr.Warnings) == 0 {
+		t.Fatalf("the patch was saved but replied err=%v warnings=%v (want no error and a warning to run wiki lint)", perr, pr.Warnings)
+	}
 }
 
 func TestManageCommittedThenIndexFails(t *testing.T) {
