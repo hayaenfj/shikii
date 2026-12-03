@@ -94,8 +94,7 @@ func wikiContext(wikiDir string, sp *spec.Spec, model string) string {
 			if len([]rune(b.String())) > 5000 {
 				break
 			}
-			data, err := os.ReadFile(p)
-			if err != nil || !strings.Contains(string(data), "status: confirmed") {
+			if pg, _, err := readClaimPage(p); err != nil || pg.Status != "confirmed" {
 				continue
 			}
 			add("Pattern", p, 700)
