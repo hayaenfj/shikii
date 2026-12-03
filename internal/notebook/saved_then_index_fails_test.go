@@ -1,0 +1,54 @@
+package notebook
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// A save whose article is written but whose index cannot be: the reply must not say the save failed (a patch says it was saved, with a warning).
+func TestIngestCommittedThenIndexFails(t *testing.T) {
+	b := Book{Root: t.TempDir(), Scope: "/work/project"}
+	d := draft(seed(t, b, 1), "Committed")
+	first, err := b.Ingest(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, _ := b.directory(false, "pages")
+	os.Remove(filepath.Join(dir, "index.md"))
+	if err := os.MkdirAll(filepath.Join(dir, "index.md", "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	d.ID = first.Page.ID
+	d.Lesson = "A changed lesson."
+	res, err := b.Ingest(d)
+	data, _ := os.ReadFile(filepath.Join(dir, first.Page.ID+".md"))
+	p, _ := parsePage(data)
+	saved := p.Lesson == "A changed lesson."
+	t.Logf("ingest: err=%v warnings=%v saved=%v", err, res.Warnings, saved)
+	if saved && err != nil {
+		t.Fatalf("the article was saved at %s but the save replied with an error: %v", p.Revision, err)
+	}
+	// the same failure through a patch
+	pr, perr := b.Patch(Patch{ID: p.ID, Revision: p.Revision, Sources: d.Sources, ChangeReason: "x", Edits: []TextEdit{{Field: "lesson", Before: "changed", After: "patched"}}})
+	t.Logf("patch: err=%v warnings=%v", perr, pr.Warnings)
+}
+
+func TestManageCommittedThenIndexFails(t *testing.T) {
+	b := Book{Root: t.TempDir(), Scope: "/work/project"}
+	first, err := b.Ingest(draft(seed(t, b, 1), "Managed"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, _ := b.directory(false, "pages")
+	os.Remove(filepath.Join(dir, "index.md"))
+	if err := os.MkdirAll(filepath.Join(dir, "index.md", "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, err = b.Manage(Change{ID: first.Page.ID, Revision: first.Page.Revision, Action: "delete"})
+	data, _ := os.ReadFile(filepath.Join(dir, first.Page.ID+".md"))
+	p, _ := parsePage(data)
+	if p.Status == "deleted" && err != nil {
+		t.Fatalf("the person's delete was saved (status %s) but replied with an error: %v", p.Status, err)
+	}
+}

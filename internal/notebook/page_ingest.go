@@ -26,7 +26,12 @@ func (b Book) IngestPreparedCreate(d Draft, prepared Page) (Result, error) {
 // the person's edit (Manage) and Patch reach ingest without that refusal.
 func (b Book) Ingest(d Draft) (Result, error) {
 	d.refuseBodyLoss = true
-	return b.ingest(d, false)
+	result, err := b.ingest(d, false)
+	if err != nil && result.committed {
+		result.Warnings = []string{"The article was saved at page.revision, but derived index, log or source-review records need recovery. Run wiki lint and reread the article; do not resend the save."}
+		err = nil
+	}
+	return result, err
 }
 
 func (b Book) ingest(d Draft, locked bool) (Result, error) {

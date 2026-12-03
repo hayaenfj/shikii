@@ -110,7 +110,7 @@ func (b Book) Manage(c Change) (Page, error) {
 		d.ChangeReason = "withdrawn by the work that made it: " + c.withdrawal.Reason
 	}
 	result, err := b.ingest(d, true)
-	if err != nil {
+	if err != nil && !result.committed {
 		return Page{}, err
 	}
 	result.Page.Recheck = b.premiseChanges(*result.Page)
