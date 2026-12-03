@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/hayaenfj/shikii/internal/systemone"
 	"io"
 	"os"
 	"path/filepath"
@@ -187,7 +188,7 @@ func runTune(o tuneOpts) (*tuneResult, error) {
 		return nil, errors.New("tune: --propose needs --proposer URL (a chat endpoint, e.g. http://127.0.0.1:8087 for a local llama-server with a chat GGUF)")
 	}
 	if o.propose > 0 && sp.PIISensitive() && !isLoopback(o.proposer) {
-		return nil, fmt.Errorf("tune: this spec has pii: true, so example texts may only go to a local proposer (127.0.0.1); %s is not local", o.proposer)
+		return nil, fmt.Errorf("tune: this spec has pii: true, so example texts may only go to a local proposer (127.0.0.1); %s is not local", systemone.RedactURL(o.proposer))
 	}
 	if len(sp.Variants) == 0 && o.propose == 0 {
 		return nil, errors.New("tune: the spec has no variants: (candidate wordings). Add e.g.\n  variants:\n    - name: strict-other\n      options:\n        other: \"Not a request at all: greetings, thanks, acknowledgements\"\nor let a model propose some: --propose 3 --proposer http://127.0.0.1:8087")

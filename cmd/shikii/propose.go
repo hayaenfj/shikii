@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/hayaenfj/shikii/internal/store"
+	"github.com/hayaenfj/shikii/internal/systemone"
 	"io"
 	"net"
 	"net/http"
@@ -220,7 +221,7 @@ func askProposer(ctx context.Context, base, model, system, user string) ([]propo
 	raw, _ := json.Marshal(body)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
 	if err != nil {
-		return nil, "", err
+		return nil, "", systemone.ScrubError(err, endpoint)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if key := proposerAuth(base); key != "" {
@@ -228,12 +229,12 @@ func askProposer(ctx context.Context, base, model, system, user string) ([]propo
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return nil, "", err
+		return nil, "", systemone.ScrubError(err, endpoint)
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if resp.StatusCode >= 400 {
-		return nil, "", fmt.Errorf("proposer %s: HTTP %d: %s", endpoint, resp.StatusCode, trim(string(data), 200))
+		return nil, "", fmt.Errorf("proposer %s: HTTP %d: %s", systemone.RedactURL(endpoint), resp.StatusCode, trim(string(data), 200))
 	}
 	var out struct {
 		Choices []struct {
