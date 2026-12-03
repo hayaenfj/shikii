@@ -235,7 +235,15 @@ func runTune(o tuneOpts) (*tuneResult, error) {
 	// 2. Propose (if asked): have it read the wiki and make candidates, and keep them in the spec's variants
 	var rationales []string
 	if o.propose > 0 {
-		system, user := buildProposerPrompt(sp, current, bank, wikiContext(o.wikiDir, sp, current.model), o.propose, isLoopback(o.proposer))
+		shown := bank
+		if o.ef.tainted { // the whole session read production data: its texts go only to a local proposer, like tainted rows
+			shown = make([]bankRow, len(bank))
+			for i, r := range bank {
+				r.tainted = true
+				shown[i] = r
+			}
+		}
+		system, user := buildProposerPrompt(sp, current, shown, wikiContext(o.wikiDir, sp, current.model), o.propose, isLoopback(o.proposer))
 		props, _, err := askProposer(ctx, o.proposer, o.proposerModel, system, user)
 		if err != nil {
 			return nil, fmt.Errorf("tune: %w", err)
