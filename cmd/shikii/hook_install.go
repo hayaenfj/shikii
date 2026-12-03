@@ -211,6 +211,10 @@ var hookTargets = []struct {
 }
 
 func hookInstall(args []string, install bool) error {
+	if len(args) == 1 && helpFlag(args[0]) {
+		fmt.Fprintf(stdout, "usage: shikii hook %s [--yes]\n", map[bool]string{true: "install", false: "uninstall"}[install])
+		return nil
+	}
 	yes := false
 	for _, a := range args {
 		if a == "--yes" || a == "-y" {

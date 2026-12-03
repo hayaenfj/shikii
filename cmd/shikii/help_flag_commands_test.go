@@ -10,7 +10,11 @@ import (
 func TestGuardPageAndInitAnswerHelpWithTheUsage(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv("HOME", t.TempDir())
-	for name, run := range map[string]func([]string) error{"guard": cmdGuard, "page": cmdPage, "init": cmdInit} {
+	for name, run := range map[string]func([]string) error{
+		"guard": cmdGuard, "page": cmdPage, "init": cmdInit, "update": cmdUpdate, "review": cmdReview,
+		"hook install":   func(args []string) error { return hookInstall(args, true) },
+		"hook uninstall": func(args []string) error { return hookInstall(args, false) },
+	} {
 		for _, flagName := range []string{"--help", "-h"} {
 			var out strings.Builder
 			old := stdout

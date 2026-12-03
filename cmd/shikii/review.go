@@ -413,8 +413,13 @@ func decodeReview(input io.Reader) (reviewRequest, error) {
 }
 
 func cmdReview(args []string) error {
+	const usage = "usage: shikii review query | submit (JSON on standard input)"
+	if len(args) == 1 && helpFlag(args[0]) {
+		fmt.Fprintln(stdout, usage)
+		return nil
+	}
 	if len(args) != 1 || (args[0] != "query" && args[0] != "submit") {
-		return errors.New("usage: shikii review query | submit (JSON on standard input)")
+		return errors.New(usage)
 	}
 	req := reviewRequest{Operation: args[0]}
 	var err error
