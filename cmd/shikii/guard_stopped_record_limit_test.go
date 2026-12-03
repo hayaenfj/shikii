@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -102,8 +103,8 @@ func TestKeptEntryChangedAtTheLimitDoesNotStopThePersonsLaterCopies(t *testing.T
 }
 
 // A record near its limit; the Stop stops a line and writes the record. It stays close to the comparison with the request's
-// HEAD of the same file, in the same run (the faster of three runs of each, so a pause of the machine in one run does not
-// decide).
+// HEAD of the same file, in the same run (the faster of the runs of each, and measured in the CPU time of this process and of the git
+// processes it waited for, so the other processes of a machine that runs many tests at once do not decide).
 func TestStopThatWritesARecordNearItsLimitStaysNearTheComparisonWithHead(t *testing.T) {
 	repo, root, readme := uncommittedLinesRepo(t)
 	top := feedbackScope(repo)
@@ -122,17 +123,17 @@ func TestStopThatWritesARecordNearItsLimitStaysNearTheComparisonWithHead(t *test
 		_, now, _, _, _ := treeStateWithScope(repo)
 		changed := changedFiles(before, now)
 		reads, done := countStoppedReads(t)
-		start := time.Now()
+		start := cpuTimeNow()
 		in := guardTurnInputStopped(root, repo, before, nil, changed, true, head, time.Time{})
 		keepStoppedLines(root, []guard{g}, in, head)
-		d := time.Since(start)
+		d := cpuTimeNow() - start
 		done()
 		if *reads != 1 {
 			t.Fatalf("the Stop read the record %d times, want once", *reads)
 		}
-		start = time.Now()
+		start = cpuTimeNow()
 		guardTurnInputKept(repo, before, nil, changed, true, head, time.Time{})
-		e := time.Since(start)
+		e := cpuTimeNow() - start
 		if i == 0 || d < withRecord {
 			withRecord = d
 		}
@@ -300,8 +301,9 @@ func TestStoppedCountPastItsWidthLeansToStopping(t *testing.T) {
 
 // recordStopExtra is what a record near its limit may add to a Stop when that is more than 3 times the comparison with HEAD: where
 // git is fast (Linux, a few milliseconds for a small repository), reading and writing 4 MB once takes several times as long as the
-// comparison itself, yet only some milliseconds.
-const recordStopExtra = 50 * time.Millisecond
+// comparison itself, yet only some milliseconds (about 12 ms alone, and in CPU time 30 to 45 ms while the machine runs twice as many busy
+// loops as it has CPUs, because the CPU time of the threads that collect garbage counts too).
+const recordStopExtra = 100 * time.Millisecond
 
 // recordBudget is how long a Stop with a record may take: 3 times the comparison with HEAD, or that comparison and recordStopExtra,
 // whichever is longer.
@@ -311,4 +313,14 @@ func recordBudget(withHead time.Duration) time.Duration {
 
 func withinRecordBudget(withRecord, withHead time.Duration) bool {
 	return withRecord <= recordBudget(withHead)
+}
+
+// cpuTimeNow is the CPU time this process and the processes it has waited for (git) have used so far. A comparison of how long two
+// things take is measured in it, not in the clock: in a container that runs eight groups of tests at once the clock of the same Stop
+// took 3 to 8 times as long as alone, and the version before this one failed the same test under the same load.
+func cpuTimeNow() time.Duration {
+	var self, kids syscall.Rusage
+	_ = syscall.Getrusage(syscall.RUSAGE_SELF, &self)
+	_ = syscall.Getrusage(syscall.RUSAGE_CHILDREN, &kids)
+	return time.Duration(self.Utime.Nano() + self.Stime.Nano() + kids.Utime.Nano() + kids.Stime.Nano())
 }
