@@ -73,7 +73,7 @@ func cmdHook(args []string) error {
 		fmt.Fprint(stdout, usage)
 		return nil
 	}
-	if helpAsked(args[1:], 0) && isHookEventEntry(args[0]) { // typed by hand: the usage, not a wait for the hook's JSON on standard input
+	if helpAsked(args[1:], 1) && isHookEventEntry(args[0]) { // typed by hand: the usage, not a wait for the hook's JSON on standard input
 		fmt.Fprint(stdout, usage)
 		return nil
 	}

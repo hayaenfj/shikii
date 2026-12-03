@@ -64,7 +64,7 @@ func TestHookEventEntriesAnswerHelpWithTheUsage(t *testing.T) {
 		t.Setenv(name, home+"/"+strings.ToLower(name))
 	}
 	for _, event := range []string{"user-prompt-submit", "stop", "subagent-start", "subagent-stop", "agent-task", "tool-lesson", "session-start"} {
-		for _, flagName := range []string{"--help", "-h"} {
+		for _, flagName := range []string{"--help", "-h", "help"} {
 			var out strings.Builder
 			old := stdout
 			stdout = &out
