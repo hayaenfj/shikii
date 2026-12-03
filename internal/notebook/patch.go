@@ -144,6 +144,13 @@ func (b Book) patch(c Patch, preview bool) (Result, error) {
 			*target = strings.Replace(*target, e.Before, e.After, 1)
 		}
 	}
+	// The save trims the spaces at the ends of these fields; an edit that changes only those would be replied to as saved and be lost.
+	saved := map[string]string{"title": old.Title, "lesson": old.Lesson, "applies_to": old.AppliesTo, "body": old.Body, "rationale": old.Rationale, "kind": old.Kind, "scene": old.Scene}
+	for _, e := range c.Edits {
+		if was, now := saved[e.Field], *fields[e.Field]; strings.TrimSpace(was) == strings.TrimSpace(now) && was != now {
+			return Result{}, fmt.Errorf("patch edit of %s changes only spaces or line breaks at the ends of the field, which the save does not keep", e.Field)
+		}
+	}
 	// An empty kind or scene is inherited from the saved page by the save below,
 	// so an edit that empties one would be reported as saved and not applied.
 	if old.Kind != "" && strings.TrimSpace(next.Kind) == "" || old.Scene != "" && strings.TrimSpace(next.Scene) == "" {
