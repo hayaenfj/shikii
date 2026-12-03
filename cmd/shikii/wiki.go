@@ -79,7 +79,7 @@ func readClaimPage(path string) (claimPage, string, error) {
 			if key == nil {
 				return pg, "", fmt.Errorf("%s: front matter: the aliases of the front matter expand to more than %d nodes", path, claimAliasBudget)
 			}
-			if known[claimKeyName(key)] {
+			if known[spec.KeyName(key)] {
 				continue
 			}
 			value := withoutAliases(pairs[i+1], &budget, false)
@@ -98,16 +98,6 @@ func readClaimPage(path string) (claimPage, string, error) {
 		}
 	}
 	return pg, body, nil
-}
-
-// claimKeyName is the text a reader takes a key to be: a key with a tag (!!binary Y2xhaW0= is claim) is read by what it decodes to, so it is
-// the page's own key and not an unknown one that would be written as well.
-func claimKeyName(key *yaml.Node) string {
-	var name string
-	if key.Kind == yaml.ScalarNode && key.Decode(&name) == nil {
-		return name
-	}
-	return key.Value
 }
 
 // claimAliasBudget is how many nodes the aliases of a front matter may bring in, all together, when they are written out as what they point to.

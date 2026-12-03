@@ -100,7 +100,7 @@ func decisionWording(b []byte) (map[string]any, []string, error) {
 	walk(&doc)
 	pairs := make([]*yaml.Node, 0, len(root.Content))
 	for i := 0; i+1 < len(root.Content); i += 2 {
-		if root.Content[i].Value != "calibration" {
+		if spec.KeyName(root.Content[i]) != "calibration" {
 			pairs = append(pairs, root.Content[i], root.Content[i+1])
 		}
 	}
