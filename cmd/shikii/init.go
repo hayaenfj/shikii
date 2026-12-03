@@ -48,6 +48,10 @@ func initModelArg(args []string) (string, error) {
 // already made is kept, and a project that never chose follows SHIKII_MODEL).
 // Running it again gives the same result and never breaks what a person wrote.
 func cmdInit(args []string) error {
+	if len(args) == 1 && helpFlag(args[0]) {
+		fmt.Fprintln(stdout, "usage: shikii init [--model hosted|local] (or shikii --init)")
+		return nil
+	}
 	model, err := initModelArg(args)
 	if err != nil {
 		return err

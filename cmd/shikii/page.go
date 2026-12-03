@@ -284,6 +284,10 @@ const pageNotUp = "(the page is not up yet; the next request's hook starts it)"
 // cmdPage says where this project's page is up (URL, port, pid). It is the entry point an agent uses to answer the person whenever asked.
 // If it is not up, it starts it (as the hook does) and then says.
 func cmdPage(args []string) error {
+	if len(args) == 1 && helpFlag(args[0]) {
+		fmt.Fprintln(stdout, "usage: shikii page (no arguments or options; run it inside an initialized project)")
+		return nil
+	}
 	if len(args) != 0 {
 		return errors.New("shikii page takes no arguments or options (run it inside an initialized project)")
 	}

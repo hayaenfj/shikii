@@ -10,6 +10,8 @@
 package main
 
 import (
+	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -26,6 +28,8 @@ func main() {
 	}
 	var err error
 	switch os.Args[1] {
+	case "help", "--help", "-h": // asked for: the usage on standard output, and success
+		fmt.Fprint(stdout, usageText())
 	case "version", "--version":
 		fmt.Fprintf(stdout, "shikii %s\n", shikii.Version)
 	case "update":
@@ -91,6 +95,9 @@ func main() {
 	default:
 		usage()
 		os.Exit(2)
+	}
+	if errors.Is(err, flag.ErrHelp) { // the flag package already printed the options: a request for help succeeds
+		return
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "shikii:", err)
