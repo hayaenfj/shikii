@@ -628,10 +628,11 @@ func (c toolCandidate) before(o toolCandidate) bool {
 	return c.helpful > o.helpful
 }
 
-// keepMemories trims the session's record of deliveries to the latest 16 of the parent, the latest 16 of its subagents, and every
+// keepMemories trims the session's record of deliveries to the latest 16 of the parent, the latest 16 of its subagents, every
 // delivery since the running request began
-// (since): the rule that a request gets a lesson once at a tool call reads this record, so the request's own deliveries are not
-// trimmed away by the other lessons it got. A request's deliveries are bounded: each lesson once at a tool call, two quotes at
+// (since), and every delivery of the last hour: the rule that a request gets a lesson once at a tool call reads this record, so the
+// request's own deliveries are not trimmed away by the other lessons it got, and the rule that the same revision is not delivered again
+// within the hour finds a delivery made 50 minutes ago however many others came after it. A request's deliveries are bounded: each lesson once at a tool call, two quotes at
 // the request.
 func keepMemories(memories []memoryDelivery, since time.Time) []memoryDelivery {
 	const latest = 16
@@ -646,7 +647,8 @@ func keepMemories(memories []memoryDelivery, since time.Time) []memoryDelivery {
 	for i := len(memories) - 1; i >= 0; i-- {
 		m := memories[i]
 		child := m.Agent != ""
-		keep[i] = later[child] < latest || !since.IsZero() && !m.At.Before(since)
+		age := time.Since(m.At)
+		keep[i] = later[child] < latest || !since.IsZero() && !m.At.Before(since) || age >= 0 && age < time.Hour
 		later[child]++
 	}
 	out := make([]memoryDelivery, 0, latest)
