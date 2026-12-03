@@ -486,28 +486,36 @@ export async function checkWordingAskSends(target) {
 }
 
 
-// "Same meaning" pressed again before the first reply sent the same adoption twice on the AI page (the second was refused and its error covered
-// the success; "different" wrote two records of the person's check, "measure" asked for two runs). The answer box waits for the reply; so does this page
+// A button of the wording section pressed again before the first reply sent the same request twice on the AI page ("same meaning": the second was
+// refused and its error covered the success; "different": two records of the person's check; "measure": two runs). The answer box waits for
+// the reply; so does this page, for every button that sends: same / different, keep / undo, measure and propose
 export async function checkWordingButtonsSendOnceWhileWaiting(target) {
   const lang = i18n.lang; i18n.lang = 'ja';
-  const realFetch = globalThis.fetch;
+  const realFetch = globalThis.fetch, realPrompt = globalThis.prompt;
   let sends = [], release = [];
   globalThis.fetch = async (url, opts) => { if (opts?.method === 'POST') { sends.push(url); return { ok: true, json: () => new Promise(r => release.push(r)) }; } return { ok: true, json: async () => ({}) }; };
-  const latest = { run: 'r1', winner: 'w', model: 'm', truths: 50, at: '2026-10-25T00:00:00Z', adoptable: true, adopted: false, candidates: [{ name: 'current', top1: 0.3, brier: 0.3, prec_at_act: 0.1, rec_at_act: 0.1, change: '' }, { name: 'w', top1: 0.8, brier: 0.2, prec_at_act: 0.8, rec_at_act: 0.3, change: 'q' }], decision: 'd', winner_wording: { question: 'new?' }, current_wording: { question: 'old?' }, meaning_checks: [{ by: 'agent', verdict: 'unsure', difference: 'd' }] };
-  const sp = { id: 'prompt-kind', type: 'choice', tune: { running: false, proposer: false, variants: [], latest } };
+  globalThis.prompt = () => 'the note';
+  const unsure = { run: 'r1', winner: 'w', model: 'm', truths: 50, at: '2026-10-25T00:00:00Z', adoptable: true, adopted: false, candidates: [{ name: 'current', top1: 0.3, brier: 0.3, prec_at_act: 0.1, rec_at_act: 0.1, change: '' }, { name: 'w', top1: 0.8, brier: 0.2, prec_at_act: 0.8, rec_at_act: 0.3, change: 'q' }], decision: 'd', winner_wording: { question: 'new?' }, current_wording: { question: 'old?' }, meaning_checks: [{ by: 'agent', verdict: 'unsure', difference: 'd' }] };
+  const adopted = { ...unsure, adopted: true, auto_adopted: true, adopted_path: 'decisions/x-v2.yaml', meaning_checks: [{ by: 'agent', verdict: 'same', difference: 'd' }] };
+  const named = text => () => [...target.querySelectorAll('button')].find(b => b.textContent.trim() === text);
+  const find = { same: () => target.querySelector('[data-wording-same]'), different: () => target.querySelector('[data-wording-different]'), keep: () => target.querySelector('[data-wording-keep]'), undo: () => target.querySelector('[data-wording-undo]'), run: named(t('runTune')), propose: named(t('runPropose')(3)) };
+  const cases = [['Wording', 'same', unsure], ['Wording', 'different', unsure], ['Wording', 'keep', adopted], ['Wording', 'undo', adopted], ['Wording', 'run', unsure], ['Wording', 'propose', unsure],
+    ['WordingAsk', 'same', unsure], ['WordingAsk', 'different', unsure], ['WordingAsk', 'keep', adopted], ['WordingAsk', 'undo', adopted]];
   const results = {};
-  for (const [name, component] of [['Wording', Wording], ['WordingAsk', WordingAsk]]) {
+  for (const [name, button, latest] of cases) {
     sends = []; release = [];
-    const app = mount(component, { target, props: { sp } }); flushSync();
-    const button = target.querySelector('[data-wording-same]');
-    button.click(); flushSync(); button.click(); flushSync(); await new Promise(r => setTimeout(r, 0)); flushSync();
-    results[name] = sends.length;
+    const sp = { id: 'prompt-kind', type: 'choice', tune: { running: false, proposer: true, variants: [], latest } };
+    const app = mount(name === 'Wording' ? Wording : WordingAsk, { target, props: { sp } }); flushSync();
+    const b = find[button]();
+    if (!b) { results[name + ' ' + button] = 'no button'; unmount(app); continue; }
+    b.click(); flushSync(); b.click(); flushSync(); await new Promise(r => setTimeout(r, 0)); flushSync();
+    results[name + ' ' + button] = sends.length;
     release.forEach(r => r({ adopted: true, path: 'a/b.yaml' })); await new Promise(r => setTimeout(r, 0)); flushSync();
     unmount(app);
   }
-  globalThis.fetch = realFetch; i18n.lang = lang;
-  const ok = results.Wording === 1 && results.WordingAsk === 1;
-  console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (a second press before the reply sends nothing: AI page=' + results.Wording + ' request(s), answer box=' + results.WordingAsk + ')');
+  globalThis.fetch = realFetch; globalThis.prompt = realPrompt; i18n.lang = lang;
+  const ok = Object.values(results).every(n => n === 1);
+  console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (a second press before the reply sends nothing, requests sent for two presses: ' + JSON.stringify(results) + ')');
   return ok;
 }
 
