@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -434,14 +433,11 @@ func editHooksTo(path string, install bool, hookEvents []hookEvent, write bool) 
 		return false, err
 	}
 	if err == nil && strings.TrimSpace(string(b)) != "" { // an empty file is the same as {}
-		dec := json.NewDecoder(bytes.NewReader(b))
-		dec.UseNumber()
-		if err := dec.Decode(&cfg); err != nil {
+		read, _, err := readJSONSettings(b, "hooks")
+		if err != nil {
 			return false, fmt.Errorf("%s: %w (fix it by hand; shikii does not overwrite a broken file)", path, err)
 		}
-		if cfg == nil { // a bare null decodes into a nil map, which the rewrite below would assign into (init refuses it the same way)
-			return false, fmt.Errorf("%s: the settings are not an object (fix it by hand; shikii does not overwrite a broken file)", path)
-		}
+		cfg = read
 	}
 	hooks, _ := cfg["hooks"].(map[string]any)
 	if hooks == nil {
