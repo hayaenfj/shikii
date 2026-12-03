@@ -168,6 +168,9 @@ func takeProject(args json.RawMessage) (project string, named bool, rest json.Ra
 	if json.Unmarshal(args, &m) != nil || m == nil {
 		return "", false, args, nil
 	}
+	if err := duplicateKeyError(args, nil); err != nil {
+		return "", false, nil, err // written again from m, the arguments would keep only the later value
+	}
 	for k, v := range m {
 		if !strings.EqualFold(k, "project") {
 			continue
@@ -393,6 +396,10 @@ func callTool(h http.Handler, name string, args json.RawMessage, sizing ...func(
 			var m map[string]json.RawMessage
 			if err := json.Unmarshal(args, &m); err != nil || m == nil {
 				return http.StatusBadRequest, []byte(`{"error":"shikii_label arguments must be a JSON object"}`), nil
+			}
+			if err := duplicateKeyError(args, nil); err != nil {
+				b, _ := json.Marshal(map[string]string{"error": err.Error()})
+				return http.StatusBadRequest, b, nil
 			}
 			// the handler decodes keys case-insensitively (Unicode folding: "Source", "ſource"), so drop every key it would read as source
 			for k := range m {
