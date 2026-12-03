@@ -48,6 +48,9 @@ func validateWorkRecording(req workRequest) error {
 		}
 		return errors.New(text + ")")
 	}
+	if req.MaxBytes != 0 {
+		return errors.New("max_bytes bounds the reply of prepare only; leave it out of record")
+	}
 	if over := recordItemsOverLimit(req); len(over) > 0 {
 		// The check runs before anything is saved, so the whole record is refused: "send the rest" alone made an agent send only
 		// the items over the limit and lose the others (audit of 0.33.0, A-1).
