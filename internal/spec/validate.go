@@ -126,6 +126,10 @@ func (s *Spec) Validate() error {
 				}
 			}
 		}
+		// The candidate is a wording of its own: what it becomes must be a valid spec (a blank question or description is refused there)
+		if err := s.WithVariant(v).Validate(); err != nil {
+			return fmt.Errorf("variants[%d] (%s): %w", i, v.Name, err)
+		}
 		// The name goes into wiki/runs file names and tables: separators, spaces and overly long names are rejected
 		if v.Name == "" || len(v.Name) > 60 || strings.ContainsAny(v.Name, "/\\ \t\r\n") || strings.Contains(v.Name, "..") {
 			return fmt.Errorf("variants[%d].name %q: 1 to 60 characters, no spaces, slashes or \"..\" (it becomes part of a file name)", i, v.Name)
