@@ -297,6 +297,20 @@ func workLock(dir *os.Root, name string) (func(), error) {
 	}
 	return func() { syscall.Flock(int(f.Fd()), syscall.LOCK_UN); f.Close() }, nil
 }
+
+// flockSessionWithin takes the session lock, waiting as long as a hook waits for it (hookLockWait): the hooks hold it only for a short
+// read, change and write.
+func flockSessionWithin(f *os.File) error {
+	deadline := time.Now().Add(hookLockWait)
+	for {
+		err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if err == nil || !time.Now().Before(deadline) {
+			return err
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
 func writeWorkSession(dir *os.Root, name string, s *hookSession) error {
 	data, err := encodeHookSession(s)
 	if err != nil {
@@ -327,8 +341,8 @@ func saveWorkContext(dir *os.Root, name, scope, turn string, w *workState, insta
 	if err != nil || !info.Mode().IsRegular() {
 		return errors.New("invalid session lock")
 	}
-	if err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		return errors.New("the session changed while saving; retry")
+	if err = flockSessionWithin(f); err != nil {
+		return errors.New("the session record is being updated by a hook; retry")
 	}
 	defer syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
 	s, err := readPlanningSession(dir, name)

@@ -22,7 +22,7 @@ func commitWorkTurn(dir *os.Root, name, scope string, token workToken, action fu
 	if err != nil || !info.Mode().IsRegular() {
 		return errors.New("invalid session commit lock")
 	}
-	if err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if err = flockSessionWithin(f); err != nil {
 		return errors.New("the session is being updated; retry the same work")
 	}
 	defer syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
