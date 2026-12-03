@@ -624,6 +624,7 @@ func firstDuplicateKey(data []byte, target any) (path, key string, found bool) {
 		}
 		return b.String()
 	}
+	failed := false // json.Decoder.More reports true after a failed Token: without this a body that is not valid JSON never ends
 	var walk func(t reflect.Type) bool
 	walk = func(t reflect.Type) bool {
 		for t != nil && t.Kind() == reflect.Pointer {
@@ -631,15 +632,17 @@ func firstDuplicateKey(data []byte, target any) (path, key string, found bool) {
 		}
 		tok, err := dec.Token()
 		if err != nil {
+			failed = true
 			return false
 		}
 		switch tok {
 		case json.Delim('{'):
 			fields := structFields(t)
 			seen := map[string]bool{}
-			for dec.More() {
+			for !failed && dec.More() {
 				k, err := dec.Token()
 				if err != nil {
+					failed = true
 					return false
 				}
 				name, _ := k.(string)
@@ -658,18 +661,24 @@ func firstDuplicateKey(data []byte, target any) (path, key string, found bool) {
 				}
 				parts = parts[:len(parts)-1]
 			}
+			if failed {
+				return false
+			}
 			dec.Token()
 		case json.Delim('['):
 			var elem reflect.Type
 			if t != nil && (t.Kind() == reflect.Slice || t.Kind() == reflect.Array) {
 				elem = t.Elem()
 			}
-			for i := 0; dec.More(); i++ {
+			for i := 0; !failed && dec.More(); i++ {
 				parts = append(parts, "["+strconv.Itoa(i)+"]")
 				if walk(elem) {
 					return true
 				}
 				parts = parts[:len(parts)-1]
+			}
+			if failed {
+				return false
 			}
 			dec.Token()
 		}
