@@ -12,7 +12,7 @@ These fix mistakes in the changes 0.46.5 made, and a few bugs that older version
 - The same check let the empty key `""` given twice through. It now refuses it like any other key.
 - The file of correct answers that `shikii tune`, `shikii bias` and `shikii wiki verify` read is now refused when it has the same key twice, as 0.46.5 already did for `shikii calibrate` and `shikii check`. Before, the later value was used and the earlier one was dropped without a word.
 - A file of correct answers that is not valid JSON (a comma missing, say) made `shikii calibrate` use a whole CPU and never answer. It now names the syntax error and stops, as `tune` and `bias` do.
-- An MCP call that gave `params`, `name` or `arguments` twice ran only the later one, and the earlier one was dropped without a word. It is now refused with a tool error.
+- An MCP tool call that gave a key twice (`params`, `name`, `arguments`, `id` or `method`) ran only the later one, and the earlier one was dropped without a word. It is now refused with a tool error.
 
 ### Commands
 
