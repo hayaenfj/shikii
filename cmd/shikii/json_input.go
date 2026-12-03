@@ -38,12 +38,8 @@ func decodeStrictObject(data []byte, target any) (err error, extra bool) {
 	if err := notAnObject(data, target); err != nil {
 		return err, false
 	}
-	if path, key := firstDuplicateKey(data); key != "" {
-		where := "at the top level"
-		if path != "" {
-			where = "in " + path
-		}
-		return fmt.Errorf("the JSON has the key %q twice %s: send each key once (only one of the values would be kept)", key, where), false
+	if err := duplicateKeyError(data, target); err != nil {
+		return err, false
 	}
 	var trailing any
 	return nil, dec.Decode(&trailing) != io.EOF
@@ -95,6 +91,9 @@ func decodeObject(body io.Reader, target any) error {
 		return jsonReadError(err, data, target)
 	}
 	if err := notAnObject(data, target); err != nil {
+		return err
+	}
+	if err := duplicateKeyError(data, target); err != nil {
 		return err
 	}
 	var trailing any
@@ -591,37 +590,63 @@ func indexlessPath(path string) string {
 	return out.String()
 }
 
-// firstDuplicateKey finds the first object of the first JSON value in data that holds the same key twice: encoding/json keeps the
-// last value (and merges two objects), so the other one would be dropped without a word.
-func firstDuplicateKey(data []byte) (path, key string) {
+// duplicateKeyError is the refusal of JSON that holds the same key twice in one object (nil when it does not): both readers say it in the
+// same words. encoding/json keeps the later value (and merges two objects), so the other one would be dropped without a word.
+func duplicateKeyError(data []byte, target any) error {
+	path, key := firstDuplicateKey(data, target)
+	if key == "" {
+		return nil
+	}
+	where := "at the top level"
+	if path != "" {
+		where = "in " + path
+	}
+	return fmt.Errorf("the JSON has the key %q twice %s: send each key once (only one of the values would be kept)", key, where)
+}
+
+// firstDuplicateKey finds the first object of the first JSON value in data that holds the same key twice. The type the JSON is read
+// into says what counts as the same: encoding/json fills the field of a struct from a key of any case (`result` and `RESULT` are one
+// field), while the keys of a map that differ in case are different keys. Where the type is not known (an interface, a key that is no
+// field) only the same text counts.
+func firstDuplicateKey(data []byte, target any) (path, key string) {
 	dec := json.NewDecoder(bytes.NewReader(data))
-	var walk func(path string) (string, string, bool)
-	walk = func(path string) (string, string, bool) {
+	var walk func(path string, t reflect.Type) (string, string, bool)
+	walk = func(path string, t reflect.Type) (string, string, bool) {
+		for t != nil && t.Kind() == reflect.Pointer {
+			t = t.Elem() // a pointer reads what it points to
+		}
 		tok, err := dec.Token()
 		if err != nil {
 			return "", "", false
 		}
 		switch tok {
 		case json.Delim('{'):
-			seen := map[string]bool{}
+			fields := structFields(t)
+			var seen []string
 			for dec.More() {
 				k, err := dec.Token()
 				if err != nil {
 					return "", "", false
 				}
 				name, _ := k.(string)
-				if seen[name] {
-					return path, name, true
+				for _, other := range seen {
+					if other == name || fields != nil && strings.EqualFold(other, name) {
+						return path, name, true
+					}
 				}
-				seen[name] = true
-				if p, n, found := walk(joinJSONPath(path, name)); found {
+				seen = append(seen, name)
+				if p, n, found := walk(joinJSONPath(path, name), memberType(t, fields, name)); found {
 					return p, n, found
 				}
 			}
 			dec.Token()
 		case json.Delim('['):
+			var elem reflect.Type
+			if t != nil && (t.Kind() == reflect.Slice || t.Kind() == reflect.Array) {
+				elem = t.Elem()
+			}
 			for i := 0; dec.More(); i++ {
-				if p, n, found := walk(path + "[" + strconv.Itoa(i) + "]"); found {
+				if p, n, found := walk(path+"["+strconv.Itoa(i)+"]", elem); found {
 					return p, n, found
 				}
 			}
@@ -629,6 +654,48 @@ func firstDuplicateKey(data []byte) (path, key string) {
 		}
 		return "", "", false
 	}
-	path, key, _ = walk("")
+	path, key, _ = walk("", reflect.TypeOf(target))
 	return path, key
+}
+
+// structFields maps the JSON name of each field of a struct type (nil for any other type) to its type.
+func structFields(t reflect.Type) map[string]reflect.Type {
+	if t == nil || t.Kind() != reflect.Struct {
+		return nil
+	}
+	fields := map[string]reflect.Type{}
+	for _, f := range reflect.VisibleFields(t) {
+		if !f.IsExported() || f.Anonymous {
+			continue
+		}
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if name == "-" {
+			continue
+		}
+		if name == "" {
+			name = f.Name
+		}
+		fields[name] = f.Type
+	}
+	return fields
+}
+
+// memberType is the type of the value under the key name: a field of the struct (the exact name first, then one of any case, as
+// encoding/json does), or the element of a map; nil when it is not known.
+func memberType(t reflect.Type, fields map[string]reflect.Type, name string) reflect.Type {
+	if fields != nil {
+		if ft, ok := fields[name]; ok {
+			return ft
+		}
+		for fieldName, ft := range fields {
+			if strings.EqualFold(fieldName, name) {
+				return ft
+			}
+		}
+		return nil
+	}
+	if t != nil && t.Kind() == reflect.Map {
+		return t.Elem()
+	}
+	return nil
 }
