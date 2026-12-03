@@ -88,7 +88,7 @@ func (s Store) decisionTraces() (map[string]bool, error) {
 		if e.IsDir() || !strings.HasSuffix(name, ".jsonl") || name == "guards.jsonl" {
 			continue
 		}
-		err := s.scanJSONL(filepath.Join(s.Dir, "records", name), func(line []byte) error {
+		err := s.scanJSONLLong(filepath.Join(s.Dir, "records", name), func(line []byte) error {
 			var r struct {
 				TraceID string `json:"trace_id"`
 			}
@@ -100,7 +100,7 @@ func (s Store) decisionTraces() (map[string]bool, error) {
 			}
 			found[r.TraceID] = true
 			return nil
-		})
+		}, func() error { return errUnknownTrace })
 		if err != nil {
 			return nil, err
 		}

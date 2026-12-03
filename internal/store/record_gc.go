@@ -49,13 +49,14 @@ func (s Store) GC(specID string, before time.Time, apply bool) (GCResult, error)
 func (s Store) gcSnapshot(specID string, before time.Time, apply bool) (GCResult, error) {
 	var res GCResult
 	labeled := map[string]bool{}
-	err := s.scanJSONL(s.labelsPath(specID), func(line []byte) error {
+	refuse := func() error { return errLongLine } // a long line may hold a label or a decision: nothing is removed
+	err := s.scanJSONLLong(s.labelsPath(specID), func(line []byte) error {
 		var l Label
 		if json.Unmarshal(line, &l) == nil && l.TraceID != "" {
 			labeled[l.TraceID] = true
 		}
 		return nil
-	})
+	}, refuse)
 	if err != nil && !os.IsNotExist(err) {
 		return res, err
 	}
@@ -63,7 +64,7 @@ func (s Store) gcSnapshot(specID string, before time.Time, apply bool) (GCResult
 	var removed []Record // removed records: their original text goes with them
 	kept := map[string]bool{}
 	unknownKept := false // a kept line that names no trace: it may belong to any decision, so no original text is removed
-	err = s.scanJSONL(s.recordsPath(specID), func(line []byte) error {
+	err = s.scanJSONLLong(s.recordsPath(specID), func(line []byte) error {
 		var r Record
 		if json.Unmarshal(line, &r) != nil || r.TraceID == "" {
 			res.KeptUnparsed++
@@ -93,7 +94,7 @@ func (s Store) gcSnapshot(specID string, before time.Time, apply bool) (GCResult
 		kept[r.TraceID] = true
 		keep = append(keep, append([]byte(nil), line...))
 		return nil
-	})
+	}, refuse)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return res, nil
@@ -195,7 +196,7 @@ func (s Store) tracesInOtherSpecs(specID string, traces map[string]bool) (map[st
 		if e.IsDir() || !strings.HasSuffix(name, ".jsonl") || name == own || name == "guards.jsonl" {
 			continue
 		}
-		err := s.scanJSONL(filepath.Join(s.Dir, "records", name), func(line []byte) error {
+		err := s.scanJSONLLong(filepath.Join(s.Dir, "records", name), func(line []byte) error {
 			var r struct {
 				TraceID string `json:"trace_id"`
 			}
@@ -209,7 +210,7 @@ func (s Store) tracesInOtherSpecs(specID string, traces map[string]bool) (map[st
 				found[r.TraceID] = true
 			}
 			return nil
-		})
+		}, func() error { return errUnknownTrace })
 		if err != nil {
 			return nil, err
 		}

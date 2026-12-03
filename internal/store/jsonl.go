@@ -3,7 +3,9 @@ package store
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -28,23 +30,54 @@ var jsonlScans atomic.Uint64
 func JSONLScans() uint64 { return jsonlScans.Load() }
 
 func (s Store) scanJSONL(path string, fn func(line []byte) error) error {
+	return s.scanJSONLLong(path, fn, nil)
+}
+
+// errLongLine is a line longer than the reader takes; a reader whose result decides what is removed cannot skip it.
+var errLongLine = errors.New("a line is longer than the reader takes")
+
+// scanJSONLLong is scanJSONL with what to do on a line longer than the reader takes: nil skips it like a broken line and reads on.
+func (s Store) scanJSONLLong(path string, fn func(line []byte) error, long func() error) error {
 	jsonlScans.Add(1)
 	f, err := s.openFile(path, os.O_RDONLY)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64<<10), 2*MaxLineBytes) // larger than the writer's limit (so old records and hand-edited lines can still be read)
-	for sc.Scan() {
-		if len(strings.TrimSpace(sc.Text())) == 0 {
+	r := bufio.NewReaderSize(f, 64<<10)
+	limit := 2 * MaxLineBytes // larger than the writer's limit (so old records and hand-edited lines can still be read)
+	var line []byte
+	tooLong := false
+	for {
+		chunk, err := r.ReadSlice('\n')
+		if !tooLong {
+			line = append(line, chunk...)
+			if len(line) > limit+1 {
+				tooLong, line = true, nil
+			}
+		}
+		if err == bufio.ErrBufferFull {
 			continue
 		}
-		if err := fn([]byte(sc.Text())); err != nil {
+		if err != nil && err != io.EOF {
 			return err
 		}
+		if tooLong {
+			if long != nil {
+				if lerr := long(); lerr != nil {
+					return lerr
+				}
+			}
+		} else if text := strings.TrimSpace(string(line)); text != "" {
+			if ferr := fn([]byte(strings.TrimRight(string(line), "\r\n"))); ferr != nil {
+				return ferr
+			}
+		}
+		line, tooLong = line[:0], false
+		if err == io.EOF {
+			return nil
+		}
 	}
-	return sc.Err()
 }
 
 // AppendLabelsOnce appends labels that are not already there with the same trace, spec hash, model, truth and source, under a lock on
