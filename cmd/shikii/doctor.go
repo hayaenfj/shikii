@@ -149,33 +149,23 @@ func registeredBinaryLines(home, exe string) []string {
 		}
 		var bins, relative, hand []string
 		seen := map[string]bool{}
-		hooks, _ := config["hooks"].(map[string]any)
-		for _, groups := range hooks {
-			groups, _ := groups.([]any)
-			for _, group := range groups {
-				group, _ := group.(map[string]any)
-				handlers, _ := group["hooks"].([]any)
-				for _, handler := range handlers {
-					handler, _ := handler.(map[string]any)
-					command, _ := handler["command"].(string)
-					bin, _ := hookBinary(command)
-					switch {
-					case isShikiiHook(command) && (filepath.IsAbs(bin) || !strings.Contains(bin, "/")):
-						if !seen[bin] {
-							seen[bin] = true
-							bins = append(bins, bin)
-						}
-					case isShikiiHook(command): // ~/… or another relative path: the shell decides what it runs, and install rewrites it
-						if !seen[command] {
-							seen[command] = true
-							relative = append(relative, command)
-						}
-					case handWrittenShikiiHook(command):
-						if !seen[command] {
-							seen[command] = true
-							hand = append(hand, command)
-						}
-					}
+		for _, command := range commandsOfHookSettings(config) {
+			bin, _ := hookBinary(command)
+			switch {
+			case isShikiiHook(command) && (filepath.IsAbs(bin) || !strings.Contains(bin, "/")):
+				if !seen[bin] {
+					seen[bin] = true
+					bins = append(bins, bin)
+				}
+			case isShikiiHook(command): // ~/… or another relative path: the shell decides what it runs, and install rewrites it
+				if !seen[command] {
+					seen[command] = true
+					relative = append(relative, command)
+				}
+			case handWrittenShikiiHook(command):
+				if !seen[command] {
+					seen[command] = true
+					hand = append(hand, command)
 				}
 			}
 		}

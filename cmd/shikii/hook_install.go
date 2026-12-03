@@ -171,24 +171,35 @@ func handWrittenShikiiHooksIn(path string) []string {
 	}
 	seen := map[string]bool{}
 	var out []string
-	hooks, _ := config["hooks"].(map[string]any)
-	for _, groups := range hooks { // read leniently, as editHooks does: an event of another shape is skipped, not the whole file
-		groups, _ := groups.([]any)
-		for _, g := range groups {
-			g, _ := g.(map[string]any)
-			handlers, _ := g["hooks"].([]any)
-			for _, h := range handlers {
-				h, _ := h.(map[string]any)
-				c, _ := h["command"].(string)
-				if handWrittenShikiiHook(c) && !seen[c] {
-					seen[c] = true
-					out = append(out, c)
-				}
-			}
+	for _, c := range commandsOfHookSettings(config) {
+		if handWrittenShikiiHook(c) && !seen[c] {
+			seen[c] = true
+			out = append(out, c)
 		}
 	}
 	sort.Strings(out)
 	return out
+}
+
+// commandsOfHookSettings lists the command of every handler in the settings of a hook file, read leniently as editHooks does: an entry of
+// another shape (an event that is not a list, a group that is not an object, a command that is not text) is skipped, not the whole
+// file. The order follows the map of events, so a caller that needs a stable order sorts.
+func commandsOfHookSettings(config map[string]any) []string {
+	var commands []string
+	hooks, _ := config["hooks"].(map[string]any)
+	for _, groups := range hooks {
+		groups, _ := groups.([]any)
+		for _, group := range groups {
+			group, _ := group.(map[string]any)
+			handlers, _ := group["hooks"].([]any)
+			for _, handler := range handlers {
+				handler, _ := handler.(map[string]any)
+				command, _ := handler["command"].(string)
+				commands = append(commands, command)
+			}
+		}
+	}
+	return commands
 }
 
 // hookTargets are the settings files the hooks are written to (under home, fixed). The same 2 are added to both. Settings files for tools that are not installed are also created (same style as init; delete them if not needed).
