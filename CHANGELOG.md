@@ -10,7 +10,7 @@ These fixes include bugs that older versions already had. Apart from starting a 
 
 - `shikii forget` could stop half-way and leave behind labels that shikii had added by itself, and running it again did not remove them. It now removes them when you run it again.
 - `shikii forget` deleted source records that an adopted procedure still points to. It now keeps them.
-- A record file that ended in a half-written line could swallow the next record added after it. This affected the log of the guards, the backup `forget` keeps, and the list of conversations that the memory nap (`shikii nap`) counts as read. The next record is now written on a line of its own.
+- A record file that ended in a half-written line could swallow the next record added after it. This affected the log of the guards, the backup `forget` keeps, the list of conversations that the memory nap (`shikii nap`) counts as read, and the log of saved wiki articles. The next record is now written on a line of its own.
 - Reading a record file stopped at a line longer than 8 MiB and ignored everything after it. Such a line is now skipped like any other broken line. As before, `shikii gc` deletes nothing from a question whose records or labels hold such a line, because the line may hold a decision or a label.
 - When shikii read only the end of a large record file, the one record that began exactly at that point was skipped. It is now read.
 - `shikii hook install`, `hook uninstall` and `update` read your `settings.json` or `hooks.json` too loosely and could silently drop what you had written. They now stop, say how to fix the file, and leave it unchanged.
