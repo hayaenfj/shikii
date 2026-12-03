@@ -183,15 +183,21 @@ func finishUpdate(ctx context.Context, exe string) error {
 		if err != nil {
 			return errors.New("cannot check the hook settings")
 		}
-		var config hookSettingsFile
+		var config map[string]any
 		if json.Unmarshal(body, &config) != nil {
 			return errors.New("cannot read the hook settings. Check them with shikii hook install --yes")
 		}
-		for _, groups := range config.Hooks {
+		hooks, _ := config["hooks"].(map[string]any)
+		for _, groups := range hooks { // read leniently, as editHooks does: an entry of another shape is skipped
+			groups, _ := groups.([]any)
 			for _, group := range groups {
-				for _, hook := range group.Hooks {
-					if isShikiiHook(hook.Command) {
-						bin, _ := hookBinary(hook.Command)
+				group, _ := group.(map[string]any)
+				handlers, _ := group["hooks"].([]any)
+				for _, handler := range handlers {
+					handler, _ := handler.(map[string]any)
+					command, _ := handler["command"].(string)
+					if isShikiiHook(command) {
+						bin, _ := hookBinary(command)
 						actual, _ := filepath.EvalSymlinks(bin)
 						if actual == exe {
 							installed = true
