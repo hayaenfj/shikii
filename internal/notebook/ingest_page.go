@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -174,7 +175,7 @@ func (b Book) buildIngestPage(d Draft, body, sourceDir string, pages []Page, ref
 		p.Related = unique(p.Related)
 		for _, related := range p.Related {
 			linked, ok := byID[related]
-			if !ok || related == id || len(b.sourceIssues(linked)) > 0 {
+			if !ok || related == id || len(b.sourceIssues(linked)) > 0 || linked.Gone() && !slices.Contains(byID[id].Related, related) {
 				return nil, errors.New("a related page must be another page with valid sources in this project")
 			}
 		}
