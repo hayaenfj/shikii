@@ -593,8 +593,8 @@ func indexlessPath(path string) string {
 // duplicateKeyError is the refusal of JSON that holds the same key twice in one object (nil when it does not): both readers say it in the
 // same words. encoding/json keeps the later value (and merges two objects), so the other one would be dropped without a word.
 func duplicateKeyError(data []byte, target any) error {
-	path, key := firstDuplicateKey(data, target)
-	if key == "" {
+	path, key, found := firstDuplicateKey(data, target)
+	if !found {
 		return nil
 	}
 	where := "at the top level"
@@ -606,18 +606,32 @@ func duplicateKeyError(data []byte, target any) error {
 
 // firstDuplicateKey finds the first object of the first JSON value in data that holds the same key twice. The type the JSON is read
 // into says what counts as the same: encoding/json fills the field of a struct from a key of any case (`result` and `RESULT` are one
-// field), while the keys of a map that differ in case are different keys. Where the type is not known (an interface, a key that is no
-// field) only the same text counts.
-func firstDuplicateKey(data []byte, target any) (path, key string) {
+// field), while the keys of a map that differ in case are different keys. In an object read into a struct every key is compared with
+// its case folded (a key that is no field is dropped by encoding/json, but two such keys that differ in case are refused too); where
+// the type is not known (an interface) only the same text counts. The empty key is a key like any other (found says whether one was
+// found, since the key itself may be empty). The place is kept as a stack of its parts and written only when a key is found twice:
+// written at every level, a body nested 10,000 deep held the square of its depth in paths.
+func firstDuplicateKey(data []byte, target any) (path, key string, found bool) {
 	dec := json.NewDecoder(bytes.NewReader(data))
-	var walk func(path string, t reflect.Type) (string, string, bool)
-	walk = func(path string, t reflect.Type) (string, string, bool) {
+	var parts []string // ".key" or "[i]"
+	place := func() string {
+		var b strings.Builder
+		for i, p := range parts {
+			if i == 0 && strings.HasPrefix(p, ".") {
+				p = p[1:]
+			}
+			b.WriteString(p)
+		}
+		return b.String()
+	}
+	var walk func(t reflect.Type) bool
+	walk = func(t reflect.Type) bool {
 		for t != nil && t.Kind() == reflect.Pointer {
-			t = t.Elem() // a pointer reads what it points to
+			t = t.Elem()
 		}
 		tok, err := dec.Token()
 		if err != nil {
-			return "", "", false
+			return false
 		}
 		switch tok {
 		case json.Delim('{'):
@@ -626,7 +640,7 @@ func firstDuplicateKey(data []byte, target any) (path, key string) {
 			for dec.More() {
 				k, err := dec.Token()
 				if err != nil {
-					return "", "", false
+					return false
 				}
 				name, _ := k.(string)
 				same := name
@@ -634,12 +648,15 @@ func firstDuplicateKey(data []byte, target any) (path, key string) {
 					same = foldedKey(name)
 				}
 				if seen[same] {
-					return path, name, true
+					path, key = place(), name
+					return true
 				}
 				seen[same] = true
-				if p, n, found := walk(joinJSONPath(path, name), memberType(t, fields, name)); found {
-					return p, n, found
+				parts = append(parts, "."+name)
+				if walk(memberType(t, fields, name)) {
+					return true
 				}
+				parts = parts[:len(parts)-1]
 			}
 			dec.Token()
 		case json.Delim('['):
@@ -648,16 +665,18 @@ func firstDuplicateKey(data []byte, target any) (path, key string) {
 				elem = t.Elem()
 			}
 			for i := 0; dec.More(); i++ {
-				if p, n, found := walk(path+"["+strconv.Itoa(i)+"]", elem); found {
-					return p, n, found
+				parts = append(parts, "["+strconv.Itoa(i)+"]")
+				if walk(elem) {
+					return true
 				}
+				parts = parts[:len(parts)-1]
 			}
 			dec.Token()
 		}
-		return "", "", false
+		return false
 	}
-	path, key, _ = walk("", reflect.TypeOf(target))
-	return path, key
+	found = walk(reflect.TypeOf(target))
+	return path, key, found
 }
 
 // structFields maps the JSON name of each field of a struct type (nil for any other type) to its type.

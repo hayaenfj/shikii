@@ -65,3 +65,18 @@ func TestDuplicateKeyCheckStillSeesKeysThatDifferOnlyInCaseInAStruct(t *testing.
 		t.Fatal("the same key text twice in a map must be refused")
 	}
 }
+
+// encoding/json fills a field from a key whose letters fold to the field's under Unicode simple folding, not only ASCII case: the long
+// s (U+017F) is an s and the Kelvin sign (U+212A) is a k. Two such keys are one field, so they are refused as the same key; folding with
+// strings.ToLower alone would call them different keys and the check would pass the body whose earlier value is dropped.
+func TestDuplicateKeyCheckFoldsKeysTheWayEncodingJSONDoes(t *testing.T) {
+	var req struct {
+		Spec string `json:"spec"`
+		Kind string `json:"kind"`
+	}
+	for _, body := range []string{"{\"spec\":\"a\",\"\u017fpec\":\"b\"}", "{\"kind\":\"a\",\"\u212ain\u0064\":\"b\"}"} {
+		if err := decodeObject(strings.NewReader(body), &req); err == nil || !strings.Contains(err.Error(), "twice") {
+			t.Errorf("%s: two keys that encoding/json reads as one field must be refused, got %v (Spec=%q Kind=%q)", body, err, req.Spec, req.Kind)
+		}
+	}
+}
