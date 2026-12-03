@@ -53,6 +53,7 @@ func localHostOnly(h http.Handler) http.Handler {
 		}
 		switch strings.ToLower(strings.Trim(host, "[]")) {
 		case "127.0.0.1", "localhost", "::1":
+			w.Header().Set("X-Frame-Options", "DENY") // another site cannot show the page in a frame and have the person click its buttons
 			h.ServeHTTP(w, r)
 		default:
 			writeErr(w, 403, fmt.Errorf("host %q is not allowed; open the page as http://127.0.0.1:<port>/ or http://localhost:<port>/", host))
