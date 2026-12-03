@@ -80,3 +80,23 @@ func TestServeKeepsAClaimPageChangeableAfterAStatusChange(t *testing.T) {
 		})
 	}
 }
+
+// two keys that are the same once the alias is written out: the later value is the one a reader saw, so it is the one that is kept
+func TestClaimPageKeepsTheLaterOfTwoKeysThatAnAliasMadeTheSame(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "p.md")
+	if err := os.WriteFile(path, []byte("---\n"+claimPagesThatStayReadable["an alias makes two keys the same"]+"\n---\n# body\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pg, body, err := readClaimPage(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pg.Status = "confirmed"
+	if err := writeClaimPage(path, pg, body); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(path)
+	if !strings.Contains(string(got), "author: 2") || strings.Contains(string(got), "author: 1") {
+		t.Fatalf("the later value is kept:\n%s", got)
+	}
+}
