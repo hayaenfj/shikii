@@ -60,3 +60,7 @@ func (s Store) appendJSONLBytesLocked(path string, b []byte) error {
 	}
 	return f.Close()
 }
+
+// AppendJSONLBytes appends whole lines to the JSONL file at path under path+".lock", on a line of their own after an interrupted
+// tail, and takes them back out when the write fails.
+func (s Store) AppendJSONLBytes(path string, b []byte) error { return s.appendJSONLBytes(path, b) }

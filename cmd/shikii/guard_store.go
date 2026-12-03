@@ -139,23 +139,15 @@ func appendGuardRecords(root string, recs []guardRecord) error {
 	if err := os.MkdirAll(filepath.Dir(guardRecordsPath(root)), 0o700); err != nil {
 		return err
 	}
-	return (store.Store{Dir: root}).WithAppendLock(guardRecordsPath(root), func() error {
-		f, err := os.OpenFile(guardRecordsPath(root), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	var buf []byte
+	for _, r := range recs {
+		b, err := json.Marshal(r)
 		if err != nil {
 			return err
 		}
-		defer f.Close()
-		for _, r := range recs {
-			b, err := json.Marshal(r)
-			if err != nil {
-				return err
-			}
-			if _, err := f.Write(append(b, '\n')); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+		buf = append(append(buf, b...), '\n')
+	}
+	return (store.Store{Dir: root}).AppendJSONLBytes(guardRecordsPath(root), buf)
 }
 
 func readGuardRecords(root string) []guardRecord {
