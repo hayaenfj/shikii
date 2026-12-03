@@ -75,14 +75,14 @@ func readClaimPage(path string) (claimPage, string, error) {
 		for i := 0; i+1 < len(pairs); i += 2 {
 			// an alias (as a value, or in the place of a key) is written as what it points to: the anchor may sit on a key the machine owns,
 			// which is written without it. A key is judged by what it stands for, not by the name of its alias
-			key := withoutAliases(pairs[i], &budget, false)
+			key := spec.WithoutAliases(pairs[i], &budget, false)
 			if key == nil {
 				return pg, "", fmt.Errorf("%s: front matter: the aliases of the front matter expand to more than %d nodes", path, claimAliasBudget)
 			}
 			if known[spec.KeyName(key)] {
 				continue
 			}
-			value := withoutAliases(pairs[i+1], &budget, false)
+			value := spec.WithoutAliases(pairs[i+1], &budget, false)
 			if value == nil {
 				return pg, "", fmt.Errorf("%s: front matter: the aliases of the front matter expand to more than %d nodes", path, claimAliasBudget)
 			}
@@ -102,33 +102,6 @@ func readClaimPage(path string) (claimPage, string, error) {
 
 // claimAliasBudget is how many nodes the aliases of a front matter may bring in, all together, when they are written out as what they point to.
 const claimAliasBudget = 10000
-
-// withoutAliases copies n with every alias replaced by a copy of the node it points to. Only the nodes that an alias brings in count against
-// the budget (aliases of aliases grow exponentially); it returns nil when they pass it. inAlias is true below an alias.
-func withoutAliases(n *yaml.Node, budget *int, inAlias bool) *yaml.Node {
-	if n == nil {
-		return nil
-	}
-	if n.Kind == yaml.AliasNode {
-		return withoutAliases(n.Alias, budget, true)
-	}
-	if inAlias {
-		if *budget--; *budget < 0 {
-			return nil
-		}
-	}
-	c := *n
-	c.Anchor = "" // nothing points at it any more (a second definition of the same anchor would be written)
-	c.Content = nil
-	for _, child := range n.Content {
-		cc := withoutAliases(child, budget, inAlias)
-		if cc == nil {
-			return nil
-		}
-		c.Content = append(c.Content, cc)
-	}
-	return &c
-}
 
 // writeClaimPage rewrites the front matter and puts the body back as is.
 func writeClaimPage(path string, pg claimPage, body string) error {

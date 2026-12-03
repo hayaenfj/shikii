@@ -3,20 +3,12 @@ package spec
 import (
 	"encoding/base64"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
-)
 
-func writeSpecText(t *testing.T, src string) string {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "intent.yaml")
-	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return path
-}
+	"gopkg.in/yaml.v3"
+)
 
 func readText(t *testing.T, path string) string {
 	t.Helper()
@@ -30,11 +22,8 @@ func readText(t *testing.T, path string) string {
 // An alias outside the candidates that points to an anchor inside them: the candidates are written again from their values and the anchor goes
 // with the old block, so the alias is written as the value it pointed to. Otherwise the saved spec cannot be read ("unknown anchor").
 func TestSaveWritesAnAliasThatPointsIntoTheReplacedCandidatesAsWhatItPointsTo(t *testing.T) {
-	path := writeSpecText(t, staleCopySpec+"variants:\n  - name: v1\n    question: &vq Does it ask?\nx-note: *vq\n")
-	s, err := Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	path := writeSpecFile(t, staleCopySpec+"variants:\n  - name: v1\n    question: &vq Does it ask?\nx-note: *vq\n")
+	s := mustLoadSpec(t, path)
 	s.Variants = append(s.Variants, Variant{Name: "v2", Question: "Is it a request at all?"})
 	if err := s.Save(); err != nil {
 		t.Fatal(err)
@@ -50,11 +39,8 @@ func TestSaveWritesAnAliasThatPointsIntoTheReplacedCandidatesAsWhatItPointsTo(t 
 
 // The same for the calibration block, which is replaced on every save.
 func TestSaveWritesAnAliasThatPointsIntoTheReplacedCalibrationAsWhatItPointsTo(t *testing.T) {
-	path := writeSpecText(t, staleCopySpec+"calibration:\n  - model: &cm first\n    spec_hash: h\n    method: platt\n    temperature: 1\n    n: 2\n    fitted_at: \"2026-11-09\"\nx-note: *cm\n")
-	s, err := Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	path := writeSpecFile(t, staleCopySpec+"calibration:\n  - model: &cm first\n    spec_hash: h\n    method: platt\n    temperature: 1\n    n: 2\n    fitted_at: \"2026-11-09\"\nx-note: *cm\n")
+	s := mustLoadSpec(t, path)
 	s.PutCalibration(Calibration{Model: "second", SpecHash: s.Hash(), Method: "platt", Temperature: 1, N: 2, FittedAt: "2026-11-10"})
 	if err := s.Save(); err != nil {
 		t.Fatal(err)
@@ -72,11 +58,8 @@ func TestSaveWritesAnAliasThatPointsIntoTheReplacedCalibrationAsWhatItPointsTo(t
 // When the candidates are cleared the key and its value both go, so an alias that points to an anchor on the key or inside the value must be
 // written as what it pointed to as well.
 func TestSaveWritesAnAliasThatPointsIntoClearedCandidatesAsWhatItPointsTo(t *testing.T) {
-	path := writeSpecText(t, staleCopySpec+"&vk variants:\n  - name: v1\n    question: &vq Does it ask?\nx-key: *vk\nx-note: *vq\n")
-	s, err := Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	path := writeSpecFile(t, staleCopySpec+"&vk variants:\n  - name: v1\n    question: &vq Does it ask?\nx-key: *vk\nx-note: *vq\n")
+	s := mustLoadSpec(t, path)
 	s.Variants = nil
 	if err := s.Save(); err != nil {
 		t.Fatal(err)
@@ -94,11 +77,8 @@ func TestSaveWritesAnAliasThatPointsIntoClearedCandidatesAsWhatItPointsTo(t *tes
 // `!!binary <calibration>` is.
 func TestSaveJudgesAKeyByWhatItStandsFor(t *testing.T) {
 	t.Run("an alias key is the key its anchor sits on", func(t *testing.T) {
-		path := writeSpecText(t, staleCopySpec+"x-key: &calibration note\n*calibration : keep\n")
-		s, err := Load(path)
-		if err != nil {
-			t.Fatal(err)
-		}
+		path := writeSpecFile(t, staleCopySpec+"x-key: &calibration note\n*calibration : keep\n")
+		s := mustLoadSpec(t, path)
 		s.PutCalibration(Calibration{Model: "m", SpecHash: s.Hash(), Method: "platt", Temperature: 1, N: 2, FittedAt: "2026-11-10"})
 		if err := s.Save(); err != nil {
 			t.Fatal(err)
@@ -114,11 +94,8 @@ func TestSaveJudgesAKeyByWhatItStandsFor(t *testing.T) {
 	})
 	t.Run("a tagged key is the key it decodes to", func(t *testing.T) {
 		tagged := "!!binary " + base64.StdEncoding.EncodeToString([]byte("calibration")) + " :\n  - model: first\n    spec_hash: h\n    method: platt\n    temperature: 1\n    n: 2\n    fitted_at: \"2026-11-09\"\n"
-		path := writeSpecText(t, staleCopySpec+tagged)
-		s, err := Load(path)
-		if err != nil {
-			t.Fatal(err)
-		}
+		path := writeSpecFile(t, staleCopySpec+tagged)
+		s := mustLoadSpec(t, path)
 		s.PutCalibration(Calibration{Model: "m", SpecHash: s.Hash(), Method: "platt", Temperature: 1, N: 2, FittedAt: "2026-11-10"})
 		if err := s.Save(); err != nil {
 			t.Fatal(err)
@@ -137,11 +114,8 @@ func TestSaveJudgesAKeyByWhatItStandsFor(t *testing.T) {
 // The candidates another process added after this copy was loaded stay when the candidates key is written with a tag.
 func TestSaveKeepsCandidatesAnotherProcessAddedUnderATaggedKey(t *testing.T) {
 	key := "!!binary " + base64.StdEncoding.EncodeToString([]byte("variants")) + " :\n"
-	path := writeSpecText(t, staleCopySpec+key+"  - name: v1\n    question: Does it ask?\n")
-	s, err := Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	path := writeSpecFile(t, staleCopySpec+key+"  - name: v1\n    question: Does it ask?\n")
+	s := mustLoadSpec(t, path)
 	if err := os.WriteFile(path, []byte(staleCopySpec+key+"  - name: v1\n    question: Does it ask?\n  - name: v3\n    question: Is it asked for?\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -164,11 +138,8 @@ func TestSaveKeepsCandidatesAnotherProcessAddedUnderATaggedKey(t *testing.T) {
 
 // An alias inside what an alias points to is written out too, when it points into the replaced candidates as well.
 func TestSaveWritesOutAnAliasThatLiesInsideWhatAnAliasPointsTo(t *testing.T) {
-	path := writeSpecText(t, staleCopySpec+"variants:\n  - name: v1\n    question: Does it ask?\n    a: &a [x]\n    b: &b [*a, y]\nx-note: *b\n")
-	s, err := Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	path := writeSpecFile(t, staleCopySpec+"variants:\n  - name: v1\n    question: Does it ask?\n    a: &a [x]\n    b: &b [*a, y]\nx-note: *b\n")
+	s := mustLoadSpec(t, path)
 	s.Variants = append(s.Variants, Variant{Name: "v2", Question: "Is it a request at all?"})
 	if err := s.Save(); err != nil {
 		t.Fatal(err)
@@ -201,14 +172,11 @@ func TestSaveRefusesToWriteOutMoreThanTenThousandNodesOfAliases(t *testing.T) {
 		{"a block that doubles at every level is refused", staleCopySpec + "variants:\n  - name: v1\n    question: Does it ask?\n" + doublingAnchors(16) + "x-note: *d16\n", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			path := writeSpecText(t, c.src)
+			path := writeSpecFile(t, c.src)
 			before := readText(t, path)
-			s, err := Load(path)
-			if err != nil {
-				t.Fatal(err)
-			}
+			s := mustLoadSpec(t, path)
 			s.Variants = append(s.Variants, Variant{Name: "v2", Question: "Is it a request at all?"})
-			err = s.Save()
+			err := s.Save()
 			if c.refused {
 				if err == nil || !strings.Contains(err.Error(), "alias") {
 					t.Fatalf("the save must say that the aliases are too large, got %v", err)
@@ -241,13 +209,68 @@ func doublingAnchors(n int) string {
 
 // An anchor that holds an alias to itself is not written out forever.
 func TestSaveDoesNotWriteOutAnAnchorThatContainsItselfForever(t *testing.T) {
-	path := writeSpecText(t, staleCopySpec+"variants:\n  - name: v1\n    question: Does it ask?\n    loop: &l [*l]\nx-note: *l\n")
-	s, err := Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	path := writeSpecFile(t, staleCopySpec+"variants:\n  - name: v1\n    question: Does it ask?\n    loop: &l [*l]\nx-note: *l\n")
+	s := mustLoadSpec(t, path)
 	s.Variants = append(s.Variants, Variant{Name: "v2", Question: "Is it a request at all?"})
 	if err := s.Save(); err == nil || !strings.Contains(err.Error(), "alias") {
 		t.Fatalf("the save must refuse, got %v", err)
+	}
+}
+
+// The limit is for the whole block, not for each alias: two aliases of 6000 nodes each bring in 12000.
+func TestSaveLimitsTheWholeBlockAndNotEachAlias(t *testing.T) {
+	src := staleCopySpec + "variants:\n  - name: v1\n    question: Does it ask?\n    list: &l [" + strings.TrimSuffix(strings.Repeat("a, ", 5999), ", ") + "]\nx-1: *l\nx-2: *l\n"
+	path := writeSpecFile(t, src)
+	s := mustLoadSpec(t, path)
+	s.Variants = append(s.Variants, Variant{Name: "v2", Question: "Is it a request at all?"})
+	if err := s.Save(); err == nil || !strings.Contains(err.Error(), "alias") {
+		t.Fatalf("12000 nodes in one block must be refused, got %v", err)
+	}
+	if readText(t, path) != src {
+		t.Fatal("a refused save leaves the spec as it was")
+	}
+}
+
+// A refusal while the calibration block is replaced stops the save as well (the candidates are not the only block that is replaced).
+func TestSaveStopsWhenTheAliasesOfTheCalibrationBlockAreTooLarge(t *testing.T) {
+	items := strings.TrimSuffix(strings.Repeat("a, ", 10000), ", ")
+	src := staleCopySpec + "calibration:\n  - model: first\n    spec_hash: h\n    method: platt\n    temperature: 1\n    n: 2\n    fitted_at: \"2026-11-09\"\n    list: &l [" + items + "]\nx-note: *l\n"
+	path := writeSpecFile(t, src)
+	s := mustLoadSpec(t, path)
+	s.PutCalibration(Calibration{Model: "second", SpecHash: s.Hash(), Method: "platt", Temperature: 1, N: 2, FittedAt: "2026-11-10"})
+	if err := s.Save(); err == nil || !strings.Contains(err.Error(), "alias") {
+		t.Fatalf("the save must say that the aliases are too large, got %v", err)
+	}
+	if readText(t, path) != src {
+		t.Fatal("a refused save leaves the spec as it was")
+	}
+}
+
+// Aliases that stay inside the replaced block go with it and are not counted: a block that doubles inside itself, with nothing outside
+// pointing into it, is saved.
+func TestSaveDoesNotWriteOutAliasesThatStayInsideTheReplacedBlock(t *testing.T) {
+	path := writeSpecFile(t, staleCopySpec+"variants:\n  - name: v1\n    question: Does it ask?\n"+doublingAnchors(16))
+	s := mustLoadSpec(t, path)
+	s.Variants = append(s.Variants, Variant{Name: "v2", Question: "Is it a request at all?"})
+	if err := s.Save(); err != nil {
+		t.Fatalf("nothing outside points into the block: %v", err)
+	}
+}
+
+// An alias inside a copy that points outside the replaced block is written as what it pointed to as well: an anchor name that is defined
+// again after the block must not change the value the copy had.
+func TestSaveKeepsTheValueOfAnAliasInsideACopyWhenTheAnchorNameIsDefinedAgainLater(t *testing.T) {
+	path := writeSpecFile(t, staleCopySpec+"x-a: &x one\nvariants:\n  - &v\n    name: v1\n    question: Q\n    extra: *x\nx-b: &x two\nx-c: *v\n")
+	s := mustLoadSpec(t, path)
+	s.Variants = append(s.Variants, Variant{Name: "v2", Question: "Is it a request at all?"})
+	if err := s.Save(); err != nil {
+		t.Fatal(err)
+	}
+	var saved map[string]any
+	if err := yaml.Unmarshal([]byte(readText(t, path)), &saved); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := saved["x-c"].(map[string]any); c["extra"] != "one" {
+		t.Fatalf("x-c.extra was one before the save, now %v\n%s", c["extra"], readText(t, path))
 	}
 }

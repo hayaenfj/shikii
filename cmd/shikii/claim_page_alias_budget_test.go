@@ -20,7 +20,7 @@ func flowItems(n int) string { return "[" + strings.TrimSuffix(strings.Repeat("x
 
 // (Found by an independent audit of the last fix before 0.46.5; each part is checked by undoing the code it covers.)
 // The limit is exact (aliases that bring in 10000 nodes are read, 10001 are refused), an alias key that passes it is refused like a
-// value (not dropped), and the values of the keys the machine owns are not counted (they are not written out by withoutAliases).
+// value (not dropped), and the values of the keys the machine owns are not counted (they are not written out by spec.WithoutAliases).
 func TestClaimPageAliasBudgetIsExactCoversKeysAndSkipsKnownKeys(t *testing.T) {
 	// a sequence of 9999 items is 10000 nodes
 	if _, _, err := readClaimPage(writeClaimPageFixture(t, "at.md", "a: &a "+flowItems(9999)+"\nb: *a\n")); err != nil {

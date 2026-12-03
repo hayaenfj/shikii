@@ -10,8 +10,9 @@ import (
 // aliases to a block that holds aliases (each level twice the one before), and an anchor can hold an alias to itself.
 const maxInlinedAliasNodes = 10000
 
-// inlineAliasesInto writes each alias outside the replaced nodes that points into them as a copy of what it points to. The replaced nodes
-// are about to be taken out of the document and their anchors go with them: an alias left behind makes the saved spec unreadable
+// inlineAliasesInto writes each alias outside the replaced nodes that points into them as a copy of what it points to, with the aliases
+// inside that copy written out as well (a name that is defined again after the block must not change what the copy holds). The replaced
+// nodes are about to be taken out of the document and their anchors go with them: an alias left behind makes the saved spec unreadable
 // ("unknown anchor"). Aliases inside the replaced nodes go with them. It refuses when the copies would pass maxInlinedAliasNodes;
 // the document is then half changed, and Save, which asked, writes nothing.
 func inlineAliasesInto(root *yaml.Node, replaced ...*yaml.Node) error {
@@ -27,26 +28,6 @@ func inlineAliasesInto(root *yaml.Node, replaced ...*yaml.Node) error {
 		mark(n)
 	}
 	left := maxInlinedAliasNodes
-	var copyOf func(n *yaml.Node) (*yaml.Node, error)
-	copyOf = func(n *yaml.Node) (*yaml.Node, error) {
-		if left--; left < 0 {
-			return nil, fmt.Errorf("the aliases that point into the block being replaced stand for more than %d nodes; shikii does not write them out, so fix the aliases in the spec", maxInlinedAliasNodes)
-		}
-		if n.Kind == yaml.AliasNode && inside[n.Alias] {
-			return copyOf(n.Alias)
-		}
-		c := *n
-		c.Anchor = ""
-		c.Content = nil
-		for _, child := range n.Content {
-			copied, err := copyOf(child)
-			if err != nil {
-				return nil, err
-			}
-			c.Content = append(c.Content, copied)
-		}
-		return &c, nil
-	}
 	var walk func(n *yaml.Node) error
 	walk = func(n *yaml.Node) error {
 		if inside[n] {
@@ -54,9 +35,9 @@ func inlineAliasesInto(root *yaml.Node, replaced ...*yaml.Node) error {
 		}
 		for i, child := range n.Content {
 			if child.Kind == yaml.AliasNode && inside[child.Alias] {
-				copied, err := copyOf(child.Alias)
-				if err != nil {
-					return err
+				copied := WithoutAliases(child.Alias, &left, true)
+				if copied == nil {
+					return fmt.Errorf("the aliases that point into the block being replaced stand for more than %d nodes; shikii does not write them out, so fix the aliases in the spec", maxInlinedAliasNodes)
 				}
 				n.Content[i] = copied
 				continue
