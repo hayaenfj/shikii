@@ -59,3 +59,20 @@ func TestMCPToolCallEnvelopeRefusesParamsGivenTwice(t *testing.T) {
 		t.Errorf("want a tool error naming the key, got %s", strings.TrimSpace(s))
 	}
 }
+
+// Only the check inside params folds the case (the one around the call reads params as raw JSON, so keys are the same only when equal
+// as written): name and NAME are one key to the reader of params, and only the later would run. The refusal says it is the params of
+// the call, not the top level of the message, that have the key twice.
+func TestMCPToolCallParamsRefuseKeysThatDifferOnlyInCase(t *testing.T) {
+	dir := t.TempDir()
+	h := newServer(serveOpts{specsDir: filepath.Join(dir, "decisions"), storeDir: filepath.Join(dir, ".shikii")})
+	var in, out bytes.Buffer
+	in.WriteString(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"shikii_label","NAME":"shikii_status","arguments":{}}}` + "\n")
+	if err := runMCP(bufio.NewReader(&in), &out, h); err != nil {
+		t.Fatal(err)
+	}
+	s := out.String()
+	if !strings.Contains(s, `"isError":true`) || !strings.Contains(s, "twice") || !strings.Contains(s, "params of the call") {
+		t.Errorf("want a tool error saying the params of the call have a key twice, got %s", strings.TrimSpace(s))
+	}
+}

@@ -311,7 +311,7 @@ func (c *mcpConn) handle(req rpcRequest, h http.Handler) map[string]any {
 			return fail(-32602, "bad params: "+err.Error())
 		}
 		if err := duplicateKeyError(req.Params, &p); err != nil { // name or arguments given twice: only the later would run
-			return reply(toolError(err))
+			return reply(toolError(fmt.Errorf("the params of the call: %w", err)))
 		}
 		if !knownTool(p.Name) {
 			return fail(-32602, fmt.Sprintf("unknown tool %q", p.Name))
