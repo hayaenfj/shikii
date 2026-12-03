@@ -60,14 +60,16 @@ func cmdBias(args []string) error {
 		return fmt.Errorf("bias: no states to ask: no truths in %s and no --labeled file (shikii label / shikii import first)", *storeDir)
 	}
 	lab := make([]labeled, 0, len(bank))
+	tainted := ef.tainted
 	for _, row := range bank {
+		tainted = tainted || row.tainted // text recorded as tainted is never sent to hosted (as in calibrate's replay and tune)
 		truth, _ := json.Marshal(row.truth)
 		lab = append(lab, labeled{Inputs: row.inputs, Truth: truth, Weight: row.weight})
 	}
 	if len(lab) > *rows {
 		lab = lab[:*rows]
 	}
-	ep := decide.PickEndpoint(sp, decide.Session{Tainted: ef.tainted}, ef.endpoints())
+	ep := decide.PickEndpoint(sp, decide.Session{Tainted: tainted}, ef.endpoints())
 	if ep == nil {
 		return fmt.Errorf("bias: no permitted endpoint")
 	}
