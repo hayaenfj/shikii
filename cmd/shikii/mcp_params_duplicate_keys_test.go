@@ -1,0 +1,29 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// The arguments of a tool call are refused when a key is given twice; so are the params around them: name or arguments given twice
+// would run only the later one, and the earlier one (a forget, for example) would be dropped without a word.
+func TestMCPToolCallParamsRefuseAKeyGivenTwice(t *testing.T) {
+	dir := t.TempDir()
+	h := newServer(serveOpts{specsDir: filepath.Join(dir, "decisions"), storeDir: filepath.Join(dir, ".shikii")})
+	for _, params := range []string{
+		`{"name":"shikii_label","arguments":{},"name":"shikii_status"}`,
+		`{"name":"shikii_wiki","arguments":{"operation":"forget"},"arguments":{"operation":"query","query":"x"}}`,
+	} {
+		var in, out bytes.Buffer
+		in.WriteString(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":` + params + "}\n")
+		if err := runMCP(bufio.NewReader(&in), &out, h); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out.String(), `twice`) {
+			t.Errorf("%s: a key given twice in params must be refused, got %s", params, strings.TrimSpace(out.String()))
+		}
+	}
+}
