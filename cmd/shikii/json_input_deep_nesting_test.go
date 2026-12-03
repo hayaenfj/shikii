@@ -53,3 +53,18 @@ func TestDuplicateKeyCheckStillNamesTheWholePlace(t *testing.T) {
 		t.Errorf("place: %v", err)
 	}
 }
+
+// The same holds for arrays nested one in another: the place is written only when a key is found twice, not at every level.
+func TestDuplicateKeyCheckDoesNotAllocateTheSquareOfAnArrayDepth(t *testing.T) {
+	depth := 9990
+	data := `{"x":` + strings.Repeat(`[`, depth-2) + strings.Repeat(`]`, depth-2) + `}`
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	var v struct{}
+	err := duplicateKeyError([]byte(data), &v)
+	runtime.ReadMemStats(&after)
+	if got := (after.TotalAlloc - before.TotalAlloc) >> 20; err != nil || got > 64 {
+		t.Errorf("a %d byte body of arrays nested %d deep allocated %d MiB to check (err %v)", len(data), depth, got, err)
+	}
+}

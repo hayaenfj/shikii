@@ -21,3 +21,24 @@ func TestReviewAnswersHelpAfterItsOperationToo(t *testing.T) {
 		}
 	}
 }
+
+// The word help asks for help only where the operation goes (shikii review help); after an operation it is that operation's argument.
+func TestReviewHelpWordAsksForHelpOnlyInPlaceOfTheOperation(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	var out strings.Builder
+	old := stdout
+	stdout = &out
+	err := cmdReview([]string{"help"})
+	stdout = old
+	if err != nil || !strings.Contains(out.String(), "usage: shikii review") {
+		t.Errorf("review help: err=%v out=%q", err, out.String())
+	}
+	out.Reset()
+	stdout = &out
+	err = cmdReview([]string{"query", "help"})
+	stdout = old
+	if err == nil || strings.Contains(out.String(), "usage: shikii review") {
+		t.Errorf("review query help is not a request for help: err=%v out=%q", err, out.String())
+	}
+}
