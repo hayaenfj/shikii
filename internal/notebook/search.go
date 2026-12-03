@@ -36,14 +36,14 @@ func searchTerms(text string) map[string]bool {
 	return searchTermsFor(text, nil)
 }
 
-// searchText is the form in which the search compares text: composed (NFC), then lower case. Text in decomposed form (a letter and a
-// combining mark, as macOS file names give kana with a voiced mark) would otherwise break differently from the composed form: the mark
-// is neither a letter nor Han, Hiragana or Katakana, so it ends the word or the kana pair, and the same words in the other form find
-// nothing. Terms and the positions measured in the request text (termClusters) both start from this one string, for the request and for
-// the pages, so they always agree. norm.NFC.String returns its argument when it is composed already, so ASCII and ordinary Japanese
+// searchText is the form in which the search compares text: composed with the compatibility forms folded (NFKC), then lower case. Text in
+// decomposed form (a letter and a combining mark, as macOS file names give kana with a voiced mark) would otherwise break differently
+// from the composed form: the mark is neither a letter nor Han, Hiragana or Katakana, so it ends the word or the kana pair, and the same
+// words in the other form find nothing. Full-width letters and digits, and half-width kana, are the same words as their ordinary forms. Terms and the positions measured in the request text (termClusters) both start from this one string, for the request and for
+// the pages, so they always agree. norm.NFKC.String returns its argument when it is already in that form, so ASCII and ordinary Japanese
 // text pay only the check. What a missed search keeps (missKey) and how an article is saved do not use it.
 func searchText(text string) string {
-	return strings.ToLower(norm.NFC.String(text))
+	return strings.ToLower(norm.NFKC.String(text))
 }
 
 // Ordinary ranking only consumes request terms. Keep token boundaries and
