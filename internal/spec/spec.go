@@ -3,10 +3,6 @@
 // apart from the model-dependent part (calibration); calibration is keyed by (spec hash, model).
 package spec
 
-import (
-	"regexp"
-)
-
 // Type is the question type. The three System One forms.
 type Type string
 
@@ -30,5 +26,3 @@ type State struct {
 	// It is used only when the added inputs are present and the minimal question's answer is in the ask band. The context question has its own hash (ContextHash) and its own calibration.
 	Context string `yaml:"context,omitempty"`
 }
-
-var placeholderRe = regexp.MustCompile(`\{\{\s*([A-Za-z0-9_]+)\s*\}\}`)

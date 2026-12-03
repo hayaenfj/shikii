@@ -14,11 +14,19 @@ import (
 func placeholders(tpl string) []string {
 	var out []string
 	seen := map[string]bool{}
-	for _, m := range placeholderRe.FindAllStringSubmatch(tpl, -1) {
-		if !seen[m[1]] {
-			seen[m[1]] = true
-			out = append(out, m[1])
+	// the same scan as fillTemplate: every name it would fill is a placeholder
+	for {
+		end := strings.Index(tpl, "}}")
+		if end < 0 {
+			break
 		}
+		if open := strings.LastIndex(tpl[:end], "{{"); open >= 0 {
+			if name := strings.TrimSpace(tpl[open+2 : end]); name != "" && !seen[name] {
+				seen[name] = true
+				out = append(out, name)
+			}
+		}
+		tpl = tpl[end+2:]
 	}
 	return out
 }
