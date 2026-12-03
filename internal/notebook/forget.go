@@ -241,13 +241,7 @@ func (b Book) namedSources(owned []string, journal forgetJournal) (map[string]st
 			return nil, err
 		}
 		check("named by the wiki's procedure journal", text)
-	} else if dir, err := b.directory(false, "searches"); err == nil {
-		if text, err := readFile(filepath.Join(dir, ".procedure-policy-v1.json")); err == nil {
-			check("named by the wiki's procedure journal", text)
-		} else if !os.IsNotExist(err) {
-			return nil, err
-		}
-	}
+	} // no journal.dir: forgetJournal found no searches folder, and the policy file is in that folder
 	return named, nil
 }
 

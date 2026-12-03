@@ -137,18 +137,16 @@ func (s Store) readCoverage(path string) ([]coverageLine, int64, error) {
 	}
 	size := start + int64(len(data))
 	offset := start
-	if start > 0 {
-		var before [1]byte
-		if _, err := f.ReadAt(before[:], start-1); err != nil {
-			return nil, 0, err
+	mid, err := startsMidLine(f, start)
+	if err != nil {
+		return nil, 0, err
+	}
+	if mid { // the tail starts inside a line
+		cut := bytes.IndexByte(data, '\n')
+		if cut < 0 {
+			return nil, size, nil
 		}
-		if before[0] != '\n' { // the tail starts inside a line
-			cut := bytes.IndexByte(data, '\n')
-			if cut < 0 {
-				return nil, size, nil
-			}
-			data, offset = data[cut+1:], offset+int64(cut)+1
-		}
+		data, offset = data[cut+1:], offset+int64(cut)+1
 	}
 	var lines []coverageLine
 	for {
