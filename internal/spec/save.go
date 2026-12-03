@@ -145,7 +145,7 @@ func lockSaves(path string) (func(), error) {
 // onDiskCalibration returns the calibration lines in the file (nil if there are none or they cannot be read).
 func onDiskCalibration(root *yaml.Node) []Calibration {
 	for i := 0; i+1 < len(root.Content); i += 2 {
-		if root.Content[i].Value == "calibration" {
+		if KeyName(root.Content[i]) == "calibration" {
 			var lines []Calibration
 			if root.Content[i+1].Decode(&lines) != nil {
 				return nil
@@ -233,7 +233,7 @@ func onDiskVariants(root *yaml.Node) []Variant {
 
 func decodeOnDiskVariants(root *yaml.Node) ([]Variant, bool, error) {
 	for i := 0; i+1 < len(root.Content); i += 2 {
-		if root.Content[i].Value == "variants" {
+		if KeyName(root.Content[i]) == "variants" {
 			var variants []Variant
 			err := root.Content[i+1].Decode(&variants)
 			return variants, true, err
@@ -290,13 +290,17 @@ func variantsChanged(root *yaml.Node, now []Variant) bool {
 func setMappingKey(root *yaml.Node, key string, value any, empty bool, headComment string) error {
 	at := -1
 	for i := 0; i+1 < len(root.Content); i += 2 {
-		if root.Content[i].Value == key {
+		if KeyName(root.Content[i]) == key {
 			at = i
 			break
 		}
 	}
 	switch {
 	case empty && at >= 0:
+		// the key and its value both go: an alias elsewhere may point into either
+		if err := inlineAliasesInto(root, root.Content[at], root.Content[at+1]); err != nil {
+			return err
+		}
 		root.Content = append(root.Content[:at], root.Content[at+2:]...)
 	case empty:
 	default:
@@ -305,6 +309,9 @@ func setMappingKey(root *yaml.Node, key string, value any, empty bool, headComme
 			return err
 		}
 		if at >= 0 {
+			if err := inlineAliasesInto(root, root.Content[at+1]); err != nil {
+				return err
+			}
 			root.Content[at+1] = &val
 		} else {
 			k := &yaml.Node{Kind: yaml.ScalarNode, Value: key, HeadComment: headComment}
