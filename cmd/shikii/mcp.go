@@ -310,8 +310,8 @@ func (c *mcpConn) handle(req rpcRequest, h http.Handler) map[string]any {
 		if err := json.Unmarshal(req.Params, &p); err != nil {
 			return fail(-32602, "bad params: "+err.Error())
 		}
-		if err := duplicateKeyError(req.Params, &p); err != nil { // name or arguments given twice: only the later would run
-			return reply(toolError(fmt.Errorf("the params of the call: %w", err)))
+		if err := duplicateKeyErrorWithin(req.Params, &p, "params"); err != nil { // name or arguments given twice: only the later would run
+			return reply(toolError(err))
 		}
 		if !knownTool(p.Name) {
 			return fail(-32602, fmt.Sprintf("unknown tool %q", p.Name))

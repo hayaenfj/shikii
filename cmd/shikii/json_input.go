@@ -593,12 +593,24 @@ func indexlessPath(path string) string {
 // duplicateKeyError is the refusal of JSON that holds the same key twice in one object (nil when it does not): both readers say it in the
 // same words. encoding/json keeps the later value (and merges two objects), so the other one would be dropped without a word.
 func duplicateKeyError(data []byte, target any) error {
+	return duplicateKeyErrorWithin(data, target, "")
+}
+
+// duplicateKeyErrorWithin is duplicateKeyError for JSON that is a part of a larger message: within names that part (params), and the
+// place a key is found twice is written from it ("in params", "in params.arguments"), not from the top level of the part, which is not
+// the top level of the message.
+func duplicateKeyErrorWithin(data []byte, target any, within string) error {
 	path, key, found := firstDuplicateKey(data, target)
 	if !found {
 		return nil
 	}
 	where := "at the top level"
-	if path != "" {
+	switch {
+	case within != "" && path != "":
+		where = "in " + within + "." + path
+	case within != "":
+		where = "in " + within
+	case path != "":
 		where = "in " + path
 	}
 	return fmt.Errorf("the JSON has the key %q twice %s: send each key once (only one of the values would be kept)", key, where)

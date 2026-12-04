@@ -61,8 +61,8 @@ func TestMCPToolCallEnvelopeRefusesParamsGivenTwice(t *testing.T) {
 }
 
 // Only the check inside params folds the case (the one around the call reads params as raw JSON, so keys are the same only when equal
-// as written): name and NAME are one key to the reader of params, and only the later would run. The refusal says it is the params of
-// the call, not the top level of the message, that have the key twice.
+// as written): name and NAME are one key to the reader of params, and only the later would run. The refusal says it is params that
+// have the key twice.
 func TestMCPToolCallParamsRefuseKeysThatDifferOnlyInCase(t *testing.T) {
 	dir := t.TempDir()
 	h := newServer(serveOpts{specsDir: filepath.Join(dir, "decisions"), storeDir: filepath.Join(dir, ".shikii")})
@@ -72,7 +72,29 @@ func TestMCPToolCallParamsRefuseKeysThatDifferOnlyInCase(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := out.String()
-	if !strings.Contains(s, `"isError":true`) || !strings.Contains(s, "twice") || !strings.Contains(s, "params of the call") {
-		t.Errorf("want a tool error saying the params of the call have a key twice, got %s", strings.TrimSpace(s))
+	if !strings.Contains(s, `"isError":true`) || !strings.Contains(s, "twice in params") {
+		t.Errorf("want a tool error saying params have a key twice, got %s", strings.TrimSpace(s))
+	}
+}
+
+// A key given twice in params is refused in the same words whichever check finds it: the one around the call (the same text twice) and
+// the one inside params (keys that differ only in case) both say "in params", and neither calls params the top level of the message.
+func TestMCPToolCallParamsRefusalSaysTheSamePlaceWhicheverCheckFindsIt(t *testing.T) {
+	dir := t.TempDir()
+	h := newServer(serveOpts{specsDir: filepath.Join(dir, "decisions"), storeDir: filepath.Join(dir, ".shikii")})
+	for _, params := range []string{
+		`{"name":"shikii_label","name":"shikii_status","arguments":{}}`,
+		`{"name":"shikii_label","NAME":"shikii_status","arguments":{}}`,
+		`{"name":"shikii_status","arguments":{},"Arguments":{}}`,
+	} {
+		var in, out bytes.Buffer
+		in.WriteString(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":` + params + "}\n")
+		if err := runMCP(bufio.NewReader(&in), &out, h); err != nil {
+			t.Fatal(err)
+		}
+		s := out.String()
+		if !strings.Contains(s, "twice in params") || strings.Contains(s, "top level") || strings.Contains(s, "params of the call") {
+			t.Errorf("%s: want the refusal to say the key is twice in params, got %s", params, strings.TrimSpace(s))
+		}
 	}
 }

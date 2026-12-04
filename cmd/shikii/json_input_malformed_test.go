@@ -76,7 +76,9 @@ func TestLabeledFileWithASyntaxErrorIsNamedNotWaitedOn(t *testing.T) {
 
 // Past the first failure the check reads nothing more: closing every level that is still open (each Token failing again) cost 0.5 to
 // 1 s of CPU for a body nested past the limit of encoding/json, against 1 to 5 ms without it. The best of three runs, in CPU time
-// (the clock of a loaded machine is not the cost), must stay well below that.
+// (the clock of a loaded machine is not the cost), must stay well below that. A check that never ends leaves its goroutine running
+// when this fails (Go cannot stop it): the tests that run after it in the same process may then fail on its CPU or its allocation
+// (TestReflectReadBoundsDuplicateHistoryAllocation did), so read the first failure of the run, not the ones after it.
 func TestDuplicateKeyCheckStopsReadingAfterTheFirstFailure(t *testing.T) {
 	for name, body := range map[string]string{
 		"arrays":  strings.Repeat("[", 10001) + strings.Repeat("]", 10001),
