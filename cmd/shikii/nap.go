@@ -356,7 +356,7 @@ func napNotice(root, scope string, now time.Time) (string, error) {
 // project's instructions ask for one, and in real sessions it often left the notice alone; the Stop that blocks anyway is the text it
 // obeyed. The line only rides on a block that is there for other saved work: it does not make one.
 func napPendingReason() string {
-	return "A memory nap is due and no `shikii nap` has run since it was asked for at the session start: run " + hookExe() + " nap in this project and follow its next_action (this agent may not start the background subagent that notice named), then finish"
+	return "A memory nap is due and no `shikii nap` has run since it was asked for at the session start: run " + noticeCommand() + " nap in this project and follow its next_action (this agent may not start the background subagent that notice named), then finish"
 }
 
 type napConversation struct {

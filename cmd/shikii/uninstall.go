@@ -26,9 +26,15 @@ import (
 // binary does not work the same way on every machine, so it prints the rm command with the real paths instead.
 
 var (
-	stopProcess    = signalTerm    // tests swap in a recorder: a test never sends a real signal
-	processCommand = psCommand     // the command line of a pid ("" if unknown). Tests swap in a table
-	executablePath = os.Executable // the running binary, not resolved through links (the path the person typed or installed)
+	stopProcess    = signalTerm // tests swap in a recorder: a test never sends a real signal
+	processCommand = psCommand  // the command line of a pid ("" if unknown). Tests swap in a table
+	// processExecutable asks what this process is (the running binary, not resolved through links: the path the person typed or
+	// installed). It is the only place that reads os.Executable; tests never swap it, so a question about the process itself
+	// (runningAsTestBinary) is not answered with a name a test made up.
+	processExecutable = os.Executable
+	// executablePath is the binary shikii names to a person or an agent (a notice, a hook command, the files uninstall lists). It is
+	// the process's own binary unless a test swaps it for a fixed one.
+	executablePath = processExecutable
 )
 
 func signalTerm(pid int) error { return syscall.Kill(pid, syscall.SIGTERM) }
@@ -254,6 +260,12 @@ func shellQuote(s string) string {
 	if s != "" && strings.Trim(s, shellPlain) == "" {
 		return s // nothing the shell reads specially
 	}
+	return singleQuote(s)
+}
+
+// singleQuote writes s as one word for a shell: inside single quotes, each ' written as '\”. Every quoting of a path in a command shikii
+// writes or names comes from here.
+func singleQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 

@@ -630,11 +630,7 @@ func oldestObservation(observations []notebook.ObservationHead) time.Time {
 
 // reflectCLI is the reflect command of this shikii executable, quoted for the shell.
 func reflectCLI() string {
-	executable, err := executablePath()
-	if err != nil {
-		executable = "shikii"
-	}
-	return "'" + strings.ReplaceAll(executable, "'", "'\\''") + "' reflect"
+	return noticeCommand() + " reflect"
 }
 
 // reflectHowToSubmit comes back in the reply of reflect query (the CLI and shikii_reflect) as how_to_submit: the outline of submit,

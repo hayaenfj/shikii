@@ -194,7 +194,7 @@ func TestMain(m *testing.M) {
 	// path with the link resolved, and a test that compared the path of its temporary folder with the one a command found failed
 	// (six tests, found by the audit of 0.46.7: the root of the project, the list of registered projects). The tests take the resolved
 	// folder as their temporary folder.
-	if resolved, err := filepath.EvalSymlinks(os.TempDir()); err == nil && resolved != os.TempDir() {
+	if resolved := resolvedTempDir(os.TempDir()); resolved != os.TempDir() {
 		os.Setenv("TMPDIR", resolved)
 	}
 	// A test's temporary folder under a TMPDIR that sits inside a Git working tree would be found by git as part of that repository, and
@@ -250,6 +250,38 @@ func TestTestsRunInATemporaryHome(t *testing.T) {
 	}
 	if rel, err := filepath.Rel(os.TempDir(), home); err != nil || strings.HasPrefix(rel, "..") {
 		t.Errorf("HOME is %s, outside the temporary folder %s: a test that does not set its own home writes into the real one", home, os.TempDir())
+	}
+}
+
+// resolvedTempDir is dir with its links resolved, or dir itself when that fails (a folder that does not exist, a loop of links).
+func resolvedTempDir(dir string) string {
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		return resolved
+	}
+	return dir
+}
+
+// TestMain asks resolvedTempDir for the folder the tests use, so what it does is tested with a link made here, not with the TMPDIR of
+// the machine the tests run on: only a TMPDIR that is itself a link (the standard one of macOS) shows the difference at TestMain.
+func TestResolvedTempDirResolvesALink(t *testing.T) {
+	base := t.TempDir()
+	real := filepath.Join(base, "real")
+	if err := os.Mkdir(real, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(base, "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	if got := resolvedTempDir(link); got != real {
+		t.Errorf("a link to %s resolves to %s, want the folder it points to", real, got)
+	}
+	if got := resolvedTempDir(real); got != real {
+		t.Errorf("a folder with no link resolves to %s, want itself %s", got, real)
+	}
+	missing := filepath.Join(base, "missing")
+	if got := resolvedTempDir(missing); got != missing {
+		t.Errorf("a folder that does not exist resolves to %s, want itself %s", got, missing)
 	}
 }
 

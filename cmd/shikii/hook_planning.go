@@ -169,14 +169,14 @@ const noticeMCPForm = "or as work to the MCP tool shikii_wiki, operation prepare
 
 // noticeCommand is this binary as a notice names it: its own path, quoted for a shell. The path comes from executablePath, the one
 // place that asks the running binary's path (uninstall.go holds it; a test checks that no other file reads os.Executable), so a test
-// can name a fixed binary instead of the test binary under its build folder. hookExe and reflectCLI quote the path in their own way
-// and read executablePath too.
+// can name a fixed binary instead of the test binary under its build folder. reflectCLI and the notices of the hook name the binary
+// through it.
 func noticeCommand() string {
 	exe, err := executablePath()
 	if err != nil {
 		return "shikii"
 	}
-	return "'" + strings.ReplaceAll(exe, "'", "'\"'\"'") + "'"
+	return singleQuote(exe)
 }
 
 func cmdHookPlan(args []string) error {

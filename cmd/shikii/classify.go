@@ -26,7 +26,7 @@ func classifyContext(agent, scope string) (string, []string, error) {
 	// If the wiki has an unreadable page or a page edited by hand, every save is refused and classify always fails. Do not ask (or block); only add one line suggesting lint (audit 0.9.0 B2)
 	// Stop only when saving is refused (a problem in the page itself). A source problem in another page still lets saves through, so do not stop (re-audit 0.9.0 new-2)
 	if issues, err := book.PageIssues(); err == nil && len(issues) > 0 {
-		return fmt.Sprintf("shikii: pages without a kind or scene: %d. They cannot be filled now because the wiki has an unreadable page or a page edited by hand. Check and fix the problem with %s wiki lint, and then they can be filled.", len(un), hookExe()), nil, nil
+		return fmt.Sprintf("shikii: pages without a kind or scene: %d. They cannot be filled now because the wiki has an unreadable page or a page edited by hand. Check and fix the problem with %s wiki lint, and then they can be filled.", len(un), noticeCommand()), nil, nil
 	}
 	live, err := book.Live()
 	if err != nil {
@@ -44,7 +44,7 @@ func classifyContext(agent, scope string) (string, []string, error) {
 		batch = batch[:classifyBatch]
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "shikii: pages without a kind or scene (made before the version bump): %d. After the current request, read the lessons of the next %d listed below and give each a kind and a scene: %s wiki classify <page ID> <kind> <scene> (on MCP, operation classify in shikii_wiki with id, kind and scene). Kinds are rule=a rule decided in this project / howto=how to do something / criteria=a criterion for judging / fact=an assumption or fact / history=how things came to be; the scene is \"when ...\" in the work's own words (up to 48 characters).", len(un), len(batch), hookExe())
+	fmt.Fprintf(&b, "shikii: pages without a kind or scene (made before the version bump): %d. After the current request, read the lessons of the next %d listed below and give each a kind and a scene: %s wiki classify <page ID> <kind> <scene> (on MCP, operation classify in shikii_wiki with id, kind and scene). Kinds are rule=a rule decided in this project / howto=how to do something / criteria=a criterion for judging / fact=an assumption or fact / history=how things came to be; the scene is \"when ...\" in the work's own words (up to 48 characters).", len(un), len(batch), noticeCommand())
 	if len(scenes) > 0 {
 		b.WriteString("Existing scenes: " + strings.Join(scenes, ", ") + ". If one is close, use the same wording.")
 	}

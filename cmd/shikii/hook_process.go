@@ -213,9 +213,10 @@ func spawnShikii(agent, logName string, args ...string) int {
 	return pid
 }
 
-// runningAsTestBinary reports whether the current executable was built by go test (its name ends in .test). Guards against real background processes and browsers
+// runningAsTestBinary reports whether the current executable was built by go test (its name ends in .test). Guards against real background processes and browsers.
+// It asks processExecutable, not executablePath: a test that swaps executablePath for a fixed binary must not switch the guard off.
 func runningAsTestBinary() bool {
-	exe, err := executablePath()
+	exe, err := processExecutable()
 	return err == nil && strings.HasSuffix(filepath.Base(exe), ".test")
 }
 

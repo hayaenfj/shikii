@@ -144,7 +144,7 @@ func ritualStop(root, scope string, in *hookInput, snapshot *hookSession, change
 				ids = append(ids, l.id)
 			}
 			data, _ := json.Marshal(reflectTargets(ids, in.SessionID))
-			reason = "The reflection has not been saved and you are about to finish: " + strings.Join(leftLines(left), "; ") + ". Read the raw text and delivered memories with " + reflectQueryCLI(hookExe()+" reflect", in.SessionID) + " (or query of shikii_reflect; targets " + string(data) + ", and the same session_id with submit), submit reviews, wiki (only sources when there is no lesson) and memory (helpful / unused / harmful / unknown for each delivered lesson), then finish"
+			reason = "The reflection has not been saved and you are about to finish: " + strings.Join(leftLines(left), "; ") + ". Read the raw text and delivered memories with " + reflectQueryCLI(noticeCommand()+" reflect", in.SessionID) + " (or query of shikii_reflect; targets " + string(data) + ", and the same session_id with submit), submit reviews, wiki (only sources when there is no lesson) and memory (helpful / unused / harmful / unknown for each delivered lesson), then finish"
 			failed = append(failed, reason)
 		}
 		recs = append(recs, guardRecord{At: now, Session: in.SessionID, Turn: snapshot.TurnID, Guard: ritualReflect, Pass: pass, Reason: reason, Recheck: recheck})
@@ -159,7 +159,7 @@ func ritualStop(root, scope string, in *hookInput, snapshot *hookSession, change
 		reason := ""
 		if !pass {
 			remaining += len(left)
-			reason = fmt.Sprintf("Pages that still need a kind and a scene: %d (%s). Give them with %s wiki classify <page ID> <rule|howto|criteria|fact|history> <scene> (on MCP, operation classify of shikii_wiki), then finish", len(left), strings.Join(left, ", "), hookExe())
+			reason = fmt.Sprintf("Pages that still need a kind and a scene: %d (%s). Give them with %s wiki classify <page ID> <rule|howto|criteria|fact|history> <scene> (on MCP, operation classify of shikii_wiki), then finish", len(left), strings.Join(left, ", "), noticeCommand())
 			failed = append(failed, reason)
 		}
 		recs = append(recs, guardRecord{At: now, Session: in.SessionID, Turn: snapshot.TurnID, Guard: ritualKinds, Pass: pass, Reason: reason, Recheck: recheck})
@@ -280,14 +280,6 @@ func leftLines(left []reflectLeftItem) []string {
 	return out
 }
 
-func hookExe() string {
-	exe, err := executablePath()
-	if err != nil {
-		return "shikii"
-	}
-	return "'" + strings.ReplaceAll(exe, "'", "'\\''") + "'"
-}
-
 func planJSON(session, turn string) string {
 	b, _ := json.Marshal(map[string]string{"session_id": session, "turn_id": turn})
 	return string(b)
@@ -328,9 +320,9 @@ func groupingShort(g *requestGrouping) bool {
 // groupingBlockReason asks for the missing grouping decision through the current preparation's flow.
 func groupingBlockReason(sessionID, turnID string, hookPrepared bool) string {
 	b, _ := json.Marshal(map[string]any{"session_id": sessionID, "turn_id": turnID, "agreed": map[string]bool{"unknown": true}, "open": map[string]bool{"unknown": true}, "continues_previous": false})
-	command := hookExe() + " hook plan submit"
+	command := noticeCommand() + " hook plan submit"
 	if hookPrepared {
-		command = hookExe() + " work record (or as work to the MCP tool shikii_wiki, operation record)"
+		command = noticeCommand() + " work record (or as work to the MCP tool shikii_wiki, operation record)"
 	}
 	return fmt.Sprintf("The person's message is short and not a bare acknowledgement, and this turn was not organized, so it is not known whether it continues the previous request: pass %s on standard input to %s (continues_previous true when it only continues or answers the previous request and asks for nothing new), then finish", b, command)
 }
@@ -368,11 +360,11 @@ func reasoningBlockReason(sessionID, turnID string, r *reasoningProgress, p *pla
 	if r.Start != nil || !r.PreparedAt.IsZero() {
 		if p != nil && p.TurnID == turnID && p.Work != nil && p.Work.HookPrepared && !p.Work.Standalone {
 			next = strings.Replace(next, "Record the checked result once with this receipt", "Record the checked result once with these IDs", 1)
-			return fmt.Sprintf("The built-in check %s has its hook-prepared start and needs the saved ending result. Send %s and %s on standard input to %s work record (or as work to the MCP tool shikii_wiki, operation record). %s", ritualReasoning, planJSON(sessionID, turnID), workResultShape, hookExe(), next)
+			return fmt.Sprintf("The built-in check %s has its hook-prepared start and needs the saved ending result. Send %s and %s on standard input to %s work record (or as work to the MCP tool shikii_wiki, operation record). %s", ritualReasoning, planJSON(sessionID, turnID), workResultShape, noticeCommand(), next)
 		}
-		return fmt.Sprintf("The built-in check %s has its prepared start and needs the saved ending result. Send the receipt of your work prepare and %s on standard input to %s work record (or as work to the MCP tool shikii_wiki, operation record) (prepare again, with %s and topic words in query, only when you no longer hold the receipt). %s", ritualReasoning, workResultShape, hookExe(), planJSON(sessionID, turnID), next)
+		return fmt.Sprintf("The built-in check %s has its prepared start and needs the saved ending result. Send the receipt of your work prepare and %s on standard input to %s work record (or as work to the MCP tool shikii_wiki, operation record) (prepare again, with %s and topic words in query, only when you no longer hold the receipt). %s", ritualReasoning, workResultShape, noticeCommand(), planJSON(sessionID, turnID), next)
 	}
-	return fmt.Sprintf("The built-in check %s needs a prepared start and a saved ending result. Send %s with topic words in query on standard input to %s work prepare (or as work to the MCP tool shikii_wiki, operation prepare), read reasoning and the evidence, then send its receipt and %s the same way to work record (MCP: operation record). %s", ritualReasoning, planJSON(sessionID, turnID), hookExe(), workResultShape, next)
+	return fmt.Sprintf("The built-in check %s needs a prepared start and a saved ending result. Send %s with topic words in query on standard input to %s work prepare (or as work to the MCP tool shikii_wiki, operation prepare), read reasoning and the evidence, then send its receipt and %s the same way to work record (MCP: operation record). %s", ritualReasoning, planJSON(sessionID, turnID), noticeCommand(), workResultShape, next)
 }
 
 // planningBlockReason is the line of the Stop block when the plan was not sorted out but files were changed.
@@ -381,5 +373,5 @@ func planningBlockReason(sessionID, turnID string, changed int) string {
 	if changed == 1 {
 		files = "1 file was"
 	}
-	return fmt.Sprintf("The plan has not been sorted out (hook plan query \u2192 submit), yet %s changed and you are about to finish. Pass %s to %s hook plan query, read this and the recent conversations, submit agreed and open, then finish. %s", files, planJSON(sessionID, turnID), hookExe(), planningShape)
+	return fmt.Sprintf("The plan has not been sorted out (hook plan query \u2192 submit), yet %s changed and you are about to finish. Pass %s to %s hook plan query, read this and the recent conversations, submit agreed and open, then finish. %s", files, planJSON(sessionID, turnID), noticeCommand(), planningShape)
 }
