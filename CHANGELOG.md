@@ -8,7 +8,7 @@ This makes one refusal clearer, and writes down what 0.46.6 changed without sayi
 
 ### Your files and records
 
-- The refusal of an MCP tool call that gave a key twice inside `params` is now worded the same way whichever check finds it. Before, it came in two wordings, and one of them called `params` "the top level". It now says where the key is: `twice in params`, or `twice in params.arguments`.
+- The refusal of an MCP tool call that gave `name` or `arguments` twice in `params` (also when the two differ only in case, such as `name` and `NAME`) is now worded the same way whichever check finds it: `twice in params`. Before, it came in two wordings, and one of them called `params` "the top level".
 - 0.46.6 also refused these MCP tool calls, which its notes did not list: `jsonrpc` or any other key given twice, two outer keys that differ only in case (`Params` and `params`), and `name` next to `NAME` inside `params`. Before, only the later value ran and the earlier one was dropped without a word.
 - 0.46.6 also stopped `shikii check` from using a whole CPU and never answering on a file of correct answers that is not valid JSON. Its notes named only `shikii calibrate`.
 
