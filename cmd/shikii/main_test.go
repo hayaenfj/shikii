@@ -190,6 +190,13 @@ func TestMain(m *testing.M) {
 	for _, k := range testUnsetVariables {
 		os.Unsetenv(k)
 	}
+	// On macOS the standard temporary folder (/var/folders/...) is a link to /private/var/folders/...: git and os.Getwd answer with the
+	// path with the link resolved, and a test that compared the path of its temporary folder with the one a command found failed
+	// (six tests, found by the audit of 0.46.7: the root of the project, the list of registered projects). The tests take the resolved
+	// folder as their temporary folder.
+	if resolved, err := filepath.EvalSymlinks(os.TempDir()); err == nil && resolved != os.TempDir() {
+		os.Setenv("TMPDIR", resolved)
+	}
 	// A test's temporary folder under a TMPDIR that sits inside a Git working tree would be found by git as part of that repository, and
 	// init (and the tests of it) would write .mcp.json, opencode.json and .shikii/ into the repository outside. git does not search at or
 	// above the temporary folder.
@@ -250,5 +257,15 @@ func TestTestsRunInATemporaryHome(t *testing.T) {
 func TestGitDoesNotSearchAboveTheTemporaryFolder(t *testing.T) {
 	if !strings.Contains(os.Getenv("GIT_CEILING_DIRECTORIES"), os.TempDir()) {
 		t.Errorf("GIT_CEILING_DIRECTORIES must hold the temporary folder %s: %q", os.TempDir(), os.Getenv("GIT_CEILING_DIRECTORIES"))
+	}
+}
+
+// The temporary folder of the tests holds no link (TestMain resolves it): under the standard TMPDIR of macOS, which is a link, six
+// tests compared the path they made with the path git or the working directory gave back, and failed.
+func TestTheTemporaryFolderOfTheTestsHoldsNoLink(t *testing.T) {
+	dir := t.TempDir()
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil || resolved != dir {
+		t.Errorf("the temporary folder %s is %s once its links are resolved (err %v)", dir, resolved, err)
 	}
 }
