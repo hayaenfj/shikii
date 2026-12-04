@@ -2,6 +2,16 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
+## 0.46.7 — A clearer refusal for a key given twice in an MCP call
+
+This makes one refusal clearer, and writes down what 0.46.6 changed without saying so in its notes. Apart from starting a new session after the update, there is nothing for you to do.
+
+### Your files and records
+
+- The refusal of an MCP tool call that gave a key twice inside `params` is now worded the same way whichever check finds it. Before, it came in two wordings, and one of them called `params` "the top level". It now says where the key is: `twice in params`, or `twice in params.arguments`.
+- 0.46.6 also refused these MCP tool calls, which its notes did not list: `jsonrpc` or any other key given twice, two outer keys that differ only in case (`Params` and `params`), and `name` next to `NAME` inside `params`. Before, only the later value ran and the earlier one was dropped without a word.
+- 0.46.6 also stopped `shikii check` from using a whole CPU and never answering on a file of correct answers that is not valid JSON. Its notes named only `shikii calibrate`.
+
 ## 0.46.6 — Fixes to the check for a key given twice and to `--help`
 
 These fix mistakes in the changes 0.46.5 made, and a few bugs that older versions already had, found by an audit after 0.46.5 came out. Apart from starting a new session after the update, there is nothing for you to do. A few inputs are now refused where they used to be accepted; the items below say which.
