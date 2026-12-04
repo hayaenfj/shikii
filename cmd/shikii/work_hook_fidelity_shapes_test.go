@@ -26,6 +26,14 @@ import (
 //
 // This file uses nothing but what befc20f4 has, so the same file ran in that copy.
 
+// fidelityBinary is the binary the notices name while a fidelity test runs. The hook's notice carries the path of the running binary,
+// and the bound counts its characters, so a test binary under a long build folder (a long TMPDIR, or the go-build folder under the
+// standard temporary folder of macOS) left fewer fields in the reply than the golden file holds: with the path swapped for one of a
+// given length, TestHookDeliversWhatItDeliveredBeforeTheLastFieldsOfTheBound and TestCLIPrepareWithoutMaxBytesWidensAsBefore passed
+// up to 83 characters and failed from 84 (TestExplicitReadUnderASmallBoundIsRefusedAsBefore passed at every length). A fixed path takes
+// the length of the build folder out of the comparison.
+const fidelityBinary = "/home/shikii/.local/bin/shikii"
+
 // fidelityPrompt is a request of exactly n bytes: one sentence that finds the three articles of the fixture, then filler.
 func fidelityPrompt(n int) string {
 	text := "Check the CSV export filters and totals. " + strings.Repeat("Also look at every column of the export. ", n/41+1)
@@ -36,6 +44,9 @@ func fidelityPrompt(n int) string {
 func fidelityFixture(t *testing.T) (repo, root string, book notebook.Book, pages []notebook.Page) {
 	t.Helper()
 	repo, root, _ = planningFixture(t)
+	oldExecutable := executablePath
+	executablePath = func() (string, error) { return fidelityBinary, nil }
+	t.Cleanup(func() { executablePath = oldExecutable })
 	t.Chdir(repo)
 	book = notebook.Book{Root: root, Scope: feedbackScope(repo)}
 	for i := 1; i <= 3; i++ {
