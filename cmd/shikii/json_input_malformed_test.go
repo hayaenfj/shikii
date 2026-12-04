@@ -110,3 +110,22 @@ func TestDuplicateKeyCheckStopsReadingAfterTheFirstFailure(t *testing.T) {
 		}
 	}
 }
+
+// A key found twice in a part of a larger message is placed from the whole message: in params, in params.arguments, in params[0] for a
+// part that is itself an array. Only the text of the refusal tells a person where to look, and the check inside params is the one that
+// names the part.
+func TestDuplicateKeyErrorWithinWritesThePlaceFromTheWholeMessage(t *testing.T) {
+	for _, c := range []struct{ body, within, want string }{
+		{`{"a":1,"a":2}`, "params", `the JSON has the key "a" twice in params:`},
+		{`{"a":{"b":1,"b":2}}`, "params", `the JSON has the key "b" twice in params.a:`},
+		{`[{"c":1,"c":2}]`, "params", `the JSON has the key "c" twice in params[0]:`},
+		{`{"a":1,"a":2}`, "", `the JSON has the key "a" twice at the top level:`},
+		{`{"a":{"b":1,"b":2}}`, "", `the JSON has the key "b" twice in a:`},
+	} {
+		var target any
+		err := duplicateKeyErrorWithin([]byte(c.body), &target, c.within)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s within %q: want %q, got %v", c.body, c.within, c.want, err)
+		}
+	}
+}

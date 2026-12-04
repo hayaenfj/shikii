@@ -606,6 +606,8 @@ func duplicateKeyErrorWithin(data []byte, target any, within string) error {
 	}
 	where := "at the top level"
 	switch {
+	case within != "" && strings.HasPrefix(path, "["):
+		where = "in " + within + path
 	case within != "" && path != "":
 		where = "in " + within + "." + path
 	case within != "":

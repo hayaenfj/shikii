@@ -167,8 +167,9 @@ func reasoningNoticeWith(sessionID, turnID string, h endingHints) string {
 // noticeMCPForm is how both notices name the MCP call beside the command: the JSON is the value of work, not the arguments.
 const noticeMCPForm = "or as work to the MCP tool shikii_wiki, operation prepare"
 
-// noticeCommand is this binary as a notice names it: its own path, quoted for a shell. The path comes from executablePath, the one place
-// the program asks for it, so a test can name a fixed binary instead of the test binary under its build folder.
+// noticeCommand is this binary as a notice names it: its own path, quoted for a shell. The path comes from executablePath (the variable
+// that uninstall reads too), so a test can name a fixed binary instead of the test binary under its build folder. The notices that
+// hookExe, reflectCLI, variantsNotice and wordingCheckNotice write still read os.Executable themselves.
 func noticeCommand() string {
 	exe, err := executablePath()
 	if err != nil {
