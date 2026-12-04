@@ -252,7 +252,7 @@ var upgradeBatchProseDocs = []string{
 
 // upgradeBatchTerms are the words by which a sentence speaks of the memory upgrade (the query, the field, the progress message, the
 // optimization that includes it, and its names in Japanese). A number of articles in a block that has one is a number of the batch.
-var upgradeBatchTerms = regexp.MustCompile(`(?i)memory[-_ ]upgrade|upgrading memory|memory[- ]policy|memory[- ]optimi[sz]|\x{8a18}\x{61b6}\x{306e}(?:\x{79fb}\x{3057}\x{66ff}\x{3048}|\x{66f4}\x{65b0}|\x{6700}\x{9069}\x{5316})`)
+var upgradeBatchTerms = regexp.MustCompile(`(?i)memory[-_ ]upgrade|upgrading memory|memory[- ]policy|memory[- ]optimi[sz]|upgrade[- ]batch|\x{8a18}\x{61b6}\x{306e}(?:\x{79fb}\x{3057}\x{66ff}\x{3048}|\x{66f4}\x{65b0}|\x{6700}\x{9069}\x{5316})`)
 
 // upgradeBatchCounts finds a number of articles or pages: "at most 10 full pinned articles", "a two-article batch", and in Japanese a
 // number (digits or one of the kanji numbers up to ten) before the counters for articles, items and pages.
@@ -395,6 +395,8 @@ func TestUpgradeBatchCountCheckNamesAnyOtherNumberAboutTheUpgrade(t *testing.T) 
 		{"the old number in Japanese, with the counter for items", "\u8a18\u61b6\u306e\u79fb\u3057\u66ff\u3048\u306f2 \u4ef6\u305a\u3064\u78ba\u8a8d\u3057\u307e\u3059\u3002", 1},
 		{"the old number in Japanese, in kanji", "\u8a18\u61b6\u306e\u6700\u9069\u5316\u3067\u306f\u4e8c\u8a18\u4e8b\u305a\u3064\u6574\u3048\u307e\u3059\u3002", 1},
 		{"a stale sentence after the right one, in the same paragraph", "A shipped memory policy upgrade shows Upgrading memory. Ordinary tasks review at most one batch of 10 articles, then resume. Ordinary tasks review at most one two-article batch. An explicit request continues.", 1},
+		{"a block that names only the upgrade batch", "This recovery does not complete a review or expand the two-article upgrade batch.", 1},
+		{"the upgrade batch with the right number passes", "This recovery does not complete a review or expand the upgrade batch of ten articles.", 0},
 		{"a list item about something else is not near", "- The memory upgrade takes a batch of at most 10 articles.\n- A tidy request takes small batches of up to two articles.\n  The second line of that item.", 0},
 		{"a number about something else is not looked at", "The wiki query reviews at most two articles of the ordinary maintenance.", 0},
 		{"another paragraph is not near", "The memory upgrade runs in batches.\n\nThe ordinary review takes at most two articles.", 0},
