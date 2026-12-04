@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -282,7 +281,7 @@ func leftLines(left []reflectLeftItem) []string {
 }
 
 func hookExe() string {
-	exe, err := os.Executable()
+	exe, err := executablePath()
 	if err != nil {
 		return "shikii"
 	}

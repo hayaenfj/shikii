@@ -42,7 +42,7 @@ func hookEvents() []hookEvent {
 // of every agent run, including OpenCode's plugin (opencode_plugin.go).
 func shikiiBinaryPath() string {
 	exe := "shikii"
-	if p, err := os.Executable(); err == nil {
+	if p, err := executablePath(); err == nil {
 		if r, err := filepath.EvalSymlinks(p); err == nil {
 			p = r
 		}
@@ -141,7 +141,7 @@ func isShikiiHook(command string) bool {
 	if name == "shikii" {
 		return true
 	}
-	exe, err := os.Executable()
+	exe, err := executablePath()
 	return err == nil && name == filepath.Base(exe)
 }
 
@@ -353,7 +353,7 @@ func hookInstall(args []string, install bool) error {
 		// Update all shared writers before they encounter this version's metadata.
 		fmt.Fprintf(stdout, "Note: reopen any open agent sessions and restart the page and MCP. Move every machine that uses the same wiki or active session to %s or later before saving learning or using the new work context. Older writers do not preserve the new work context. Binaries older than 0.22 cannot read articles carrying learning; existing sources and history are kept.\n", shikii.Version)
 		// on the first run that crosses 0.7.0, remove and reinitialize each project's .shikii/ (this is where the new binary is called at the end of update).
-		exe, err := os.Executable()
+		exe, err := executablePath()
 		if err != nil {
 			return err
 		}

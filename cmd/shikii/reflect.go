@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -631,7 +630,7 @@ func oldestObservation(observations []notebook.ObservationHead) time.Time {
 
 // reflectCLI is the reflect command of this shikii executable, quoted for the shell.
 func reflectCLI() string {
-	executable, err := os.Executable()
+	executable, err := executablePath()
 	if err != nil {
 		executable = "shikii"
 	}

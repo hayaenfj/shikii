@@ -25,7 +25,7 @@ func cmdUpdate(args []string) error {
 	if len(args) != 0 {
 		return errors.New("shikii update takes no arguments or options")
 	}
-	exe, err := os.Executable()
+	exe, err := executablePath()
 	if err != nil {
 		return errors.New("cannot determine where the executable is")
 	}

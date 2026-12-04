@@ -256,7 +256,7 @@ wait:
 
 // findReadout looks for shikii-readout next to this executable, then on PATH.
 func findReadout() (string, error) {
-	if exe, err := os.Executable(); err == nil {
+	if exe, err := executablePath(); err == nil {
 		cand := filepath.Join(filepath.Dir(exe), "shikii-readout")
 		if _, err := os.Stat(cand); err == nil {
 			return cand, nil

@@ -101,10 +101,7 @@ func variantsContext(agent string) string {
 }
 
 func variantsNotice(specID string, n int, path string) string {
-	command := "shikii"
-	if exe, err := os.Executable(); err == nil {
-		command = "'" + strings.ReplaceAll(exe, "'", "'\"'\"'") + "'"
-	}
+	command := noticeCommand()
 	example, _ := json.Marshal(variantsRequest{Spec: specID, Variants: []variantRequest{{Name: "clearer-yes", Question: "...", Rationale: "..."}}})
 	return fmt.Sprintf("shikii: the decision %q has no line even with %d truths (the current question and model cannot tell the answers apart). Without asking the person, at a break in the current work, write up to %d wording variants that keep the meaning and pass them as JSON to %s hook variants submit. Example: %s. Besides question you can also use options (rewordings of the choice descriptions) and template. The current question is in %s. Variants are measured automatically on the saved truths, and a winning variant will later be checked again for the same meaning.", specID, n, variantsMax, command, example, path)
 }
@@ -364,10 +361,7 @@ func wordingCheckContext(agent string) string {
 }
 
 func wordingCheckNotice(res *tuneResult, lang string) string {
-	command := "shikii"
-	if exe, err := os.Executable(); err == nil {
-		command = "'" + strings.ReplaceAll(exe, "'", "'\"'\"'") + "'"
-	}
+	command := noticeCommand()
 	pair, _ := json.Marshal(map[string]any{"current": res.Current, "candidate": res.WinnerWording})
 	req := wordingCheckRequest{Spec: res.SpecID, Run: res.Run, Verdict: "same | unsure | different", Difference: "the difference in meaning (empty if none)"}
 	translate, told := "", "the person is told"

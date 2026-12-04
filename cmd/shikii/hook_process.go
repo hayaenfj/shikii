@@ -186,7 +186,7 @@ func hookLogWithin(msg string, max int) {
 
 // spawnShikii starts `shikii <args>` detached with Setsid and appends output to ~/.shikii/agent/<logName>. Neither the hook nor install waits. Returns the child's pid.
 func spawnShikii(agent, logName string, args ...string) int {
-	exe, err := os.Executable()
+	exe, err := executablePath()
 	if err != nil {
 		hookLog("cannot find shikii: " + err.Error())
 		return 0
@@ -215,7 +215,7 @@ func spawnShikii(agent, logName string, args ...string) int {
 
 // runningAsTestBinary reports whether the current executable was built by go test (its name ends in .test). Guards against real background processes and browsers
 func runningAsTestBinary() bool {
-	exe, err := os.Executable()
+	exe, err := executablePath()
 	return err == nil && strings.HasSuffix(filepath.Base(exe), ".test")
 }
 

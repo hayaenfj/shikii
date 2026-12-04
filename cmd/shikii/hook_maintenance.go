@@ -191,7 +191,7 @@ func spawnCalibrate(agent, path, storeDir, model string) {
 }
 
 func spawnMaintenance(agent, operation, started string, args ...string) {
-	exe, err := os.Executable()
+	exe, err := executablePath()
 	if err != nil {
 		hookLog(operation + ": cannot find shikii: " + err.Error())
 		return

@@ -526,10 +526,10 @@ var codexServerArgs = []string{"mcp", "--local", hookLocalURL}
 // codexServerArgsLine is that registration's args line, as written and as told to the person.
 var codexServerArgsLine = "args = [" + quotedList(codexServerArgs) + "]"
 
-// mcpCommand is the command written for the MCP server: this binary's own path, like the hooks (os.Executable, not resolved through
+// mcpCommand is the command written for the MCP server: this binary's own path, like the hooks (executablePath, which is os.Executable: not resolved through
 // symlinks, so a package manager's link keeps working after an upgrade). The PATH lookup is only a fallback.
 func mcpCommand() string {
-	if exe, err := os.Executable(); err == nil {
+	if exe, err := executablePath(); err == nil {
 		return exe
 	}
 	if p, err := exec.LookPath("shikii"); err == nil {
