@@ -1,24 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="570" viewBox="0 0 1200 570" role="img" aria-labelledby="title desc" lang="ja" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', 'Segoe UI', sans-serif">
-<title id="title">毎回のターンで、プロジェクトの知識が育つ。</title><desc id="desc">作業の前に読み、作業中は跡を残し、終える前に振り返る。手順を飛ばすと止まります。</desc>
+<title id="title">依頼のたびに、プロジェクトの知識が育つ。</title><desc id="desc">作業の前に読み、作業中は経過を残し、終える前に振り返ります。手順を飛ばすと、作業が止まります。</desc>
 <defs>
   <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#101b2d"/><stop offset="1" stop-color="#080f1b"/></linearGradient>
   <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10" fill="none" stroke="#7d93af" stroke-width="1.5"/></marker>
 </defs>
 <rect width="1200" height="570" rx="24" fill="url(#bg)"/>
 <text x="48" y="64" font-size="30" font-weight="700" fill="#f4c76a">shikii</text>
-<text x="48" y="126" font-size="38" font-weight="700" fill="#f0f5fc">毎回のターンで、プロジェクトの知識が育つ。</text>
-<text x="48" y="170" font-size="21" font-weight="400" fill="#b3c3d9">作業の前に読み、作業中は跡を残し、終える前に振り返る。手順を飛ばすと止まります。</text>
+<text x="48" y="126" font-size="38" font-weight="700" fill="#f0f5fc">依頼のたびに、プロジェクトの知識が育つ。</text>
+<text x="48" y="170" font-size="21" font-weight="400" fill="#b3c3d9">作業の前に読み、作業中は経過を残し、終える前に振り返ります。手順を飛ばすと、作業が止まります。</text>
 <rect x="48" y="216" width="336" height="216" rx="16" fill="#152236" stroke="#2b405b"/>
 <text x="72" y="259" font-size="20" font-weight="700" fill="#f4c76a">01</text>
 <text x="72" y="304" font-size="24" font-weight="700" fill="#f0f5fc">作業の前に読む</text>
 <text x="72" y="345" font-size="19" font-weight="400" fill="#b3c3d9">会話を整理し、wikiを探す</text>
-<text x="72" y="382.5" font-size="18" font-weight="400" fill="#a8bad3">似た依頼の教訓が届く</text>
+<text x="72" y="382.5" font-size="18" font-weight="400" fill="#a8bad3">似た依頼で得た教訓が届く</text>
 <path d="M 390 324 H 424" fill="none" stroke="#7d93af" stroke-width="2" marker-end="url(#arrow)"/>
 <rect x="432" y="216" width="336" height="216" rx="16" fill="#152236" stroke="#2b405b"/>
 <text x="456" y="259" font-size="20" font-weight="700" fill="#83d8b0">02</text>
-<text x="456" y="304" font-size="24" font-weight="700" fill="#f0f5fc">作業中は跡を残す</text>
+<text x="456" y="304" font-size="24" font-weight="700" fill="#f0f5fc">作業中は経過を残す</text>
 <text x="456" y="345" font-size="19" font-weight="400" fill="#b3c3d9">報告・記録・画像は作業記録へ</text>
-<text x="456" y="382.5" font-size="18" font-weight="400" fill="#a8bad3">repoには成果だけ</text>
+<text x="456" y="382.5" font-size="18" font-weight="400" fill="#a8bad3">リポジトリには成果だけ</text>
 <path d="M 774 324 H 808" fill="none" stroke="#7d93af" stroke-width="2" marker-end="url(#arrow)"/>
 <rect x="816" y="216" width="336" height="216" rx="16" fill="#152236" stroke="#2b405b"/>
 <text x="840" y="259" font-size="20" font-weight="700" fill="#8db8f4">03</text>
@@ -26,6 +26,6 @@
 <text x="840" y="345" font-size="19" font-weight="400" fill="#b3c3d9">学んだことを教訓にする</text>
 <text x="840" y="382.5" font-size="18" font-weight="400" fill="#a8bad3">止める検査が訂正を確かめる</text>
 <path d="M 984 440 V 478 H 216 V 440" fill="none" stroke="#7d93af" stroke-width="2" marker-end="url(#arrow)"/>
-<text x="236" y="508" font-size="18" font-weight="400" fill="#83d8b0">次の依頼で届く</text>
-<text x="48" y="548" font-size="19" font-weight="400" fill="#a8bad3">機械で確かめられる訂正は止める検査に。正解は結果から付き、人は抜き取りと保留を見ます。</text>
+<text x="236" y="508" font-size="18" font-weight="400" fill="#83d8b0">教訓は次の依頼で届く</text>
+<text x="48" y="548" font-size="19" font-weight="400" fill="#a8bad3">機械で確かめられる訂正は、止める検査にします。正解は結果から付き、人は確かめのため時々出す分と保留を見ます。</text>
 </svg>

@@ -15,10 +15,10 @@ T = {
    flow="remember → never twice → routine → trail → delegate", s1=40, head_l="turns →", head_r="threshold",
    v1=[("“I told you before.”", "remembered"), ("same mistake again", "stopped, fixed"), ("jumps straight in", "plans first"), ("“where's the report?”", "in handoff/"), ("“probably 0.9”", "ask → act")],
    v2=[("Remembers what you said", "wiki/"), ("Never needs telling twice", "guards/"), ("Follows the routine", "plan · reflect"), ("Leaves a trail", "handoff/"), ("Earns room to act alone", "ask → act")],),
- "ja": dict(font=JP, cap="閾 · エージェントのための、プロジェクトの記憶", l1="プロジェクトの経験を、次の仕事へ。", l2="shikiiは、あなたのプロジェクトに合わせて育てる。",
-   flow="覚える → 二度言わせない → 手順を踏む → 跡を残す → 任せる", s1=38, head_l="ターン →", head_r="閾",
-   v1=[("前にも言ったよね", "覚えている"), ("また同じミス", "止めて直させる"), ("いきなり作業", "先に整理する"), ("報告はどこ？", "handoff/ にある"), ("たぶん、0.9", "ask → act")],
-   v2=[("言われたことを覚える", "wiki/"), ("二度言わせない", "guards/"), ("決まった手順を踏む", "整理 · 振り返り"), ("仕事の跡を残す", "handoff/"), ("任せてよい範囲が広がる", "ask → act")],),
+ "ja": dict(font=JP, cap="閾 · エージェントのための、プロジェクトの記憶", l1="プロジェクトで得た経験を、次の仕事に生かします。", l2="shikiiは、あなたのプロジェクトに合わせて育てます。",
+   flow="覚える → 同じことを二度言わせない → 手順を守る → 経過を残す → 任せる", s1=36, head_l="あなたの依頼 →", head_r="閾",
+   v1=[("「前にも言ったよね」", "覚えている"), ("また同じミスをする", "止めて直させる"), ("いきなり作業を始める", "先に進め方を整理する"), ("「報告はどこ？」", "handoff/にある"), ("「たぶん、0.9」", "ask → act")],
+   v2=[("言われたことを覚える", "wiki/"), ("同じことを二度言わせない", "guards/"), ("決まった手順を守る", "整理 · 振り返り"), ("仕事の経過を残す", "handoff/"), ("任せてよい範囲が広がる", "ask → act")],),
 }
 def base(t):
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" width="1600" height="600" role="img" aria-label="{e(t['l2'])}">

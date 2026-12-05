@@ -1,49 +1,49 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="970" viewBox="0 0 1200 970" role="img" aria-labelledby="title desc" lang="ja" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', 'Segoe UI', sans-serif">
-<title id="title">記憶は、初期化したプロジェクトに残る</title><desc id="desc">エージェントが育てる知識と、判定を任せるための正解と線を分けて持ちます。</desc>
+<title id="title">記憶は、shikiiを使い始めたプロジェクトの中に残る</title><desc id="desc">エージェントが育てる知識と、AIに判断を任せるための正解や「AIがひとりで決めてよい境目」を、分けて持ちます。</desc>
 <defs>
   <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#101b2d"/><stop offset="1" stop-color="#080f1b"/></linearGradient>
   <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10" fill="none" stroke="#7d93af" stroke-width="1.5"/></marker>
 </defs>
 <rect width="1200" height="970" rx="24" fill="url(#bg)"/>
-<text x="40" y="58" font-size="32" font-weight="700" fill="#f0f5fc">記憶は、初期化したプロジェクトに残る</text>
-<text x="40" y="98" font-size="19" font-weight="400" fill="#b3c3d9">エージェントが育てる知識と、判定を任せるための正解と線を分けて持ちます。</text>
+<text x="40" y="58" font-size="32" font-weight="700" fill="#f0f5fc">記憶は、shikiiを使い始めたプロジェクトの中に残る</text>
+<text x="40" y="98" font-size="19" font-weight="400" fill="#b3c3d9">エージェントが育てる知識と、AIに判断を任せるための正解や「AIがひとりで決めてよい境目」を、分けて持ちます。</text>
 <rect x="40" y="142" width="1120" height="108" rx="16" fill="#28241b" stroke="#6d5631"/>
-<text x="64" y="181" font-size="23" font-weight="700" fill="#f4c76a">人は意図と訂正を伝え、必要な確認をする</text>
-<text x="64" y="215" font-size="18" font-weight="400" fill="#b3c3d9">普段の会話に加え、採点の抜き取り・保留や、業務の正解・聞き方の意味を確認します。</text>
+<text x="64" y="181" font-size="23" font-weight="700" fill="#f4c76a">人は、意図と訂正を伝え、必要な所を確かめる</text>
+<text x="64" y="215" font-size="18" font-weight="400" fill="#b3c3d9">ふだんどおり会話します。ほかに、確かめのため時々出すAIの見立て、保留、業務の正解、聞き方の意味を見ます。</text>
 <rect x="40" y="282" width="1120" height="480" rx="16" fill="#0e1a2a" stroke="#4d6d96"/>
-<text x="64" y="322" font-size="23" font-weight="700" fill="#e3edfa">このプロジェクトの .shikii/</text>
+<text x="64" y="322" font-size="23" font-weight="700" fill="#e3edfa">このプロジェクトの.shikii/</text>
 <rect x="64" y="346" width="512" height="390" rx="16" fill="#152236" stroke="#2b405b"/>
-<text x="86" y="386" font-size="22" font-weight="700" fill="#83d8b0">エージェントの仕事を育てる</text>
+<text x="86" y="386" font-size="22" font-weight="700" fill="#83d8b0">エージェントの仕事ぶりを育てる</text>
 <text x="86" y="430" font-size="19" font-weight="700" fill="#83d8b0">1.</text>
-<text x="118" y="430" font-size="20" font-weight="600" fill="#e3edfa">原資料とバージョンを残す</text>
-<text x="118" y="456" font-size="18" font-weight="400" fill="#b3c3d9">records/ · 会話・判定・確認結果</text>
+<text x="118" y="430" font-size="20" font-weight="600" fill="#e3edfa">原資料とそのバージョンを残す</text>
+<text x="118" y="456" font-size="18" font-weight="400" fill="#b3c3d9">records/ · 会話・AIの見立て・確かめた結果</text>
 <text x="86" y="496" font-size="19" font-weight="700" fill="#83d8b0">2.</text>
-<text x="118" y="496" font-size="20" font-weight="600" fill="#e3edfa">教訓に統合して届ける</text>
-<text x="118" y="522" font-size="18" font-weight="400" fill="#b3c3d9">wiki/ · 本文・出典・効いたかの振り返り</text>
+<text x="118" y="496" font-size="20" font-weight="600" fill="#e3edfa">まとめて教訓にし、エージェントに届ける</text>
+<text x="118" y="522" font-size="18" font-weight="400" fill="#b3c3d9">wiki/ · 本文・出典・役に立ったかの振り返り</text>
 <text x="86" y="562" font-size="19" font-weight="700" fill="#83d8b0">3.</text>
-<text x="118" y="562" font-size="20" font-weight="600" fill="#e3edfa">訂正を止める検査にする</text>
+<text x="118" y="562" font-size="20" font-weight="600" fill="#e3edfa">訂正を、止める検査にする</text>
 <text x="118" y="588" font-size="18" font-weight="400" fill="#b3c3d9">guards/ · 有効にするのは人</text>
 <text x="86" y="628" font-size="19" font-weight="700" fill="#83d8b0">4.</text>
-<text x="118" y="628" font-size="20" font-weight="600" fill="#e3edfa">作業の跡を残す</text>
-<text x="118" y="654" font-size="18" font-weight="400" fill="#b3c3d9">handoff/ · 報告・手順・画像(画面で読む)</text>
-<text x="86" y="711" font-size="18" font-weight="400" fill="#83d8b0">教訓は仮説。評価はAIの観察。</text>
+<text x="118" y="628" font-size="20" font-weight="600" fill="#e3edfa">作業の経過を残す</text>
+<text x="118" y="654" font-size="18" font-weight="400" fill="#b3c3d9">handoff/ · 報告・手順・画像(画面で読める)</text>
+<text x="86" y="711" font-size="18" font-weight="400" fill="#83d8b0">教訓は仮説で、評価はAIの観察です。</text>
 <rect x="624" y="346" width="512" height="390" rx="16" fill="#152236" stroke="#2b405b"/>
-<text x="646" y="386" font-size="22" font-weight="700" fill="#8db8f4">業務の判定を任せる</text>
+<text x="646" y="386" font-size="22" font-weight="700" fill="#8db8f4">くり返す判断をAIに任せる</text>
 <text x="646" y="430" font-size="19" font-weight="700" fill="#8db8f4">1.</text>
 <text x="678" y="430" font-size="20" font-weight="600" fill="#e3edfa">問いと選択肢を決める</text>
-<text x="678" y="456" font-size="18" font-weight="400" fill="#b3c3d9">decisions/ · 意図を定義する</text>
+<text x="678" y="456" font-size="18" font-weight="400" fill="#b3c3d9">decisions/ · 何を決めたいかを書く</text>
 <text x="646" y="496" font-size="19" font-weight="700" fill="#8db8f4">2.</text>
-<text x="678" y="496" font-size="20" font-weight="600" fill="#e3edfa">モデルに判定を聞く</text>
+<text x="678" y="496" font-size="20" font-weight="600" fill="#e3edfa">AIに答えを聞く</text>
 <text x="678" y="522" font-size="18" font-weight="400" fill="#b3c3d9">act / ask / discard / abstain</text>
 <text x="646" y="562" font-size="19" font-weight="700" fill="#8db8f4">3.</text>
 <text x="678" y="562" font-size="20" font-weight="600" fill="#e3edfa">人や結果から正解を得る</text>
-<text x="678" y="588" font-size="18" font-weight="400" fill="#b3c3d9">labels/ · 仮採点と区別する</text>
+<text x="678" y="588" font-size="18" font-weight="400" fill="#b3c3d9">labels/ · AIの仮の答えとは分けて持つ</text>
 <text x="646" y="628" font-size="19" font-weight="700" fill="#8db8f4">4.</text>
-<text x="678" y="628" font-size="20" font-weight="600" fill="#e3edfa">線を引き、聞き方を測る</text>
-<text x="678" y="654" font-size="18" font-weight="400" fill="#b3c3d9">calibrate / tune · 意味は人が確認</text>
-<text x="646" y="711" font-size="18" font-weight="400" fill="#8db8f4">会話の仮採点だけでは線を引かない。</text>
+<text x="678" y="628" font-size="20" font-weight="600" fill="#e3edfa">境目を決め、聞き方の良さを測る</text>
+<text x="678" y="654" font-size="18" font-weight="400" fill="#b3c3d9">calibrate / tune · 意味は人が確かめる</text>
+<text x="646" y="711" font-size="18" font-weight="400" fill="#8db8f4">会話でのAIの仮の答えだけでは、境目を決めません。</text>
 <rect x="40" y="794" width="1120" height="100" rx="16" fill="#152236" stroke="#2b405b"/>
-<text x="64" y="831" font-size="22" font-weight="700" fill="#d2e1f5">共通の入口: ~/.shikii/agent</text>
-<text x="64" y="866" font-size="18" font-weight="400" fill="#b3c3d9">型・道具・プロジェクトの索引。会話・正解・線は各プロジェクトへ保存。</text>
-<text x="40" y="937" font-size="18" font-weight="400" fill="#b3c3d9">会話の整理は利用中のエージェント。既製の問いの判定はJev(APIキーが無い時は手元のモデル)が担当します。</text>
+<text x="64" y="831" font-size="22" font-weight="700" fill="#d2e1f5">プロジェクト共通の入口: ~/.shikii/agent</text>
+<text x="64" y="866" font-size="18" font-weight="400" fill="#b3c3d9">ここには型・道具・プロジェクトの一覧を置きます。会話・正解・境目は、それぞれのプロジェクトに保存します。</text>
+<text x="40" y="937" font-size="18" font-weight="400" fill="#b3c3d9">会話の整理は、使っているエージェントがします。付属の問いには、Jev(APIキーが無い時は手元のモデル)が答えます。</text>
 </svg>
