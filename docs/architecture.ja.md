@@ -71,8 +71,8 @@
 
 | 観察 | 分類 | 一緒に残すもの |
 |---|---|---|
-| 記憶が判断にどう関わったか `result` | helpful / unused / harmful / unknown | 使った判断`decision`と、確かめた結果`evidence` |
-| 訂正の後の行動 `correction_result` | followed / repeated / not_applicable / unknown | 訂正に沿った行動の記録、再発の指摘、対象外の理由、または足りない証拠。訂正ではない教訓は、followedだけを取る |
+| 記憶が判断にどう関わったか`result` | helpful / unused / harmful / unknown | 使った判断`decision`と、確かめた結果`evidence` |
+| 訂正の後の行動`correction_result` | followed / repeated / not_applicable / unknown | 訂正に沿った行動の記録、再発の指摘、対象外の理由、または足りない証拠。訂正ではない教訓は、followedだけを取る |
 
 従ったという観察だけでは、役に立ったとは扱いません。成功・追加の依頼・沈黙だけでも、効果を決めません。分からなければ、不明にします。届けていない訂正や、別の仕事には評価を付けません。最初の評価はそのまま残し、同じ内容の送り直しは一度だけ数えます。
 

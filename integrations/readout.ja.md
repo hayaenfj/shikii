@@ -62,10 +62,10 @@ scripts/eval-model.sh http://127.0.0.1:8090 <name>                              
 
 | セット | 生の値 | 較正後のCV | 選ばれた方法 | BonJev（同じモデル、別の実装） |
 |---|---|---|---|---|
-| prompt-intent-v2 / 62 | top-1 **0.968**、prec@act 0.983 / rec 0.983 | vector 0.967 / 0.967 | **identity** | 0.968、生 1.000 / 0.900 → vector 0.982 / 0.949 |
+| prompt-intent-v2 / 62 | top-1 **0.968**、prec@act 0.983 / rec 0.983 | vector 0.967 / 0.967 | **identity** | 0.968、生1.000 / 0.900 → vector 0.982 / 0.949 |
 | ja 23 | top-1 1.000、rec@act 0.957 | 1.000 / 0.955 | identity | 1.000 |
 | en 39 | top-1 0.949 | 1.000 / 1.000 | identity | 0.949 |
-| はい/いいえ 32組 | 当時の題材は差し替えたので、数字は載せない。差し替えた後の数字は下の表にある | | | 同左 |
+| はい/いいえ32組 | 当時の題材は差し替えたので、数字は載せない。差し替えた後の数字は下の表にある | | | 同左 |
 | 速さ | 1問≈5秒（156問で13分。prefix cacheが効くのはsystemまで） | | | ≈2.5秒 |
 
 読み方:
@@ -84,7 +84,7 @@ scripts/eval-model.sh http://127.0.0.1:8090 <name>                              
 | prompt-intent-v2 / 62 | top-1 0.919、prec@act 0.966 / rec 0.982 | vector 0.934 / 1.000 | vector（recallが上がる） |
 | ja 23 | top-1 0.870、prec@act 0.952 / rec 1.000 | 0.909 / 1.000 | identity |
 | en 39 | top-1 0.949 | 1.000 / 0.947 | identity |
-| はい/いいえ 32組 | 当時の題材は差し替えたので、数字は載せない。差し替えた後の数字は下の表にある | | |
+| はい/いいえ32組 | 当時の題材は差し替えたので、数字は載せない。差し替えた後の数字は下の表にある | | |
 | 速さ | 1問≈5秒（156問で13.5分。state-firstの配置で、fa/KVは既定） | | |
 
 読み方:
@@ -95,9 +95,9 @@ scripts/eval-model.sh http://127.0.0.1:8090 <name>                              
 
 ### 配置をstate-last + warm-upにした後（2026-10-17、同じセット、`-fa on -ctk/-ctv q8_0 -np 1`）
 
-| セット | Bonsai 2 PQ2_0（fork） | Ternary-Bonsai-27B Q2_g64（**本家 0.7.0**） |
+| セット | Bonsai 2 PQ2_0（fork） | Ternary-Bonsai-27B Q2_g64（**本家0.7.0**） |
 |---|---|---|
-| prompt-intent-v2 / 62 top-1 | 0.968（state-firstと同じ）、生 prec@act **1.000 / rec 1.000** | **0.968**（state-firstでは0.919）、生 1.000 / 0.983 |
+| prompt-intent-v2 / 62 top-1 | 0.968（state-firstと同じ）、生prec@act **1.000 / rec 1.000** | **0.968**（state-firstでは0.919）、生1.000 / 0.983 |
 | ja 23 | 1.000 | **1.000**（state-firstでは0.870） |
 | en 39 | 0.949 | 0.949 |
 | same-issue / same-inquiry 32組のBrier（生 → Platt CV） | 0.024 / 0.059 → **0.016 / 0.014** | 0.048 / 0.033 → **0.024 / 0.020**。どちらも正と負を完全に分けた |

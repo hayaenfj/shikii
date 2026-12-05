@@ -36,7 +36,7 @@ prompt-intentのような「AIへの依頼の分類」ではない分野で、�
 - `drift`のask agreementが、当てはまる判定が0件でも`0.000`と出た → `n/a`と出すようにした
 - `/v1/redo`に`spec`を付けないと、`unknown spec ""`と出た → 「specが要る。decisions/のファイル名」と言うようにした
 - `status`の「human-checked so far」とreceiptの「human-checked act decisions」は、別の数なのに同じ言葉だった → statusは「audit answers so far」にした。receiptの数の意味は、[bands.md](../../skills/shikii/references/bands.md)にある
-- 文書に足したこと: specの書き方がどこにあるか、serveのHTTP APIの一覧（[guide.ja.md](../guide.ja.md#serve-の-http-api)）、`.shikii/`の何をcommitするか、`shikii new`は対話でもフラグでも使えること、コマンドの出力は英語であること、`wiki/`に出来合いの知識が写されること
+- 文書に足したこと: specの書き方がどこにあるか、serveのHTTP APIの一覧（[guide.ja.md](../guide.ja.md#serveのhttp-api)）、`.shikii/`の何をcommitするか、`shikii new`は対話でもフラグでも使えること、コマンドの出力は英語であること、`wiki/`に出来合いの知識が写されること
 
 ## 自分の問題で試すには
 

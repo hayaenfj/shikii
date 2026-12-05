@@ -83,7 +83,7 @@ shikii hook uninstall --yes  # 足した hook(Claude Code 6 つ、Codex 6 つ)�
 which shikii                 # Claude Code がそのまま `shikii` を呼ぶので、PATH に要る
 ```
 
-**インストールした後、使うプロジェクトごとに一度、初期化してください。** `shikii --init`を実行するか、エージェントに「このプロジェクトでshikiiを使いたい」と頼みます。初期化では、既製の問い(hookの4問・wikiの2問・配送の1問 lesson-applies・道具の1問 quote-supports)、wiki、MCP、作法、画面への入口をそろえ、最後に`.shikii/project.json`を保存します。このファイルが無い時、別のプロジェクトのものである時、壊れている時は、hookは動きません。保存先・Gitの除外・モデルの起動にも触れません。初期化に失敗した時は、有効にしません。もう一度実行しても、既存のデータはそのまま残ります。APIキーが無く、モデル(:8080)が応答しない時は、依頼の直後のhookが`shikii up`を裏で起動します。初回はモデルをダウンロードするので、その間の数ターンは記録が付かないだけです。llama-serverが無ければ、hook.logにインストールの方法を1行書きます。答え合わせの画面は、プロジェクトごとに1つです。画面が起動していなければ、最初の依頼のhookが`shikii serve --store <プロジェクト>/.shikii --port 0`を裏で起動します。hookは起動を待ちません。serveが空いているポートを取り、`~/.shikii/agent/pages/<id>.json`に登録を書き、ブラウザで一度開きます。起動する権利は、専用のファイル(`starting-model` / `starting-page-<id>`)のflockによって、1つのhookだけが取ります。前に起動した子プロセスが生きている間は、起動しません。また、前に起動してから、モデルは10分、画面は30秒たつまでは、もう一度起動しません。出力は`~/.shikii/agent/up.log`と`serve-<id>.log`に書きます。
+**インストールした後、使うプロジェクトごとに一度、初期化してください。** `shikii --init`を実行するか、エージェントに「このプロジェクトでshikiiを使いたい」と頼みます。初期化では、既製の問い(hookの4問・wikiの2問・配送の1問lesson-applies・道具の1問quote-supports)、wiki、MCP、作法、画面への入口をそろえ、最後に`.shikii/project.json`を保存します。このファイルが無い時、別のプロジェクトのものである時、壊れている時は、hookは動きません。保存先・Gitの除外・モデルの起動にも触れません。初期化に失敗した時は、有効にしません。もう一度実行しても、既存のデータはそのまま残ります。APIキーが無く、モデル(:8080)が応答しない時は、依頼の直後のhookが`shikii up`を裏で起動します。初回はモデルをダウンロードするので、その間の数ターンは記録が付かないだけです。llama-serverが無ければ、hook.logにインストールの方法を1行書きます。答え合わせの画面は、プロジェクトごとに1つです。画面が起動していなければ、最初の依頼のhookが`shikii serve --store <プロジェクト>/.shikii --port 0`を裏で起動します。hookは起動を待ちません。serveが空いているポートを取り、`~/.shikii/agent/pages/<id>.json`に登録を書き、ブラウザで一度開きます。起動する権利は、専用のファイル(`starting-model` / `starting-page-<id>`)のflockによって、1つのhookだけが取ります。前に起動した子プロセスが生きている間は、起動しません。また、前に起動してから、モデルは10分、画面は30秒たつまでは、もう一度起動しません。出力は`~/.shikii/agent/up.log`と`serve-<id>.log`に書きます。
 
 `install`がすること(2回目は何も足しません):
 
@@ -100,7 +100,7 @@ shikii serve --store <プロジェクト>/.shikii --port 0 --local http://127.0.
 
 ## 影の期間 → 帯に従って振る舞う
 
-shikiiは、線(較正)が無いうちは`act`を出しません。判定に基づく助言も、線が引けてから出します。過去の会話は、正しいかどうかを判定せずに、引用として返せます。そのため、線が無い間から、作業を始める前のエージェントに届きます。ツールは止めません。例外は、人が有効にした検査が、コマンドを流す直前に止める時です(`forbidden-commands`の検査、0.11。`git push`・変更を伴う`gh release`の直前のファイルとコミット本文の検査、0.27.0)。ターンの終わりには、「答え待ち N 件 → URL」という1行が出ます(下で説明します)。
+shikiiは、線(較正)が無いうちは`act`を出しません。判定に基づく助言も、線が引けてから出します。過去の会話は、正しいかどうかを判定せずに、引用として返せます。そのため、線が無い間から、作業を始める前のエージェントに届きます。ツールは止めません。例外は、人が有効にした検査が、コマンドを流す直前に止める時です(`forbidden-commands`の検査、0.11。`git push`・変更を伴う`gh release`の直前のファイルとコミット本文の検査、0.27.0)。ターンの終わりには、「答え待ちN件 → URL」という1行が出ます(下で説明します)。
 
 **聞き方を試すのも機械です**(wikiのlintに当たる仕事で、ゆっくりした周期で回ります)。次の条件がそろうと、Stopが`shikii tune`(`--write`無し)を、切り離した別のプロセスで回します。条件は、specに`variants:`(人が書いた候補の言い方)があり、人の正解が`eval.min_n`以上あり、前回の自動のtuneから正解が50件増えていることです。結果は、`wiki/runs/`と、`hook.log`の`auto-tune …`の行に残します。候補が無いspecでは、何もしません(試すものが無いためです)。成績が上回った候補があれば、次の依頼の前に、hookがエージェントに一度だけ頼みます。頼むのは、意味が同じかどうかの確認と、(英語以外の設定なら)両方の訳です(`shikii hook variants check`)。意味が同じなら、その場で採用して較正し、Stopで人へ訳を付けて知らせます(画面の「このままでよい / 元に戻す」)。決めきれない時は、訳と違いを付けて人に聞きます。意味が違う時は、採用しません。端末の`tune --write`や、画面の「意味は同じ」でも採用できます。前回の数は、`tuned-<spec>`に記録します。候補は、画面の「聞き方」の欄で、人が自分の言葉で書けます(短い名前と、質問の言い換えです。多択なら、選択肢の説明も「id: 説明」の行で書きます)。送ると、`POST /v1/tune/variant`がspecとして検証してから、`variants:`に足します(採点も採用もしません)。YAMLを開かなくても、画面で次の流れが回ります。人が書く → 機械が50件ごとに測る → エージェントが意味を確かめて採用する、という流れです。人は、採用を元に戻せます。
 
@@ -109,12 +109,12 @@ shikiiは、線(較正)が無いうちは`act`を出しません。判定に基�
 | spec | 判定 | hookが出すもの |
 |---|---|---|
 | どれでも | 線が無い(影) | 判定からの助言は出さない(過去の会話の引用は別) |
-| needs-plan | act | エージェントに文脈 `shikii: this request looks like one to agree on an approach with the user before changing anything (needs-plan p=0.88; line on 61 truths, human-checked precision 0.96). Consider EnterPlanMode or a one-line confirmation first` |
+| needs-plan | act | エージェントに文脈`shikii: this request looks like one to agree on an approach with the user before changing anything (needs-plan p=0.88; line on 61 truths, human-checked precision 0.96). Consider EnterPlanMode or a one-line confirmation first` |
 | needs-plan | discard(方針を合わせなくてよい) | 何も出さない |
-| changes-in-scope | discard(「範囲の外」と確信した) | 端末の人に1行 `shikii: the changes this time look outside what you asked for ("Were the changed files all needed?": the AI is 88% sure…). Check the changed files before going on` |
-| done-as-asked | discard(「終えていない」と確信した) | 端末の人に1行 `shikii: what you asked looks unfinished this time ("Did it finish what was asked?": the AI is 85% sure…). Something may be left to ask for again` |
+| changes-in-scope | discard(「範囲の外」と確信した) | 端末の人に1行`shikii: the changes this time look outside what you asked for ("Were the changed files all needed?": the AI is 88% sure…). Check the changed files before going on` |
+| done-as-asked | discard(「終えていない」と確信した) | 端末の人に1行`shikii: what you asked looks unfinished this time ("Did it finish what was asked?": the AI is 85% sure…). Something may be left to ask for again` |
 | changes-in-scope / done-as-asked | act(範囲の中 / 終えた) | 何も出さない |
-| needs-plan | ask(線はあるが迷った) | 端末に1行 `shikii: the AI is unsure about "Should it have asked you first?" (leaning to "yes"). Answer later: http://127.0.0.1:<空いていたポート>/?spec=needs-plan&trace=…` |
+| needs-plan | ask(線はあるが迷った) | 端末に1行`shikii: the AI is unsure about "Should it have asked you first?" (leaning to "yes"). Answer later: http://127.0.0.1:<空いていたポート>/?spec=needs-plan&trace=…` |
 | changes-in-scope / done-as-asked | ask | 次の会話で、AIの仮採点に回す。人は抜き取りと保留を確かめる |
 | prompt-kind | 何でも | 何も出さない(結果の正解のために、ツリーのハッシュを記録する) |
 | (Stop) | 線が無くても | 新しく答え待ちになった判定があれば1行(件数とURL)。無ければ何も出さない |

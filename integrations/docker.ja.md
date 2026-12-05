@@ -40,7 +40,7 @@ Podmanの場合は、providerを用意し、同じ`docker-compose.yml`を`podman
 - おすすめのTypeSafeのJevを使うなら、`TYPESAFE_API_KEY`を環境変数でshikiiのコンテナに渡します。APIキーがあれば、`pii: false`の判定はJevに送られます。llamaとreadoutは、`pii: true`の判定にだけ使われます。使う判定が外部への送信を許していることも、確かめてください。
 - 普通のチャット用のGGUFを使う時は、llama.cppとの間に`shikii-readout`を置きます。[変換役の条件と実行例](readout.ja.md)を見てください。これは、どのチャットAPIにもそのままつながる変換役ではありません。
 
-HTTPの判定は`POST /v1/decide`に、正解は`POST /v1/label`に送ります。JSONのContent-Typeが必要です。[APIの一覧](../docs/guide.ja.md#serve-の-http-api)。
+HTTPの判定は`POST /v1/decide`に、正解は`POST /v1/label`に送ります。JSONのContent-Typeが必要です。[APIの一覧](../docs/guide.ja.md#serveのhttp-api)。
 
 ## イメージの中身とライセンス
 
