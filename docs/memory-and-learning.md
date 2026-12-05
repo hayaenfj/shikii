@@ -146,6 +146,10 @@ This comparison is with the public description of the memory feature as checked 
 | 0.46.1 | A change to an article's scene, kind or links leaves the articles that link to it reviewed, so tidying articles sends far fewer of them back to review. The review gains two reasons, and its replies say what is left. |
 | 0.46.2 | The memory nap also covers the ordinary review of articles and hands it out until none waits. Refusals at the end of a request name what is missing. |
 | 0.46.3 | Changing only the scene, kind or links of an article during a review no longer makes the reviews of the articles linked with it be sent a second time. |
+| 0.46.4 | No change in the design of how shikii remembers. A round of bug fixes in the commands, the agent's records and the answer page; some commands now refuse inputs they used to accept without a word. |
+| 0.46.5 | No change in the design of how shikii remembers. Bug fixes, among them the wiki search and the rule that the same lesson is not handed over again within an hour; JSON that gives a key twice is refused. |
+| 0.46.6 | No change in how shikii remembers. Fixes the check for a key given twice that 0.46.5 added, widens the refusal to the files of correct answers that `tune`, `bias` and `wiki verify` read and to the keys of an MCP tool call, and makes `--help` work wherever it stands among the arguments. |
+| 0.46.7 | No change in how shikii remembers. The refusal of `name` or `arguments` given twice in the `params` of an MCP call is worded the same way whichever check finds it, and changes that the notes of 0.46.6 left out are listed. |
 
 What was thought at each version is under "Looking back at each version" at the end. Details of each change are in the [changelog](../CHANGELOG.md), how to use shikii is in the [guide](guide.md), and how knowledge is handed over through MCP is in [MCP knowledge delivery](mcp-knowledge.md).
 
@@ -575,3 +579,36 @@ With 0.46.2 an agent ran the memory nap on a wiki of about two hundred articles 
 
 The same run showed four things the agent's instructions did not say, and they now do. Whether a nap on a larger wiki meets other refusals is not known yet.
 
+### In 0.46.4, more commands refuse inputs they used to accept without a word
+
+This version fixes bugs found by reading the whole project. The design of how shikii saves, delivers and assesses lessons does not change. Two bugs are fixed, though: the totals of the earlier ratings of lessons could change from run to run, and a hook could wait on a stuck git and lose the context it was to hand over. Several of the other fixes were in places where a command accepted a wrong input without a word, or dropped it without a word, and gave a result that was hard to read later. For example, `shikii up ./model.gguf` ignored the extra word when `--gguf` was forgotten and went to fetch the default 7.6 GB model. 0.46.4 refuses such an input and says what is wrong, so that the person can notice the mistake.
+
+So some commands now refuse an input that used to work; the changelog says which. After the whole project was read, bugs of the same kind kept turning up in the bug hunt after 0.46.4 came out and in the audit after 0.46.5 came out, so it cannot be said that 0.46.4 found them all.
+
+### In 0.46.5, JSON that gives a key twice is refused
+
+0.46.5 fixes bugs in the wiki, the hooks, the answer page and the check before a release, among them bugs older versions already had. The design of how shikii remembers does not change. But the wiki search (full-width and half-width characters, a single kanji) and the rule that the same lesson is not handed over again within an hour had bugs, and what is found and what is handed over changes as far as they are fixed.
+
+The new refusal is for JSON that has the same key twice. Until now only the later value was used and the earlier one was dropped without a word. 0.46.5 refuses it and names the key. It applies to the JSON a command is given on standard input, to the input of MCP and HTTP, and to the file of correct answers that `shikii calibrate` and `shikii check` read.
+
+It was not put into the other commands that read the same kind of file (`shikii tune`, `shikii bias` and `shikii wiki verify`) in 0.46.5. Applying a rule at only some of the places where the same kind of input is read makes the same file refused by one command and accepted by another. The audit done after 0.46.5 came out found this.
+
+### In 0.46.6, the check added in 0.46.5 is fixed and the refusal reaches the same places everywhere
+
+An audit after 0.46.5 came out found bugs in the check for JSON with a key given twice that 0.46.5 had added. One MCP call under 1 MiB that nested objects deeply could make `shikii mcp` use several gigabytes of memory (5.8 GB in a test; 0.46.4 used 32 MB). The empty key `""` given twice got through. And the files of correct answers that `tune`, `bias` and `wiki verify` read did not refuse a key given twice, as `calibrate` and `check` did.
+
+0.46.6 makes the check use memory in proportion to the size of the input, refuses the empty key, and refuses a key given twice in the files that `tune`, `bias` and `wiki verify` read. In an MCP tool call it also refuses `params`, `name`, `arguments`, `id` or `method` given twice, where the earlier value used to be dropped without a word. `--help` now prints how to use the command and ends in success wherever it stands among the arguments.
+
+The audit before the release also found that making `tune` and `bias` refuse a key given twice had made these two commands stop answering on a file of correct answers that is not valid JSON (`wiki verify` and the MCP `shikii_tune` did the same; `calibrate` and `check` had the same bug since 0.46.5, and 0.46.6 fixed them together). That was fixed before the release, and such a file now stops with the syntax error. What this shows is that when a refusal is widened, the input it is widened to has to be tried broken as well.
+
+The audit after the release found no input that made the check stop for long; one run took at most 0.05 seconds of CPU (the auditor's measurement). The check for a key given twice is not applied to the JSON a hook receives on standard input, nor to the MCP messages other than `tools/call` (as of that audit). A hook is built not to stop the work, and the first of these is JSON that the agent itself writes.
+
+### In 0.46.7, one refusal in `params` is worded the same way, and a change left out of the notes is written down
+
+0.46.7 fixes mismatches that the audit after 0.46.6 found. How shikii remembers does not change.
+
+The first is the wording of the refusal when the `params` of an MCP tool call give `name` or `arguments` twice (also when they differ only in case). Whichever check finds it, it now says `twice in params`. Before, there were two wordings, and one of them called `params` "the top level". Whether the call is refused or accepted did not change.
+
+The second is two changes that the notes of 0.46.6 did not list. One is that 0.46.6 also refused `jsonrpc` or any other key given twice, two outer keys that differ only in case, and `name` next to `NAME` inside `params`. The other is that 0.46.6 also stopped `shikii check` from hanging on a file of correct answers that is not valid JSON, while its notes named only `shikii calibrate`. The notes of 0.46.7 now list them. The notes of 0.46.6 that were already published were not rewritten. What this shows is that when something is refused that was accepted before, leaving it out of the notes takes away the person's way to learn why an input that worked has stopped.
+
+The audit after 0.46.6 also hit a test that failed in the auditor's environment. It failed when the path to the test program was long; that was reproduced and fixed. The audit before 0.46.7 found another reason tests failed, under the standard temporary folder of macOS, and that is fixed too. Both are changes to the tests only; how shikii runs does not change.
