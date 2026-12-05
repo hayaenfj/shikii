@@ -17,8 +17,8 @@ func TestTheDocsSayWhatForgetRefusesAndCounts(t *testing.T) {
 		{"skills/shikii/SKILL.md", "", []string{"a subagent the session started has not ended", "a session whose agent shikii noted can be removed", "refused until its newest record is 24 hours old"}, []string{"any session can be removed"}},
 		{"docs/guide.md", "", []string{"a subagent that began under it after the hook first saw the agent run the session has not ended", "A tool server the agent starts later, while the session runs", "`caffeinate`"}, nil},
 		{"CHANGELOG.md", "0.41.0", []string{"in four cases", "a subagent the session started is still open", "a tool server the agent starts later, while the session runs", "`caffeinate`"}, nil},
-		{"docs/guide.ja.md", "", []string{"\u88cf\u3067\u52d5\u304f\u30b5\u30d6\u30a8\u30fc\u30b8\u30a7\u30f3\u30c8\u306f\u30a8\u30fc\u30b8\u30a7\u30f3\u30c8\u81ea\u8eab\u306e\u30d7\u30ed\u30bb\u30b9\u306e\u4e2d\u3067\u8003\u3048\u308b", "\u8a00\u8a9e\u30b5\u30fc\u30d0\u30fc\u3001`caffeinate`", "\u4f5c\u3063\u305f\u63a7\u3048\u306e\u30d5\u30a9\u30eb\u30c0\u306f\u6d88\u3059)\u3067\u3069\u308c\u304b\u3092\u4f1d\u3048\u308b\u3002"}, []string{"\u6d88\u3059\u305f\u3081\u3067\u3069\u308c\u304b\u3092\u4f1d\u3048\u308b"}},
-		{"CHANGELOG_ja.md", "0.41.0", []string{"\u6b21\u306e 4 \u3064\u306e\u6642\u306b\u65ad\u308a", "`caffeinate`"}, nil},
+		{"docs/guide.ja.md", "", []string{"\u88cf\u3067\u52d5\u304f\u30b5\u30d6\u30a8\u30fc\u30b8\u30a7\u30f3\u30c8\u306f\u3001\u30a8\u30fc\u30b8\u30a7\u30f3\u30c8\u81ea\u8eab\u306e\u30d7\u30ed\u30bb\u30b9\u306e\u4e2d\u3067\u8003\u3048\u307e\u3059", "\u8a00\u8a9e\u30b5\u30fc\u30d0\u30fc\u3001`caffeinate`", "\u4f5c\u3063\u305f\u5199\u3057\u306e\u30d5\u30a9\u30eb\u30c0\u306f\u6d88\u3057\u307e\u3059\u3002"}, []string{"\u6d88\u3059\u305f\u3081\u3067\u3069\u308c\u304b\u3092\u4f1d\u3048\u308b"}},
+		{"CHANGELOG_ja.md", "0.41.0", []string{"\u6b21\u306e4\u3064\u306e\u5834\u5408\u306b\u53d7\u3051\u4ed8\u3051\u305a", "`caffeinate`"}, nil},
 	} {
 		text := readDocT(t, c.file)
 		if c.version != "" {

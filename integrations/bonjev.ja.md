@@ -1,13 +1,14 @@
 [English](bonjev.md) · **日本語**
 
-# 接続例: 普通の LLM をロジット読み出しで使う（BonJev + Bonsai 2 27B）
+# 接続例: 普通のLLMをロジット読み出しで使う（BonJev + Bonsai 2 27B）
 
-学習済みの決定モデル（Kev / OpenJev）ではなく、普通のチャット LLM を決定モデルとして使う例。
-本家 llama.cpp 0.6.0 の `/v1/systemone` は普通の GGUF を `501 This model is not a decision model` で蹴るので、
-選択肢の文字の logit を 1 回の forward で読んで softmax にし、System One 形式で返す [BonJev](https://github.com/ChezRD/bonjev)（Rust、MIT）を間に置く。
-`shikii` 側の変更は無い。`--local` を向けるだけ。
+学習済みの決定モデル（Kev / OpenJev）ではなく、普通のチャット用のLLMを決定モデルとして使う例です。
+本家のllama.cpp 0.6.0の`/v1/systemone`は、普通のGGUFを`501 This model is not a decision model`で受け付けません。
+そこで、選択肢の文字のlogitを1回のforwardで読んでsoftmaxにし、System Oneの形式で返すプログラムを、間に置きます。
+それが[BonJev](https://github.com/ChezRD/bonjev)（Rust、MIT）です。
+`shikii`の側は何も変えません。`--local`を、間に置いたこのプログラムに向けるだけです。
 
-## 入れ方（macOS Apple Silicon、2026-10-17 に確認）
+## インストール（macOS Apple Silicon、2026-10-17に確認）
 
 ```sh
 git clone --depth 1 https://github.com/ChezRD/bonjev ~/git/third-party/bonjev
@@ -24,33 +25,33 @@ bin/shikii decide .shikii/decisions/prompt-kind.yaml --local http://127.0.0.1:80
 scripts/eval-model.sh http://127.0.0.1:8083 bonsai2       # Kev-4B / OpenJev と同じ 5 セット
 ```
 
-止めるのは `pkill -x bonjev`。モデルは `~/.cache/huggingface/hub/models--prism-ml--Ternary-Bonsai-2-27B-gguf/` に残る。
+止める時は`pkill -x bonjev`を使います。モデルは、`~/.cache/huggingface/hub/models--prism-ml--Ternary-Bonsai-2-27B-gguf/`に残ります。
 
 ## 形の対応
 
 | System One | BonJev | 備考 |
 |---|---|---|
-| `questions` は名前をキーにした object | 同じ | 配列ではない |
-| choice の `criteria` は id → 説明 | 同じ。選択肢は W, X, Y, Z, A, … の 1 文字に割り当てて logit を読む | 並びは request の順を保つ |
-| score の `criteria` は level の配列 | 同じ | |
-| noul は `criteria` 無しでよい | 無ければ true / false の既定を使う | `true` / `false` 以外のキーは 422 |
-| 応答の `model` | 起動時に載せたモデル id（`ternary-bonsai-2-27b`） | 較正のキーになる。request の `model` は無視される |
-| `probabilities` | 文字の logit の softmax（+ BonJev 内蔵の temperature / bias） | **較正されていない**。`calibrate` の出番 |
+| `questions`は、名前をキーにしたobject | 同じ | 配列ではない |
+| choiceの`criteria`は、idから説明への対応 | 同じ。選択肢をW, X, Y, Z, A, …の1文字ずつに割り当て、そのlogitを読む | requestの並びの順を保つ |
+| scoreの`criteria`は、levelの配列 | 同じ | |
+| noulは、`criteria`が無くてもよい | 無ければ、true / falseの既定を使う | `true` / `false`以外のキーは422になる |
+| 応答の`model` | 起動時に読み込んだモデルのid（`ternary-bonsai-2-27b`） | 較正のキーになる。requestの`model`は無視される |
+| `probabilities` | 文字のlogitのsoftmax（+ BonJevに内蔵のtemperature / bias） | **較正されていない**。ここで`calibrate`を使う |
 
-## 実測（2026-10-17、Ternary-Bonsai-2-27B PQ2_0、Metal、1 問 ≈ 2.5 秒）
+## 実測（2026-10-17、Ternary-Bonsai-2-27B PQ2_0、Metal、1問≈2.5秒）
 
-| セット | 生 | 較正後（5-fold CV） | 選ばれた方法 |
+| セット | 生の値 | 較正後（5-fold CV） | 選ばれた方法 |
 |---|---|---|---|
 | prompt-intent-v2 / 62 | top-1 0.968、precision@act 1.000 / recall 0.900 | precision 0.982 / recall 0.949 | vector |
 | prompt-intent-v2 / ja 23 | top-1 1.000、recall@act 0.826 | 0.950 / 0.905 | vector |
-| prompt-intent-v2 / en 39 | top-1 0.949 | 1.000 / 0.923 | identity（生で足りる） |
-| same-issue / same-inquiry（noul、各 32 組） | 生 Brier 0.049 / 0.084、正負は分離 | Platt CV **0.019 / 0.028** | **platt** |
+| prompt-intent-v2 / en 39 | top-1 0.949 | 1.000 / 0.923 | identity（生の値で足りる） |
+| same-issue / same-inquiry（noul、それぞれ32組） | 生のBrier 0.049 / 0.084、正と負は分かれた | Platt CV **0.019 / 0.028** | **platt** |
 
-差し替え後の題材では Kev-4B でも Platt がわずかに勝つ(0.038→0.035)が、Bonsai 2 は 0.049→0.019 と桁違いに効く。較正の要否は触れ込みではなく数字で決まる。
-「較正が要るモデル」（設計 §7.1）の最初の実例で、フレームワークの較正が初めて値を生んだ測定でもある。
+差し替えた後の題材では、Kev-4BでもPlattがわずかに勝ちます(0.038→0.035)。一方、Bonsai 2では0.049→0.019と、桁違いに良くなります。較正が要るかどうかは、モデルの触れ込みではなく、数字で決まります。
+これは「較正が要るモデル」（設計 §7.1）の最初の実例です。また、フレームワークの較正が初めて役に立った測定でもあります。
 
 ## 注意
 
-- 必要なのは Prism の fork。本家 llama.cpp の `ggml-*` と混ぜない（fork の README の警告）
-- 1-bit の Q1_0 は BonJev 非対応。ternary の PQ2_0 だけ
-- 確率は BonJev の内蔵較正を通っているが、それはモデル全体の温度であって **spec ごとの較正ではない**。(spec_hash, model) のキーで `calibrate` を当て直す前提は変わらない
+- 必要なのは、Prismのforkです。本家llama.cppの`ggml-*`とは混ぜないでください（forkのREADMEにある警告です）。
+- 1-bitのQ1_0には、BonJevが対応していません。対応しているのは、ternaryのPQ2_0だけです。
+- 確率はBonJevの内蔵の較正を通っています。ただし、それはモデル全体の温度であり、**specごとの較正ではありません**。そのため、(spec_hash, model)のキーで`calibrate`を当て直す前提は変わりません。

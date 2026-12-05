@@ -49,7 +49,7 @@ reversing the layout, dropping the model suffix, not sending the warm-up, not wa
 | state-last + warm-up, **upstream** llama.cpp 0.7.0 (Ternary-Bonsai-27B Q2_g64), same flags | 4.0 seconds | **0.58 seconds** |
 
 The probabilities are the same before and after the layout and warm-up (0.999 / 0.996 / 0.997 / 0.998). It only got faster; the answers did not change.
-Upstream is faster because on this Mac upstream's Q2_0 prefills faster than the Prism fork's PQ2_0 Metal kernel (66 vs ≈ 130 tok/s).
+Upstream is faster because on this Mac upstream's Q2_0 prefills faster than the Prism fork's PQ2_0 Metal kernel (fork 66 tok/s, upstream ≈ 130 tok/s).
 
 ## Measured (2026-10-17, same specs and same labels. The comparison table is `../docs/model-comparison.md`)
 

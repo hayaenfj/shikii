@@ -395,7 +395,7 @@ func lineWith(t *testing.T, path, needle string) string {
 // do not fit wait: in one reply output said they were counted in more_pending while how_to_submit said every one was listed.
 func TestTextsAboutReflectQuerySayWhereTheRestGoes(t *testing.T) {
 	const next = "next query"
-	nextJA := string([]rune{0x6b21, 0x306e}) + " query" // "the next query" as docs/guide.ja.md writes it
+	nextJA := string([]rune{0x6b21, 0x306e}) + "query" // "the next query" as docs/guide.ja.md writes it
 	help := ""
 	for _, form := range agentUsages["reflect"].Forms {
 		if form.Call == "reflect query" {

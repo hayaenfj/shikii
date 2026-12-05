@@ -114,11 +114,11 @@ func TestAudit011DocsMatchTheHooksAndTheGuards(t *testing.T) {
 		{"integrations/claude-code.md", fmt.Sprintf("(%d for Claude Code, %d for Codex)", claude, codex), "hook uninstall removes the hooks shikii added"},
 		{"integrations/claude-code.ja.md", fmt.Sprintf("(Claude Code %d \u3064\u3001Codex %d \u3064)", claude, codex), "hook uninstall removes the hooks shikii added"},
 		{"integrations/claude-code.md", fmt.Sprintf("2. Adds %d to the `hooks` of", codex), "install adds that many to both agents"},
-		{"integrations/claude-code.ja.md", fmt.Sprintf("\u306e `hooks` \u306b %d \u3064\u3092\u8db3\u3059", codex), "install adds that many to both agents"},
+		{"integrations/claude-code.ja.md", fmt.Sprintf("`hooks`\u306b\u3001%d\u3064\u3092\u8db3\u3057\u307e\u3059", codex), "install adds that many to both agents"},
 		{"docs/guide.md", fmt.Sprintf("(%d in both)", codex), "the guide counts the hooks"},
-		{"docs/guide.ja.md", fmt.Sprintf("(\u3069\u3061\u3089\u3082 %d \u3064)", codex), "the guide counts the hooks"},
+		{"docs/guide.ja.md", fmt.Sprintf("(\u3069\u3061\u3089\u306e\u30a8\u30fc\u30b8\u30a7\u30f3\u30c8\u3082%d\u3064\u3067\u3059)", codex), "the guide counts the hooks"},
 		{"integrations/claude-code.md", "`" + toolLessonMatcher + "` in Claude Code, `" + toolLessonMatcherCodex + "` in Codex", "the matchers of tool-lesson"},
-		{"integrations/claude-code.ja.md", "Claude Code \u3067\u306f `" + toolLessonMatcher + "`\u3001Codex \u3067\u306f `" + toolLessonMatcherCodex + "`", "the matchers of tool-lesson"},
+		{"integrations/claude-code.ja.md", "Claude Code\u3067\u306f`" + toolLessonMatcher + "`\u3001Codex\u3067\u306f`" + toolLessonMatcherCodex + "`", "the matchers of tool-lesson"},
 	}
 	// the timeouts the document gives are the ones of the list: Stop has its own, every other hook has one and the same
 	stopTimeout, otherTimeout := 0, 0
@@ -134,12 +134,12 @@ func TestAudit011DocsMatchTheHooksAndTheGuards(t *testing.T) {
 	}
 	says = append(says,
 		claim{"integrations/claude-code.md", fmt.Sprintf("Timeouts are %d seconds for Stop and %d seconds for every other hook.", stopTimeout, otherTimeout), "the timeouts of the hooks"},
-		claim{"integrations/claude-code.ja.md", fmt.Sprintf("timeout \u306f Stop \u304c %d \u79d2\u3001\u307b\u304b\u306e hook \u306f\u5168\u90e8 %d \u79d2\u3002", stopTimeout, otherTimeout), "the timeouts of the hooks"},
+		claim{"integrations/claude-code.ja.md", fmt.Sprintf("timeout\u306f\u3001Stop\u304c%d\u79d2\u3001\u307b\u304b\u306ehook\u306f\u3059\u3079\u3066%d\u79d2\u3067\u3059\u3002", stopTimeout, otherTimeout), "the timeouts of the hooks"},
 	)
 	// how much of a subagent's report is read, from the limits themselves
 	says = append(says,
 		claim{"docs/guide.md", fmt.Sprintf("wherever they stand in the last %d KiB of that report, for up to %d lessons", subagentReportMax>>10, subagentAssessMax), "the part of a subagent's report that is read"},
-		claim{"docs/guide.ja.md", fmt.Sprintf("\u305d\u306e\u5831\u544a\u306e\u672b\u5c3e %d KiB \u306e\u3069\u3053\u306b\u3042\u3063\u3066\u3082\u305d\u306e\u884c\u3092\u4fdd\u5b58\u3059\u308b(\u6559\u8a13 %d \u4ef6\u307e\u3067)", subagentReportMax>>10, subagentAssessMax), "the part of a subagent's report that is read"},
+		claim{"docs/guide.ja.md", fmt.Sprintf("\u5831\u544a\u306e\u672b\u5c3e%d KiB\u306e\u4e2d\u306e\u3069\u3053\u306b\u3042\u3063\u3066\u3082\u4fdd\u5b58\u3057\u307e\u3059(\u6559\u8a13%d\u4ef6\u307e\u3067)", subagentReportMax>>10, subagentAssessMax), "the part of a subagent's report that is read"},
 	)
 	for _, c := range says {
 		if !strings.Contains(read(c.file), c.text) {

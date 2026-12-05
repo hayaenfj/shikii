@@ -27,7 +27,7 @@ func readDocT(t *testing.T, rel string) string {
 func TestGuideNamesOnlyOpenCode1AmongAgentsWithoutHooks(t *testing.T) {
 	for file, start := range map[string]string{
 		"docs/guide.md":    "Agents without hooks (",
-		"docs/guide.ja.md": "hook \u306e\u7121\u3044\u30a8\u30fc\u30b8\u30a7\u30f3\u30c8(",
+		"docs/guide.ja.md": "hook\u306e\u7121\u3044\u30a8\u30fc\u30b8\u30a7\u30f3\u30c8(",
 	} {
 		text := readDocT(t, file)
 		i := strings.Index(text, start)
@@ -101,7 +101,7 @@ func TestDocsSayStopRunsInsideTheTurnInOpenCodeAndWhenItCannot(t *testing.T) {
 		case "integrations/claude-code.md":
 			want = append(want, "If you interrupt while `stop` runs, its block does not continue the turn.")
 		case "integrations/claude-code.ja.md":
-			want = append(want, "`stop` \u304c\u52d5\u3044\u3066\u3044\u308b\u9593\u306b\u3042\u306a\u305f\u304c\u4e2d\u65ad\u3057\u305f\u6642\u306f\u3001\u305d\u306e block \u3067\u56de\u3092\u7d9a\u3051\u306a\u3044\u3002")
+			want = append(want, "`stop`\u304c\u52d5\u3044\u3066\u3044\u308b\u9593\u306b\u3042\u306a\u305f\u304c\u4e2d\u65ad\u3057\u305f\u6642\u306f\u3001\u305d\u306eblock\u3067\u30bf\u30fc\u30f3\u3092\u7d9a\u3051\u308b\u3053\u3068\u306f\u3057\u307e\u305b\u3093\u3002")
 		}
 		for _, w := range want {
 			if !strings.Contains(text, w) {
@@ -269,7 +269,7 @@ func TestDocsSayUpdateRewritesTheHooksOfAllThreeAgents(t *testing.T) {
 		says        []string
 	}{
 		{"README.md", "`shikii update` fetches", []string{"runs `shikii hook install --yes` itself", "all three agents", "removed by hand"}},
-		{"docs/readme/README_ja.md", "`shikii update` \u306f", []string{"`shikii hook install --yes` \u3092\u81ea\u5206\u3067\u5b9f\u884c", "3\u3064\u306e\u30a8\u30fc\u30b8\u30a7\u30f3\u30c8\u5168\u90e8", "\u624b\u3067\u5916\u3057\u305f"}},
+		{"docs/readme/README_ja.md", "`shikii update`\u306f", []string{"`shikii hook install --yes`\u3092\u81ea\u5206\u3067\u5b9f\u884c", "3\u3064\u306e\u30a8\u30fc\u30b8\u30a7\u30f3\u30c8\u5168\u90e8", "\u624b\u3067\u5916\u3057\u305f"}},
 		{"skills/shikii/SKILL.md", "- `shikii update` ", []string{"all three agents", "removed by hand"}},
 	} {
 		body := readDocT(t, d.file)

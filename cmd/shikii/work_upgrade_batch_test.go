@@ -417,7 +417,7 @@ func TestUpgradeBatchDocsSayWhatBecomesOfPagesThatDoNotFit(t *testing.T) {
 	}{
 		{"../../skills/shikii/references/recording.md", []string{"the CLI's default bound often cannot hold 10 full pages", "`output.omitted` names each step", "memory_upgrade.pages[] after the first N", "the next prepare returns them first", "`memory_upgrade` is left out whole", "the exact `query` that reads it whole"}},
 		{"../../docs/guide.md", []string{"the CLI's default bound often cannot hold 10 full articles", "the next prepare returns them first", "`output.omitted` says what was left out"}},
-		{"../../docs/guide.ja.md", []string{"CLI\u306e\u65e2\u5b9a\u306e\u4e0a\u9650\u306b\u306f\u5165\u308a\u304d\u3089\u306a\u3044\u3053\u3068\u304c\u591a\u3044", "\u6b21\u306eprepare\u304c\u6700\u521d\u306b\u8fd4\u3057", "`output.omitted`\u306b\u51fa\u307e\u3059"}},
+		{"../../docs/guide.ja.md", []string{"CLI\u306e\u65e2\u5b9a\u306e\u4e0a\u9650\u306b\u306f\u3001\u5165\u308a\u304d\u3089\u306a\u3044\u3053\u3068\u304c\u591a\u3044", "\u6b21\u306eprepare\u304c\u6700\u521d\u306b\u8fd4\u3057", "`output.omitted`\u306b\u51fa\u307e\u3059"}},
 	} {
 		text := strings.Join(strings.Fields(string(mustRead(t, d.file))), " ")
 		for _, words := range d.words {
