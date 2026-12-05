@@ -53,7 +53,7 @@ export async function checkNotebookTree(target) {
 export function checkRulesPanel(target) {
   const lang = i18n.lang; i18n.lang = 'ja';
   try { localStorage.removeItem('shikii.scene'); } catch { /* fine if missing */ }
-  const mk = (i, kind, scene) => ({ id: String(i).padStart(16, '0'), title: 'ルール ' + i, lesson: '教訓 ' + i, applies_to: 'a', kind, scene, sources: [], related: [] });
+  const mk = (i, kind, scene) => ({ id: String(i).padStart(16, '0'), title: 'ルール' + i, lesson: '教訓' + i, applies_to: 'a', kind, scene, sources: [], related: [] });
   const lessons = [mk(1, 'rule', 'コミットする時'), mk(2, 'rule', 'いつも'), mk(3, 'howto', 'コミットする時'), mk(4, 'rule', '公開する時'), mk(5, 'rule', ' Always ')]; // English always, with surrounding spaces (audit low-4)
   const recent = new Date(Date.now() - 2 * 86400000).toISOString(), old = '2026-01-01T00:00:00Z';
   const wiki = { lessons, lesson_meta: { [lessons[0].id]: { updated: recent }, [lessons[1].id]: { updated: old }, [lessons[3].id]: { updated: old }, [lessons[4].id]: { updated: '2025-01-01T00:00:00Z' } }, inbox: [{ kind: 'harmful', lesson_id: lessons[2].id, lesson: 'x', count: 1 }] };
@@ -82,7 +82,7 @@ export function checkRulesPanel(target) {
       let a = mount(Lessons, { target, props: { wiki } }); flushSync();
       const beside = !!panel && target.querySelector('[data-rules]')?.closest('[data-lesson-grid]') === target.querySelector('[data-lesson-detail]')?.closest('[data-lesson-grid]') && !!target.querySelector('[data-lesson-grid]');
       target.querySelector('[data-rule="' + lessons[1].id + '"]')?.click(); await settleMicro();
-      const opens = (target.querySelector('[data-lesson-detail]')?.textContent || '').includes('教訓 2');
+      const opens = (target.querySelector('[data-lesson-detail]')?.textContent || '').includes('教訓2');
       const wideStays = scrolled.length === 0;
       unmount(a);
       globalThis.matchMedia = () => ({ matches: true }); // phone
@@ -106,7 +106,7 @@ export function checkRulesPanel(target) {
 export function checkKnowledgeFront(target) {
   const lang = i18n.lang; i18n.lang = 'ja';
   try { localStorage.removeItem('shikii.scene'); } catch { /* fine if missing */ }
-  const mk = (i, kind, scene, extra = {}) => ({ id: String(i).padStart(16, '0'), title: '記事 ' + i, lesson: '教訓 ' + i, applies_to: 'a', kind, scene, sources: [], related: [], ...extra });
+  const mk = (i, kind, scene, extra = {}) => ({ id: String(i).padStart(16, '0'), title: '記事' + i, lesson: '教訓' + i, applies_to: 'a', kind, scene, sources: [], related: [], ...extra });
   const lessons = [mk(1, 'rule', 'いつも'), mk(2, 'rule', 'いつも'), mk(3, 'rule', 'コミットする時'), mk(4, 'rule', 'コミットする時', { title: 'コミットの作者' }), mk(5, 'howto', 'コミットする時', { body: '## 背景\n\n- 項目A\n- `make test` を流す' }), mk(6, 'howto', '公開する時'), mk(7, 'fact', 'バージョンを出す時'), mk(8, '', '')];
   const wiki = { lessons, lesson_meta: { [lessons[4].id]: { helpful: 3 } }, inbox: [], memory_effect: { stats: { delivered: 5, helpful: 1, unused: 3, harmful: 1 }, corrections: {}, recent: [{ request: 'r', quote: { lesson: 'l' }, assessment: { result: 'helpful' } }] } };
   const app = mount(Lessons, { target, props: { wiki } }); flushSync();
@@ -241,7 +241,7 @@ export async function checkHandoff(target) {
     calls.push(url);
     const dir = url.startsWith('v1/handoff/list?dir=') ? decodeURIComponent(url.slice('v1/handoff/list?dir='.length)) : null;
     if (dir === 'broken') return { ok: false, status: 404, json: async () => ({ error: 'not a folder' }) };
-    return { ok: true, text: async () => '# 監査 A\n<script>alert(1)</script>', json: async () => (dir === null ? {} : inside[dir]) };
+    return { ok: true, text: async () => '# 監査A\n<script>alert(1)</script>', json: async () => (dir === null ? {} : inside[dir]) };
   };
   const tick = async () => { await new Promise(resolve => setTimeout(resolve, 0)); flushSync(); };
   const files = [
@@ -304,22 +304,22 @@ export async function checkHandoff(target) {
 // 4 per kind plus "N more". HTML is shown as text.
 export function checkLessons(target) {
   try { localStorage.removeItem('shikii.scene'); } catch { /* fine if missing */ }
-  const mk = (i, kind, scene) => ({ id: String(i).padStart(16, '0'), title: '記事 ' + i, lesson: '教訓 ' + i + ' <b>太字ではない</b>', applies_to: 'a', kind, scene, sources: [], related: [] });
+  const mk = (i, kind, scene) => ({ id: String(i).padStart(16, '0'), title: '記事' + i, lesson: '教訓' + i + ' <b>太字ではない</b>', applies_to: 'a', kind, scene, sources: [], related: [] });
   const lessons = [mk(1, 'howto', 'コミットする時'), mk(2, 'howto', 'コミットする時'), mk(3, 'howto', '公開する時'), mk(4, 'howto', '公開する時'), mk(5, 'howto', '公開する時'), mk(6, 'fact', '公開する時'), mk(7, '', '')];
-  const wiki = { lessons, lesson_meta: { [lessons[4].id]: { updated: '2026-10-24T00:00:00Z', helpful: 3, harmful: 0 } }, inbox: [{ kind: 'harmful', lesson_id: lessons[0].id, lesson: '教訓 1', count: 3 }] };
+  const wiki = { lessons, lesson_meta: { [lessons[4].id]: { updated: '2026-10-24T00:00:00Z', helpful: 3, harmful: 0 } }, inbox: [{ kind: 'harmful', lesson_id: lessons[0].id, lesson: '教訓1', count: 3 }] };
   const app = mount(Lessons, { target, props: { wiki } }); flushSync();
   const q = sel => target.querySelector(sel);
   const scenes = [...target.querySelectorAll('[data-scenes] [data-scene]')].map(b => b.dataset.scene);
   const sceneList = scenes.length === 3 && scenes[0] === '公開する時' && scenes[2] === '__none__';
   const items = () => [...target.querySelectorAll('[data-kind="howto"] [data-open]')].map(b => b.textContent.trim());
-  const firstFour = items().length === 4 && items()[0].startsWith('記事 5') && !!q('[data-kind-more="howto"]');
+  const firstFour = items().length === 4 && items()[0].startsWith('記事5') && !!q('[data-kind-more="howto"]');
   q('[data-scene="コミットする時"]').click(); flushSync();
-  const filtered = items().length === 2 && items().every(t => t === '記事 1' || t === '記事 2') && !q('[data-kind="fact"]');
+  const filtered = items().length === 2 && items().every(t => t === '記事1' || t === '記事2') && !q('[data-kind="fact"]');
   q('[data-kind="howto"] [data-open]').click(); flushSync();
   const detail = q('[data-lesson-detail]')?.textContent.includes('<b>太字ではない</b>') && !q('[data-lesson-detail] b');
   q('[data-scene="__none__"]').click(); flushSync();
-  const none = q('[data-kinds]')?.textContent.includes('記事 7') && !q('[data-kind="howto"]');
-  const inbox = q('[data-inbox-item="harmful"]')?.textContent.includes('記事 1') && q('[data-inbox-count]')?.textContent.includes('3');
+  const none = q('[data-kinds]')?.textContent.includes('記事7') && !q('[data-kind="howto"]');
+  const inbox = q('[data-inbox-item="harmful"]')?.textContent.includes('記事1') && q('[data-inbox-count]')?.textContent.includes('3');
   unmount(app);
   // with nothing for the person to look at, there is no inbox box at all
   const empty = mount(Lessons, { target, props: { wiki: { ...wiki, inbox: [] } } }); flushSync();

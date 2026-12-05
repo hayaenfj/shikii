@@ -90,7 +90,7 @@ export async function checkSummary(target) {
   const realFetch = globalThis.fetch; const state = data.state; const saved = { ...ui };
   const summary = { wiki: { withdrawn: 2 }, person: { records: 20, waits: 2, recent_records: 20, recent_waits: 2, by_person: 1, by_result: 13, per_thousand: 100, recent_per_thousand: 100 },
     memory: { delivered: 4, helpful: 1, unused: 2, harmful: 0, unknown: 1, pending: 0, awaiting_feedback: 0, recent_delivered: 4, recent_helpful: 1, corrections: { delivered: 0 } },
-    guards: { total: 3, enabled: 3, stopped: 1, fixed: 1, rituals: { plan: { asked: 5, done: 2, fixed: 1 }, reflect: { asked: 4, done: 4, fixed: 0 }, language: { asked: 4, done: 3, fixed: 1 } }, items: [{ id: 'changelog-pair', kind: 'paired-files', title: '変更履歴は英語と日本語を揃える', enabled: true, last: { pass: false, at: '2026-10-23T00:00:00Z', reason: 'CHANGELOG_ja.md が変わっていない' }, unverified: { at: '2026-10-24T00:00:00Z', reason: 'HEAD at the request was amended' } }] } };
+    guards: { total: 3, enabled: 3, stopped: 1, fixed: 1, rituals: { plan: { asked: 5, done: 2, fixed: 1 }, reflect: { asked: 4, done: 4, fixed: 0 }, language: { asked: 4, done: 3, fixed: 1 } }, items: [{ id: 'changelog-pair', kind: 'paired-files', title: '変更履歴は英語と日本語を揃える', enabled: true, last: { pass: false, at: '2026-10-23T00:00:00Z', reason: 'CHANGELOG_ja.mdが変わっていない' }, unverified: { at: '2026-10-24T00:00:00Z', reason: 'HEAD at the request was amended' } }] } };
   globalThis.fetch = async url => ({ ok: true, json: async () => url === 'v1/status' ? { specs: loadingSpecs(), summary, model: { name: 'TypeSafe Jev', endpoint: 'https://api.typesafe.ai' } } : { items: [] } });
   Object.assign(ui, { page: 'answer', tab: '', done: false, pinned: '' });
   const settle = async () => { await new Promise(resolve => setTimeout(resolve, 0)); flushSync(); };
@@ -99,9 +99,9 @@ export async function checkSummary(target) {
   const quietAnswer = !target.querySelector('#summary') && !target.textContent.includes('TypeSafe Jev') && !target.textContent.includes('学習中');
   target.querySelector('[data-page="ai"]')?.click(); flushSync(); await settle(); await settle();
   const box = target.querySelector('#summary');
-  const body = box?.querySelector('.summary-guards code')?.textContent === 'changelog-pair' && (box.querySelector('[data-guard-unverified]')?.textContent || '').includes('HEAD at the request was amended') && (box?.textContent || '').includes('CHANGELOG_ja.md が変わっていない') && (box?.textContent || '').includes('TypeSafe Jev') && (box.querySelector('[data-rituals]')?.textContent || '').includes('進め方を整理 2 / 5') && (box.querySelector('[data-rituals]')?.textContent || '').includes('最後の返事を人の言葉で書く 3 / 4 回(止められた後に書き直した 1)');
+  const body = box?.querySelector('.summary-guards code')?.textContent === 'changelog-pair' && (box.querySelector('[data-guard-unverified]')?.textContent || '').includes('HEAD at the request was amended') && (box?.textContent || '').includes('CHANGELOG_ja.mdが変わっていない') && (box?.textContent || '').includes('TypeSafe Jev') && (box.querySelector('[data-rituals]')?.textContent || '').includes('進め方を整理2 / 5') && (box.querySelector('[data-rituals]')?.textContent || '').includes('最後の返事を人の言葉で書く3 / 4回(止められた後に書き直した1)');
   const withdrawn = (box?.querySelector('[data-withdrawn-count]')?.textContent || '').includes('2');
-  const specs = target.querySelectorAll('[data-ai-specs] [data-tab]').length === 4 && (target.querySelector('[data-ai-specs]')?.textContent || '').includes('学習中 0 / 50');
+  const specs = target.querySelectorAll('[data-ai-specs] [data-tab]').length === 4 && (target.querySelector('[data-ai-specs]')?.textContent || '').includes('学習中0 / 50');
   unmount(app); globalThis.fetch = realFetch; data.state = state; Object.assign(ui, saved);
   const ok = badge && quietAnswer && body && specs && withdrawn;
   console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (summary of effects: withdrawn articles counted=' + withdrawn + ', total waiting on Answer=' + badge + ', no internal numbers on the Answer screen=' + quietAnswer + ', guards and last results in AI status=' + body + ', progress per question=' + specs + ')');
@@ -140,7 +140,7 @@ export async function checkModelChoice(target) {
 // 0.8.0: a decision a person does not answer (wiki conflict) shows no waiting marker and no answer buttons on the card, and shows a one-line notice. Keys do not press anything either.
 export async function checkMachineOnlySpec(target) {
   const realFetch = globalThis.fetch; const state = data.state; const saved = { ...ui };
-  const specs = loadingSpecs().concat([{ id: 'wiki-conflict', type: 'noul', titles: { ja: 'wiki の矛盾' }, questions: {}, keys: [], min_n: 50, records: 3, labels: 0, unlabeled: 3, waiting_for_person: 0, awaiting_results: 3, person_answers: false, truth_source: 'results' }]);
+  const specs = loadingSpecs().concat([{ id: 'wiki-conflict', type: 'noul', titles: { ja: 'wikiの矛盾' }, questions: {}, keys: [], min_n: 50, records: 3, labels: 0, unlabeled: 3, waiting_for_person: 0, awaiting_results: 3, person_answers: false, truth_source: 'results' }]);
   const item = { trace_id: 'wc1', at: '2026-10-23T00:00:00Z', band: 'discard', top: 'no', p: 0.8, model: 'm', inputs: { lesson: 'a', new_lesson: 'b' }, inputs_hash: 'wc1', raw: { yes: 0.2, no: 0.8 }, stale: false, answerable: true, choices: [{ truth: 'yes', label: 'yes' }, { truth: 'no', label: 'no' }], rung: 'minimal', audit: false };
   globalThis.fetch = async url => ({ ok: true, json: async () => url === 'v1/status' ? { specs } : url.startsWith('v1/queue?spec=wiki-conflict') ? { items: [item] } : { items: [] } });
   Object.assign(ui, { page: 'ai', tab: 'wiki-conflict', done: false, pinned: '' });
@@ -180,7 +180,7 @@ export async function checkLanesForPersonSpec(target) {
   const youCards = target.querySelectorAll('.item').length === 1 && target.querySelectorAll('.item .btns button').length > 0;
   target.querySelector('.answer-tabs [data-lane="results"]')?.click(); flushSync(); await settle();
   // A question a person puts truths on: the "AI decided (no need to answer)" list. It can be read, and corrected if you think it is wrong (the buttons stay)
-  const resultsCards = target.querySelectorAll('.item').length === 1 && target.querySelectorAll('.item .btns button').length > 0 && (target.querySelector('.lane-results')?.textContent || '').includes('AI が自信を持って') && (target.querySelector('.answer-tabs [data-lane="results"]')?.textContent || '').includes('AI が決めた');
+  const resultsCards = target.querySelectorAll('.item').length === 1 && target.querySelectorAll('.item .btns button').length > 0 && (target.querySelector('.lane-results')?.textContent || '').includes('AIが自信を持って') && (target.querySelector('.answer-tabs [data-lane="results"]')?.textContent || '').includes('AIが決めた');
   let clicked = 0;
   for (const b of target.querySelectorAll('.item button')) b.addEventListener('click', () => { clicked++; });
   document.dispatchEvent(new window.KeyboardEvent('keydown', { key: '1', bubbles: true })); flushSync();
@@ -490,7 +490,7 @@ export function checkTurnContext(target) {
   const first = target.querySelector('.text [data-input]');
   const previous = target.querySelector('details.previous-context');
   const before = first?.dataset.input === 'request' && first.textContent.includes('今回の依頼') && first.textContent.includes('今回の新しい依頼') && target.querySelector('.decision-phase')?.textContent.includes('始める前');
-  const folded = !!previous && !previous.open && previous.querySelector('summary')?.textContent.includes('この依頼より前の AI の返答') && previous.textContent.includes('末尾 <img src=x>') && !target.querySelector('img');
+  const folded = !!previous && !previous.open && previous.querySelector('summary')?.textContent.includes('この依頼より前のAIの返答') && previous.textContent.includes('末尾 <img src=x>') && !target.querySelector('img');
   if (previous) previous.open = true;
   const readable = previous?.open && previous.textContent.includes('前の仕事は完了しました。末尾') && !previous.textContent.includes('**'); // remove Markdown marks inside the fold too (re-audit W9)
   // only one font-size class (with text-[13px] and text-[15px] together, 15px wins by generation order: audit A-1)

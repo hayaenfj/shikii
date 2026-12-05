@@ -135,12 +135,12 @@ func TestServeUIIsBeginnerFriendly(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := uiText(t, url)
-	for _, must := range []string{"AI の予想", "AI と同じ", "1〜9", "まだ学習中", "data-page=\"wiki\""} {
+	for _, must := range []string{"AIの予想", "AIと同じ", "1〜9", "まだ学習中", "data-page=\"wiki\""} {
 		if !strings.Contains(body, must) {
 			t.Fatalf("beginner view missing %q", must)
 		}
 	}
-	for _, never := range []string{"'線あり (", "'文言が古い'", "'holdout ' + h", `id="mode"`, "かんたん表示", "shikii.mode", "body.advanced", "AI の仮採点を抜き打ちで確認", "抜き取り", "較正", "答え合わせ", "spot check"} {
+	for _, never := range []string{"'線あり (", "'文言が古い'", "'holdout ' + h", `id="mode"`, "かんたん表示", "shikii.mode", "body.advanced", "AIの仮採点を抜き打ちで確認", "抜き取り", "較正", "答え合わせ", "spot check"} {
 		if strings.Contains(body, never) {
 			t.Fatalf("jargon must not appear in the page: %q", never)
 		}
@@ -170,12 +170,12 @@ func TestServeUIIsBeginnerFriendly(t *testing.T) {
 func TestServeUIHasTabsAndScalesToManyItems(t *testing.T) {
 	url, _, _ := newServeFixture(t, "false", map[string]float64{"change_request": 0.9, "question": 0.1, "other": 0})
 	body := uiText(t, url)
-	for _, must := range []string{`id="tabs"`, `data-page="answer"`, `data-page="wiki"`, `data-page="ai"`, "shikii.page", "shikii.tab", "スキップ(あとで)", "残り ", "ほかに ", "さらに表示", "limit=200", "ArrowRight"} {
+	for _, must := range []string{`id="tabs"`, `data-page="answer"`, `data-page="wiki"`, `data-page="ai"`, "shikii.page", "shikii.tab", "スキップ(あとで)", "残り", "ほかに", "さらに表示", "limit=200", "ArrowRight"} {
 		if !strings.Contains(body, must) {
 			t.Fatalf("scalable view missing %q", must)
 		}
 	}
-	for _, never := range []string{"'1 件ずつ'", "queue-filters", "view-switch", "chips projects", "summary-line"} {
+	for _, never := range []string{"'1件ずつ'", "queue-filters", "view-switch", "chips projects", "summary-line"} {
 		if strings.Contains(body, never) {
 			t.Fatalf("the 0.8 navigation must be gone: %q", never)
 		}

@@ -15,28 +15,28 @@ const specsDir = join(web, '..', 'integrations', 'claude-code', 'specs');
 
 export const glossary = {
   ja: [
-    ['判定', 'AI の見立て / 記録 / 問い'],
+    ['判定', 'AIの見立て / 記録 / 問い'],
     ['答え合わせ', 'あなたの答え / 正解'],
-    ['線', 'AI がひとりで決めてよい境目'],
-    ['帯', 'AI がひとりで進める / あなたに聞く / 止める'],
-    ['閾値', 'AI がひとりで決めてよい境目'],
-    ['しきい値', 'AI がひとりで決めてよい境目'],
+    ['線', 'AIがひとりで決めてよい境目'],
+    ['帯', 'AIがひとりで進める / あなたに聞く / 止める'],
+    ['閾値', 'AIがひとりで決めてよい境目'],
+    ['しきい値', 'AIがひとりで決めてよい境目'],
     ['ターン', '今回'],
     ['人の依頼', 'あなたの依頼'],
-    ['較正', 'AI がひとりで決めてよい境目を決め直すこと'],
+    ['較正', 'AIがひとりで決めてよい境目を決め直すこと'],
     ['抜き打ち', '確かめのため時々出す分'],
     ['抜き取り', '確かめのため時々出す分'],
     ['分けられない', '今の聞き方では見分けられない'],
-    ['仮採点', 'AI の仮の答え'],
+    ['仮採点', 'AIの仮の答え'],
     ['作法', '作業の手順'],
     ['札', 'カード'],
     ['spec', '問い'],
     ['top-1', '一致した割合'],
     ['brier', 'ずれ'],
-    ['act の', 'AI が自分で進めた時の'],
+    ['actの', 'AIが自分で進めた時の'],
     ['confirmed', '確かめ済み'],
-    ['shikii guard', '(コマンドは出さず)AI に頼む'],
-    ['--init', '(コマンドは出さず)AI に頼む'],
+    ['shikii guard', '(コマンドは出さず)AIに頼む'],
+    ['--init', '(コマンドは出さず)AIに頼む'],
     ['(none)', '変更なし'],
   ],
   en: [
@@ -86,7 +86,7 @@ export function offending(lang, src) {
 test('the check catches an old word (a broken dictionary fails)', () => {
   assert.notDeepEqual(offending('ja', "x: '人の確認が必要な判定',"), []);
   assert.notDeepEqual(offending('en', "x: 'a spot check of a decision',"), []);
-  assert.deepEqual(offending('ja', "// 判定 in a comment is fine\nx: 'AI の見立て',"), []);
+  assert.deepEqual(offending('ja', "// 判定in a comment is fine\nx: 'AIの見立て',"), []);
 });
 
 for (const lang of ['ja', 'en']) {
@@ -160,7 +160,7 @@ test('the component check catches words written into markup, attributes and scri
   assert.deepEqual(markupWords('<p>{t(\'k\')} 判定</p>'), ['判定']);
   assert.deepEqual(markupWords('<button title="Skip" class="[&>i]:x">{t(\'k\')}</button>'), ['Skip']);
   assert.deepEqual(markupWords('<input placeholder={t(\'k\')}><span>{"}"} band</span>'), ['band']);
-  assert.deepEqual(scriptJapanese('<script>\n// 判定 in a comment\nconst x = t(\'k\'), y = \'いつも\';\n</script>'), []);
+  assert.deepEqual(scriptJapanese('<script>\n// 判定in a comment\nconst x = t(\'k\'), y = \'いつも\';\n</script>'), []);
   assert.deepEqual(scriptJapanese('<script>const x = \'聞き方\';</script>'), ['聞き方']);
 });
 

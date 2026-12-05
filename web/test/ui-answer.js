@@ -49,7 +49,7 @@ export function checkAnswerMerge(target) {
   const lang = i18n.lang; i18n.lang = 'ja';
   const item = (trace, text, project, waits = true) => ({ trace_id: trace, at: '2026-10-19T00:00:00Z', band: 'ask', top: 'yes', p: 0.6, model: 'm', inputs: { request: text }, inputs_hash: trace, raw: { yes: 0.6, no: 0.4 }, stale: false, answerable: true, waits_for_person: waits, choices: [{ truth: 'yes', label: 'はい' }, { truth: 'no', label: 'いいえ' }], rung: 'minimal', audit: false, project });
   const mk = (id, q, items, person = true) => ({ id, type: 'noul', titles: { ja: '題:' + q }, questions: { ja: q }, keys: [], min_n: 50, records: 3, labels: 0, unlabeled: items.length, waiting_for_person: person ? items.filter(i => i.waits_for_person).length : 0, person_answers: person, queue: { items }, tune: null });
-  const specs = [mk('wiki-conflict', 'AI の問い', [item('w1', 'MACHINE', 'alpha')], false), mk('needs-plan', '始める前に聞くべきだったか', [item('n1', 'NEEDS-1', 'alpha'), item('n0', 'NOT-WAITING', 'alpha', false)]), mk('done-as-asked', '頼まれたことを終えたか', [item('d1', 'DONE-1', 'beta'), item('d2', 'DONE-2', 'beta')])];
+  const specs = [mk('wiki-conflict', 'AIの問い', [item('w1', 'MACHINE', 'alpha')], false), mk('needs-plan', '始める前に聞くべきだったか', [item('n1', 'NEEDS-1', 'alpha'), item('n0', 'NOT-WAITING', 'alpha', false)]), mk('done-as-asked', '頼まれたことを終えたか', [item('d1', 'DONE-1', 'beta'), item('d2', 'DONE-2', 'beta')])];
   ui.pinned = ''; skipped.clear();
   const app = mount(Answer, { target, props: { st: { specs } } });
   flushSync();
@@ -274,7 +274,7 @@ export async function checkAnswerAdvances(target) {
   const app = mount(App, { target }); await settle(); await settle();
   target.querySelector('.item .btns button[data-truth="yes"]')?.click(); await settle(); await settle();
   const next = !!target.querySelector('.item')?.textContent.includes('SECOND') && !target.querySelector('.item')?.textContent.includes('FIRST');
-  const left = target.querySelector('[data-answer-left]')?.textContent === '残り 1 件' && target.querySelector('[data-page="answer"] .badge')?.textContent === '1';
+  const left = target.querySelector('[data-answer-left]')?.textContent === '残り1件' && target.querySelector('[data-page="answer"] .badge')?.textContent === '1';
   unmount(app); globalThis.fetch = realFetch; data.state = state; Object.assign(ui, saved);
   // with 0 waiting, the empty view; if the list is not loaded yet, loading
   let a = mount(Answer, { target, props: { st: { specs: [spec('needs-plan', 0)] } } }); flushSync();

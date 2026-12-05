@@ -2,6 +2,7 @@
 // how the language is chosen (saved value → browser → en), the fallback for missing keys, and the fallback of the spec's display translations (lang → en → raw).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { resolveLang, translate, localized, locales, fallback, personQuestion, personTitle } from '../src/lib/i18n.js';
 
 test('resolveLang: saved → navigator → fallback, unknown languages fall to en', () => {
@@ -149,15 +150,15 @@ test('\u63a8\u8ad6\u306e\u898b\u76f4\u3057\u306e\u984c\u3092\u65e5\u672c\u8a9e\u
 
 test('the stop of past answers names each count by what it counts (unused and helpful are counted apart, not one inside the other)', () => {
   const ja = locales.ja.rejectedAnswersStopped(12, 3);
-  assert.match(ja, /「使わなかった」が 12 回/);
-  assert.match(ja, /「役立った」が 3 回/);
+  assert.match(ja, /「使わなかった」が12回/);
+  assert.match(ja, /「役立った」が3回/);
   assert.ok(!ja.includes('のうち'), ja);
 });
 
 test('the review details say the person checked the undecided ones, and which two AIs disagreed', () => {
   const ja = locales.ja.reviewQualityDetails({ scored: 16, uncertain: 4, uncertain_checked: 2 });
-  assert.match(ja, /あなたが確かめたのは 2 件/);
-  assert.match(ja, /答える AI と作業した AI で答えが分かれた/);
+  assert.match(ja, /あなたが確かめたのは2件/);
+  assert.match(ja, /答えるAIと作業したAIで答えが分かれた/);
 });
 
 test('the topic count reads for any number: the counter after it is one that fits 10 and more', () => {
@@ -165,4 +166,13 @@ test('the topic count reads for any number: the counter after it is one that fit
     const ja = locales.ja.notebookTreeHow(5, 6, 7, g);
     assert.match(ja, new RegExp('\\D' + g + ' ?(個|件)の話題'), ja);
   }
+});
+
+// The Japanese screen text and the Japanese documents follow one rule: no half-width space between Japanese and ASCII letters or digits
+// (an "AI" followed by a particle, a number followed by a counter), as the style guide of the documents says. The check reads the source of the dictionary and skips whole-line comments.
+// Spaces that the page code joins at run time (a label and a percentage in ItemCard.svelte) are not in this file and are not covered.
+test('the Japanese dictionary has no half-width space between Japanese and ASCII letters or digits', () => {
+  const src = readFileSync(new URL('../src/locales/ja.js', import.meta.url), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
+  const found = src.match(/[\u3040-\u30ff\u4e00-\u9fff] +[A-Za-z0-9]|[A-Za-z0-9%] +[\u3040-\u30ff\u4e00-\u9fff]/g) || [];
+  assert.deepEqual(found, []);
 });
