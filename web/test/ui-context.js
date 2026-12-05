@@ -99,7 +99,7 @@ export async function checkSummary(target) {
   const quietAnswer = !target.querySelector('#summary') && !target.textContent.includes('TypeSafe Jev') && !target.textContent.includes('学習中');
   target.querySelector('[data-page="ai"]')?.click(); flushSync(); await settle(); await settle();
   const box = target.querySelector('#summary');
-  const body = box?.querySelector('.summary-guards code')?.textContent === 'changelog-pair' && (box.querySelector('[data-guard-unverified]')?.textContent || '').includes('HEAD at the request was amended') && (box?.textContent || '').includes('CHANGELOG_ja.md が変わっていない') && (box?.textContent || '').includes('TypeSafe Jev') && (box.querySelector('[data-rituals]')?.textContent || '').includes('進め方を整理 2 / 5') && (box.querySelector('[data-rituals]')?.textContent || '').includes('最後の返事を人の言葉で書く 3 / 4 回(止めてから書き直した 1)');
+  const body = box?.querySelector('.summary-guards code')?.textContent === 'changelog-pair' && (box.querySelector('[data-guard-unverified]')?.textContent || '').includes('HEAD at the request was amended') && (box?.textContent || '').includes('CHANGELOG_ja.md が変わっていない') && (box?.textContent || '').includes('TypeSafe Jev') && (box.querySelector('[data-rituals]')?.textContent || '').includes('進め方を整理 2 / 5') && (box.querySelector('[data-rituals]')?.textContent || '').includes('最後の返事を人の言葉で書く 3 / 4 回(止められた後に書き直した 1)');
   const withdrawn = (box?.querySelector('[data-withdrawn-count]')?.textContent || '').includes('2');
   const specs = target.querySelectorAll('[data-ai-specs] [data-tab]').length === 4 && (target.querySelector('[data-ai-specs]')?.textContent || '').includes('学習中 0 / 50');
   unmount(app); globalThis.fetch = realFetch; data.state = state; Object.assign(ui, saved);
@@ -490,7 +490,7 @@ export function checkTurnContext(target) {
   const first = target.querySelector('.text [data-input]');
   const previous = target.querySelector('details.previous-context');
   const before = first?.dataset.input === 'request' && first.textContent.includes('今回の依頼') && first.textContent.includes('今回の新しい依頼') && target.querySelector('.decision-phase')?.textContent.includes('始める前');
-  const folded = !!previous && !previous.open && previous.querySelector('summary')?.textContent.includes('この依頼より前のAIの返答') && previous.textContent.includes('末尾 <img src=x>') && !target.querySelector('img');
+  const folded = !!previous && !previous.open && previous.querySelector('summary')?.textContent.includes('この依頼より前の AI の返答') && previous.textContent.includes('末尾 <img src=x>') && !target.querySelector('img');
   if (previous) previous.open = true;
   const readable = previous?.open && previous.textContent.includes('前の仕事は完了しました。末尾') && !previous.textContent.includes('**'); // remove Markdown marks inside the fold too (re-audit W9)
   // only one font-size class (with text-[13px] and text-[15px] together, 15px wins by generation order: audit A-1)

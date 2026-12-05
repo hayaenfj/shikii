@@ -167,39 +167,39 @@ func lineSummaryFor(agent string, internal bool) string {
 		wordings := slices.Contains(hookSpecs, id) // questions for which the agent is asked for other wordings when no line can be drawn (the 4 hook questions)
 		switch s.Kind {
 		case lineCalibrated:
-			en, ja := "From now on, when the AI is confident enough it goes ahead without asking; the rest still ask, and 1 in 20 of what it decided alone is shown to you to check.", "これからは AI の自信が境目より上なら人に聞かずに進み、それ以外は今までどおり聞きます。AI が自分で進めた物の 20 件に 1 件は、確かめのため画面に出ます。"
+			en, ja := "From now on, when the AI is confident enough it goes ahead without asking; the rest still ask, and 1 in 20 of what it decided alone is shown to you to check.", "これからは、AIの自信が境目より高い時は、人に聞かずに進めます。それ以外は、今までどおり人に聞きます。AIが自分で決めたものは、20件に1件を確かめのため画面に出します。"
 			if machine {
-				en, ja = "Its answers now carry a checked confidence for the agent; nothing is asked of you, and lessons are never replaced silently.", "これからはその答えに、確かめた自信が付いてエージェントへ渡ります。人に聞くことはなく、教訓を黙って置き換えることもありません。"
+				en, ja = "Its answers now carry a checked confidence for the agent; nothing is asked of you, and lessons are never replaced silently.", "これからは、この問いの答えに確かめた自信を付けて、エージェントに伝えます。人に聞くことはありません。教訓を黙って置き換えることもありません。"
 			}
 			if byResults {
-				en, ja = "From now on, when the AI is confident enough it goes ahead; the rest wait for results to supply the truth instead of asking you, and 1 in 20 of what it decided alone is shown to you to check.", "これからは AI の自信が境目より上なら進み、それ以外は迷っても人に聞かず、結果から正解が付くのを待ちます。AI が自分で進めた物の 20 件に 1 件は、確かめのため画面に出ます。"
+				en, ja = "From now on, when the AI is confident enough it goes ahead; the rest wait for results to supply the truth instead of asking you, and 1 in 20 of what it decided alone is shown to you to check.", "これからは、AIの自信が境目より高い時は進めます。それ以外は、迷っても人に聞かず、結果から正解が付くのを待ちます。AIが自分で決めたものは、20件に1件を確かめのため画面に出します。"
 			}
 			lines = append(lines, bi(
 				fmt.Sprintf("shikii: a line was drawn for %q (%d truths). %s %s", enName, s.N, en, projectPageURL(agent)),
-				fmt.Sprintf("shikii: 問い「%s」で、AI がひとりで決めてよい境目が決まりました(正解 %d 件)。%s %s", name, s.N, ja, pageRef(filepath.Dir(agent))), loc))
+				fmt.Sprintf("shikii: 問い「%s」で、AIがひとりで決めてよい境目が決まりました(正解%d件)。%s %s", name, s.N, ja, pageRef(filepath.Dir(agent))), loc))
 		case lineOneAnswer:
-			en, ja := "It keeps asking until the other answer appears.", "もう片方の答えが付くまで、今までどおり聞きます。"
+			en, ja := "It keeps asking until the other answer appears.", "もう片方の答えが付くまで、今までどおり人に聞きます。"
 			if machine {
-				en, ja = "The AI keeps answering it without a line; nothing is asked of you.", "境目が無いまま AI が答え続けます。人に聞くことはありません。"
+				en, ja = "The AI keeps answering it without a line; nothing is asked of you.", "境目が無いまま、AIが答え続けます。人に聞くことはありません。"
 			}
 			if byResults {
-				en, ja = "It waits for results to supply the other answer; nothing is asked of you.", "もう片方の答えが結果から付くのを待ちます。人に聞くことはありません。"
+				en, ja = "It waits for results to supply the other answer; nothing is asked of you.", "結果からもう片方の答えが付くのを待ちます。人に聞くことはありません。"
 			}
 			lines = append(lines, bi(
 				fmt.Sprintf("shikii: %q has %d truths but only one answer so far (%s), so no line can be drawn yet. %s", enName, s.N, enCounts(sp, s.Truths), en),
-				fmt.Sprintf("shikii: 問い「%s」は正解が %d 件たまりましたが、答えが片方だけ(%s)なので、AI がひとりで決めてよい境目をまだ決められません。%s", name, s.N, jaCounts(sp, s.Truths), ja), loc))
+				fmt.Sprintf("shikii: 問い「%s」の正解が%d件たまりました。ただし、答えが片方だけ(%s)なので、AIがひとりで決めてよい境目はまだ決められません。%s", name, s.N, jaCounts(sp, s.Truths), ja), loc))
 		case lineStopped:
 			lines = append(lines, bi(
 				fmt.Sprintf("shikii: %q could not tell the answers apart well enough with this wording and model (checked on %d truths), so it is stopped: the AI is asked it on 1 request in %d only. Nothing for you to do; a new wording, or another model answering one of those requests, tries it again.", enName, s.N, stoppedEvery),
-				fmt.Sprintf("shikii: 問い「%s」は、今の聞き方とモデルでは答えを見分ける力が足りなかった(正解 %d 件で確かめた)ので止めました。これからは依頼の %d 回に 1 回だけ AI に聞きます。あなたがすることはありません。聞き方が変わるか、その 1 回に別のモデルが答えると、また試します。", name, s.N, stoppedEvery), loc))
+				fmt.Sprintf("shikii: 問い「%s」を止めました。今の聞き方とモデルでは、答えを十分に見分けられなかったためです(正解%d件で確かめました)。これからは、依頼%d回に1回だけAIに聞きます。あなたがすることはありません。聞き方が変わった時か、その1回に別のモデルが答えた時に、もう一度試します。", name, s.N, stoppedEvery), loc))
 		case lineNotSeparable:
-			en, ja := fmt.Sprintf("It is tried again when %d more truths arrive.", hookRecalibrateEvery), fmt.Sprintf("正解が %d 件増えたら、もう一度試します。", hookRecalibrateEvery)
+			en, ja := fmt.Sprintf("It is tried again when %d more truths arrive.", hookRecalibrateEvery), fmt.Sprintf("正解があと%d件増えたら、もう一度試します。", hookRecalibrateEvery)
 			if wordings {
-				en, ja = "The agent is asked for other wordings, which are scored on the same truths; it is also tried again as truths grow.", "エージェントに別の聞き方の候補を頼み、同じ正解で採点します。正解が増えた時にももう一度試します。"
+				en, ja = "The agent is asked for other wordings, which are scored on the same truths; it is also tried again as truths grow.", "エージェントに別の聞き方の候補を出してもらい、同じ正解で採点します。正解が増えた時にも、もう一度試します。"
 			}
 			lines = append(lines, bi(
 				fmt.Sprintf("shikii: %q has %d truths, but the answers could not be separated with this wording and model, so no line was drawn. %s", enName, s.N, en),
-				fmt.Sprintf("shikii: 問い「%s」は正解が %d 件たまりましたが、今の聞き方では答えを見分けられず、AI がひとりで決めてよい境目を決められませんでした。%s", name, s.N, ja), loc))
+				fmt.Sprintf("shikii: 問い「%s」の正解が%d件たまりました。ただし、今の聞き方とモデルでは答えを見分けられず、AIがひとりで決めてよい境目を決められませんでした。%s", name, s.N, ja), loc))
 		}
 	}
 	return strings.Join(lines, "\n")
@@ -239,7 +239,7 @@ func jaCounts(sp *spec.Spec, truths map[string]int) string {
 		if name == "" {
 			name = k
 		}
-		parts = append(parts, fmt.Sprintf("%s %d 件", name, truths[k]))
+		parts = append(parts, fmt.Sprintf("%s %d件", name, truths[k]))
 	}
 	return strings.Join(parts, "・")
 }

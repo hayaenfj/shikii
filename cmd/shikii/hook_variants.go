@@ -237,15 +237,15 @@ func wordingSummary(agent string) string {
 		case res.AutoAdopted && res.Adopted:
 			state = "adopted"
 			en = fmt.Sprintf("shikii: the wording of %q was changed: the agent checked it asks the same thing, and it matched more of the truths so far. If the meaning changed, undo it on the page: %s", enTitle, url) + both
-			ja = fmt.Sprintf("shikii: 問い「%s」の聞き方を変えました(AI が意味は同じと確かめ、正解 %d 件で今より当たりました)。今まで: %s → これから: %s。意味が違っていたら画面で元に戻せます: %s", title, res.Truths, check.CurrentText, check.Candidate, pageRef(filepath.Dir(agent)))
+			ja = fmt.Sprintf("shikii: 問い「%s」の聞き方を変えました。AIが意味は同じだと確かめ、正解%d件で今までより多く当たったためです。今まで: %s → これから: %s。意味が変わっていたら、画面で元に戻せます: %s", title, res.Truths, check.CurrentText, check.Candidate, pageRef(filepath.Dir(agent)))
 		case check.Verdict == "unsure" && res.Adoptable && !res.Adopted:
 			state = "unsure"
 			en = fmt.Sprintf("shikii: a new wording for %q matched more of the truths so far, but the agent could not decide whether it asks the same thing (its view of the difference: %s). Please check it on the page: %s", enTitle, check.Difference, url) + both
-			ja = fmt.Sprintf("shikii: 問い「%s」の聞き方の候補は今より当たりましたが、意味が同じか AI が決めきれません(違いの見立て: %s)。今の聞き方: %s / 候補: %s。画面で意味が同じかを選んでください: %s", title, check.Difference, check.CurrentText, check.Candidate, pageRef(filepath.Dir(agent)))
+			ja = fmt.Sprintf("shikii: 問い「%s」の新しい聞き方の候補が、今までより多く当たりました。ただし、意味が同じかどうかをAIが決めきれません(違いの見立て: %s)。今の聞き方: %s / 候補: %s。意味が同じかどうかを、画面で選んでください: %s", title, check.Difference, check.CurrentText, check.Candidate, pageRef(filepath.Dir(agent)))
 		case check.Verdict == "same" && res.Adoptable && !res.Adopted && res.AdoptError != "":
 			state = "failed"
 			en = fmt.Sprintf("shikii: the agent found that a new wording for %q asks the same thing, but it could not be adopted (%s). The current wording stays; it is tried again as truths grow", enTitle, res.AdoptError) + onlyNew
-			ja = fmt.Sprintf("shikii: 問い「%s」の聞き方の候補は AI が意味は同じと確かめましたが、採用できませんでした(%s)。今の聞き方のままで、正解が増えた時にもう一度試します", title, res.AdoptError)
+			ja = fmt.Sprintf("shikii: 問い「%s」の新しい聞き方の候補は、意味が同じだとAIが確かめましたが、採用できませんでした(%s)。今の聞き方を続け、正解が増えた時にもう一度試します。", title, res.AdoptError)
 		default:
 			continue
 		}

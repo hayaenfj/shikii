@@ -190,14 +190,14 @@ func evalGuard(g guard, in guardInput) guardResult {
 			switch {
 			case a && !b:
 				missing = append(missing, p[0]+" changed but "+p[1]+" did not")
-				missingJA = append(missingJA, p[0]+" が変わったのに "+p[1]+" が変わっていない")
+				missingJA = append(missingJA, p[0]+" は変わりましたが、"+p[1]+" は変わっていません")
 			case b && !a:
 				missing = append(missing, p[1]+" changed but "+p[0]+" did not")
-				missingJA = append(missingJA, p[1]+" が変わったのに "+p[0]+" が変わっていない")
+				missingJA = append(missingJA, p[1]+" は変わりましたが、"+p[0]+" は変わっていません")
 			}
 		}
 		if len(missing) > 0 {
-			r.Pass, r.Reason, r.ReasonJA = false, strings.Join(missing, "; "), strings.Join(missingJA, "; ")
+			r.Pass, r.Reason, r.ReasonJA = false, strings.Join(missing, "; "), strings.Join(missingJA, "。")
 		}
 	case guardKindForbiddenWords:
 		var hits, hitsJA []string
@@ -220,16 +220,16 @@ func evalGuard(g guard, in guardInput) guardResult {
 		if len(hits) > 0 {
 			if len(hits) > 5 {
 				hits = append(hits[:5], fmt.Sprintf("... and %d more", len(hits)-5))
-				hitsJA = append(hitsJA[:5], fmt.Sprintf("… ほか %d 件", len(hitsJA)-5))
+				hitsJA = append(hitsJA[:5], fmt.Sprintf("…ほか%d件", len(hitsJA)-5))
 			}
-			r.Pass, r.Reason, r.ReasonJA = false, "added lines contain a word not to use: "+strings.Join(hits, ", "), "足した行に使わない語がある: "+strings.Join(hitsJA, ", ")
+			r.Pass, r.Reason, r.ReasonJA = false, "added lines contain a word not to use: "+strings.Join(hits, ", "), "足した行に、使わない語があります: "+strings.Join(hitsJA, ", ")
 		}
 	case guardKindCommitBody:
 		if !in.CommitsKnown {
 			if in.CommitsUnreadable { // not a pass: the record says the check could not be verified (it still stops nothing)
 				r.Unverified = true
 				r.Reason = "this turn's commits could not be read, so their bodies were not checked: the HEAD kept at the request is no longer an ancestor of the current HEAD (a commit was amended or rebased, or another branch was checked out)"
-				r.ReasonJA = "\u3053\u306e\u30bf\u30fc\u30f3\u306e\u30b3\u30df\u30c3\u30c8\u3092\u8aad\u3081\u305a\u3001\u672c\u6587\u3092\u78ba\u304b\u3081\u3089\u308c\u306a\u304b\u3063\u305f: \u4f9d\u983c\u306e\u6642\u306e HEAD \u304c\u4eca\u306e HEAD \u306e\u7956\u5148\u3067\u306a\u3044(\u30b3\u30df\u30c3\u30c8\u306e amend\u30fbrebase \u304b\u3001\u5225\u306e\u30d6\u30e9\u30f3\u30c1\u3078\u306e\u5207\u308a\u66ff\u3048)"
+				r.ReasonJA = "\u4eca\u56de\u306e\u4f9d\u983c\u3067\u4f5c\u3063\u305f\u30b3\u30df\u30c3\u30c8\u3092\u8aad\u3081\u305a\u3001\u672c\u6587\u3092\u78ba\u304b\u3081\u3089\u308c\u307e\u305b\u3093\u3067\u3057\u305f\u3002\u4f9d\u983c\u3092\u53d7\u3051\u305f\u6642\u306eHEAD\u304c\u3001\u4eca\u306eHEAD\u306e\u7956\u5148\u3067\u306f\u306a\u304f\u306a\u3063\u3066\u3044\u307e\u3059(\u30b3\u30df\u30c3\u30c8\u306eamend\u30fbrebase\u304b\u3001\u5225\u306e\u30d6\u30e9\u30f3\u30c1\u3078\u306e\u5207\u308a\u66ff\u3048\u3067\u8d77\u304d\u307e\u3059)"
 			}
 			return r
 		}
@@ -249,7 +249,7 @@ func evalGuard(g guard, in guardInput) guardResult {
 			}
 			if len(lack) > 0 {
 				bad = append(bad, "the body of commit \""+cut(subject, 60)+"\" lacks "+strings.Join(lack, ", "))
-				badJA = append(badJA, "コミット「"+cut(subjectJA, 60)+"」の本文に "+strings.Join(lackJA, "・")+" が無い")
+				badJA = append(badJA, "コミット「"+cut(subjectJA, 60)+"」の本文に、"+strings.Join(lackJA, "・")+"がありません")
 			}
 		}
 		if len(bad) > 0 {
@@ -273,7 +273,7 @@ func evalGuard(g guard, in guardInput) guardResult {
 			}
 		}
 		if len(hits) > 0 {
-			r.Pass, r.Reason, r.ReasonJA = false, "the command about to run matches a pattern not to run: "+strings.Join(hits, ", "), "\u6d41\u305d\u3046\u3068\u3057\u3066\u3044\u308b\u30b3\u30de\u30f3\u30c9\u304c\u3001\u6d41\u3055\u306a\u3044\u5f62\u306b\u5f53\u305f\u308b: "+strings.Join(hitsJA, ", ")
+			r.Pass, r.Reason, r.ReasonJA = false, "the command about to run matches a pattern not to run: "+strings.Join(hits, ", "), "\u5b9f\u884c\u3057\u3088\u3046\u3068\u3057\u305f\u30b3\u30de\u30f3\u30c9\u304c\u3001\u5b9f\u884c\u3057\u3066\u306f\u3044\u3051\u306a\u3044\u5f62\u306b\u5f53\u305f\u308a\u307e\u3059: "+strings.Join(hitsJA, ", ")
 		}
 	}
 	return r

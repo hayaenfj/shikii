@@ -146,3 +146,23 @@ test('\u63a8\u8ad6\u306e\u898b\u76f4\u3057\u306e\u984c\u3092\u65e5\u672c\u8a9e\u
   assert.doesNotMatch(title, /English fallback title/);
   assert.equal(locales.ja.guardTitle('custom-guard', '\u65e2\u5b58\u306e\u984c'), '\u65e2\u5b58\u306e\u984c');
 });
+
+test('the stop of past answers names each count by what it counts (unused and helpful are counted apart, not one inside the other)', () => {
+  const ja = locales.ja.rejectedAnswersStopped(12, 3);
+  assert.match(ja, /「使わなかった」が 12 回/);
+  assert.match(ja, /「役立った」が 3 回/);
+  assert.ok(!ja.includes('のうち'), ja);
+});
+
+test('the review details say the person checked the undecided ones, and which two AIs disagreed', () => {
+  const ja = locales.ja.reviewQualityDetails({ scored: 16, uncertain: 4, uncertain_checked: 2 });
+  assert.match(ja, /あなたが確かめたのは 2 件/);
+  assert.match(ja, /答える AI と作業した AI で答えが分かれた/);
+});
+
+test('the topic count reads for any number: the counter after it is one that fits 10 and more', () => {
+  for (const g of [1, 10, 12]) {
+    const ja = locales.ja.notebookTreeHow(5, 6, 7, g);
+    assert.match(ja, new RegExp('\\D' + g + ' ?(個|件)の話題'), ja);
+  }
+});

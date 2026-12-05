@@ -64,7 +64,7 @@ export default {
   rejectedAnswersRestore: 'Undo',
   rejectedAnswersRestored: 'Undone: this answer is shown to the AI again (once quoting past answers is not stopped)',
   rejectedAnswersStopRestored: 'Undone: past answers are shown to the AI again',
-  rejectedAnswersStopped: (unused, helpful) => 'Showing your past answers before requests is stopped in this project: ' + unused + ' were looked at and ' + helpful + ' helped.',
+  rejectedAnswersStopped: (unused, helpful) => 'Showing your past answers before requests is stopped in this project. In the AI\'s reviews of the answers it was shown, they were rated "unused" ' + unused + ' times and "helpful" ' + helpful + ' times.',
   rejectedAnswersUnused: n => 'Not used ' + n + ' times',
   memoryEffectHow: n => 'Up to the last ' + n + ' deliveries, a first look from decisions and observed results. Ones not looked at yet stay visible.',
   memoryEffectCount: (key, n) => ({ delivered: 'Delivered', helpful: 'Helpful', unused: 'Unused', harmful: 'Harmful', unknown: 'Unknown', pending: 'Not looked at yet' }[key] || key) + ': ' + n,

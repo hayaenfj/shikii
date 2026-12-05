@@ -61,7 +61,7 @@ func guardToolCall(root string, in *hookInput, snapshot *hookSession) (hookOut, 
 	b.WriteString("Removing a check itself is the person's decision: shikii guard disable <id>")
 	return hookOut{Deny: true, Reason: b.String(), System: bi(
 		"shikii: the check that stops ("+strings.Join(ids, ", ")+") refused a command before it ran, so the agent was told to run a corrected one",
-		"shikii: \u6b62\u3081\u308b\u691c\u67fb("+strings.Join(ids, ", ")+")\u304c\u6d41\u3059\u524d\u306e\u30b3\u30de\u30f3\u30c9\u3092\u6b62\u3081\u305f\u306e\u3067\u3001\u76f4\u3057\u305f\u30b3\u30de\u30f3\u30c9\u3092\u6d41\u3059\u3088\u3046\u4f1d\u3048\u307e\u3057\u305f", loc)}, nil
+		"shikii: \u6b62\u3081\u308b\u691c\u67fb("+strings.Join(ids, ", ")+")\u304c\u3001\u5b9f\u884c\u3059\u308b\u524d\u306e\u30b3\u30de\u30f3\u30c9\u3092\u6b62\u3081\u307e\u3057\u305f\u3002\u76f4\u3057\u305f\u30b3\u30de\u30f3\u30c9\u3092\u5b9f\u884c\u3059\u308b\u3088\u3046\u3001\u30a8\u30fc\u30b8\u30a7\u30f3\u30c8\u306b\u4f1d\u3048\u307e\u3057\u305f\u3002", loc)}, nil
 }
 
 // turnStoppedGuards returns the guards that already stopped this turn: stop are the ones that stopped an earlier Stop (a failure

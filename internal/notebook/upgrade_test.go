@@ -155,7 +155,7 @@ func TestUpgradeCompletionMessageIsJapanese(t *testing.T) {
 	if got := upgradeCompletionMessage(MemoryUpgrade{Reviewed: 2}); got != "\u8a18\u61b6\u306e\u66f4\u65b0\u304c\u5b8c\u4e86\u3057\u307e\u3057\u305f\u3002" {
 		t.Fatal("completion without deleted targets must be Japanese:", got)
 	}
-	if got := upgradeCompletionMessage(MemoryUpgrade{Withdrawn: 1, Reviewed: 2}); got != "\u8a18\u61b6\u306e\u66f4\u65b0\u304c\u5b8c\u4e86\u3057\u307e\u3057\u305f\u3002\u524a\u9664\u5bfe\u8c61\u3092\u9664\u5916: 1 \u4ef6\u3001\u898b\u76f4\u3057: 2 \u4ef6\u3002" {
+	if got := upgradeCompletionMessage(MemoryUpgrade{Withdrawn: 1, Reviewed: 2}); got != "\u8a18\u61b6\u306e\u66f4\u65b0\u304c\u5b8c\u4e86\u3057\u307e\u3057\u305f\u3002\u524a\u9664\u306e\u5bfe\u8c61\u306b\u306a\u3063\u305f1\u4ef6\u3092\u9664\u304d\u30012\u4ef6\u3092\u898b\u76f4\u3057\u307e\u3057\u305f\u3002" {
 		t.Fatal("completion with deleted targets must be Japanese:", got)
 	}
 }

@@ -73,7 +73,7 @@
 2 skills/shikii/references/recording.md
 1 skills/shikii/references/tidy.md
 30 web/scripts/test-glossary.mjs
-6 web/scripts/test-i18n.mjs
+12 web/scripts/test-i18n.mjs
 1 web/src/components/ItemCard.svelte
 2 web/src/components/Lessons.svelte
 1 wiki/patterns/noul-define-yes-before-contrast.md
@@ -88,7 +88,7 @@
 1 wiki/specs/prompt-intent.md
 1 wiki/types/choice.md
 4 cmd/shikii/guard.go
-12 cmd/shikii/guard_evaluate.go
+13 cmd/shikii/guard_evaluate.go
 1 cmd/shikii/hook_decision.go
 58 cmd/shikii/hook_delivery_cases_test.go
 2 cmd/shikii/hook_events.go

@@ -285,5 +285,5 @@ func stopSummary(agent string, sess *hookSession) string {
 func waitingNotice(n int, page string, l hookLoc) string {
 	return bi(
 		fmt.Sprintf("shikii: %d of this session's decisions wait for your answer: %s", n, page),
-		fmt.Sprintf("shikii: このセッションで、あなたの答えを待っている物が %d 件あります: %s", n, page), l)
+		fmt.Sprintf("shikii: このセッションには、あなたの答えを待っている判断が%d件あります: %s", n, page), l)
 }

@@ -1154,7 +1154,7 @@ func TestAuditTranslationGuardStopLineInJapanese(t *testing.T) {
 	if !strings.Contains(sys, "(no-foo)") || !strings.Contains(sys, "failed, so the agent was told to fix it") {
 		t.Errorf("the terminal line names the guard in English: %q", sys)
 	}
-	if !strings.Contains(sys, "\u6b62\u3081\u308b\u691c\u67fb(no-foo)\u306b\u5f15\u3063\u304b\u304b\u3063\u305f") {
+	if !strings.Contains(sys, "\u6b62\u3081\u308b\u691c\u67fb(no-foo)\u306b\u5f15\u3063\u304b\u304b\u308a\u307e\u3057\u305f") {
 		t.Errorf("with the Japanese setting the terminal line carries the Japanese with the guard id: %q", sys)
 	}
 	recs := guardRecordsFor(root, "no-foo")

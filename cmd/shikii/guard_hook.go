@@ -439,5 +439,5 @@ func guardStop(root string, in *hookInput, base guardBaseline, before string, ch
 	}
 	return hookOut{Block: true, Reason: b.String(), System: bi(
 		"shikii: the check that stops the turn ("+strings.Join(ids, ", ")+") failed, so the agent was told to fix it before finishing",
-		"shikii: 止める検査("+strings.Join(ids, ", ")+")に引っかかったので、直してから終えるよう伝えました", loc)}, nil
+		"shikii: 止める検査("+strings.Join(ids, ", ")+")に引っかかりました。直してから終えるよう、エージェントに伝えました。", loc)}, nil
 }

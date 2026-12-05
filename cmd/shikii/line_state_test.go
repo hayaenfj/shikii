@@ -430,7 +430,7 @@ func TestLineNoticeOutcomeCalibratedAndJapanese(t *testing.T) {
 		add(id, "yes", sp.Eval.MinN)
 	}
 	one := testLineSummaries(root)
-	if l := pick(one, "changes-in-scope"); !strings.Contains(l, "答えが片方だけ") || !strings.Contains(l, "人に聞くことはありません") || strings.Contains(l, "今までどおり聞きます") {
+	if l := pick(one, "changes-in-scope"); !strings.Contains(l, "答えが片方だけ") || !strings.Contains(l, "人に聞くことはありません") || strings.Contains(l, "今までどおり人に聞きます") {
 		t.Fatalf("a results question says it waits for results in Japanese too: %q", l)
 	}
 	// needs-plan is a choice now: one kind of answer does not stop a line from being drawn (the state is ready, not one answer, audit 0.8.3 L2),
@@ -444,13 +444,13 @@ func TestLineNoticeOutcomeCalibratedAndJapanese(t *testing.T) {
 	drawn := testLineSummaries(root)
 	scope := pick(drawn, "changes-in-scope")
 	if !strings.Contains(scope, `a line was drawn for "Were the changed files all needed?"`) || !strings.Contains(scope, "nothing is asked of you") || strings.Contains(scope, "the rest still ask") ||
-		!strings.Contains(scope, "境目が決まりました") || !strings.Contains(scope, "人に聞くことはなく") || strings.Contains(scope, "今までどおり聞きます") {
+		!strings.Contains(scope, "境目が決まりました") || !strings.Contains(scope, "人に聞くことはありません") || strings.Contains(scope, "今までどおり人に聞きます") {
 		t.Fatalf("when a line is drawn for a results question, it says the rest wait for results too instead of asking people (English and Japanese): %q", scope)
 	}
-	if l := pick(drawn, "wiki-place"); !strings.Contains(l, "人に聞くことはなく") || strings.Contains(l, "確かめのため画面に出ます") {
+	if l := pick(drawn, "wiki-place"); !strings.Contains(l, "人に聞くことはありません") || strings.Contains(l, "確かめのため画面に出します") {
 		t.Fatalf("a wiki question does not ask people and does not mention spot checks: %q", l)
 	}
-	if l := pick(drawn, "needs-plan"); !strings.Contains(l, "人に聞くことはなく") || strings.Contains(l, "確かめのため画面に出ます") {
+	if l := pick(drawn, "needs-plan"); !strings.Contains(l, "人に聞くことはありません") || strings.Contains(l, "確かめのため画面に出します") {
 		t.Fatalf("a question people answer says the rest are asked and spot checks appear: %q", l)
 	}
 }
@@ -458,10 +458,10 @@ func TestLineNoticeOutcomeCalibratedAndJapanese(t *testing.T) {
 // jaCounts uses the page's answer names
 func TestAuditProbeJaCounts(t *testing.T) {
 	sp := &spec.Spec{Display: map[string]spec.Display{"ja": {Options: map[string]string{"edit": "変更"}}}}
-	if got := jaCounts(sp, map[string]int{"edit": 2}); got != "変更 2 件" {
+	if got := jaCounts(sp, map[string]int{"edit": 2}); got != "変更 2件" {
 		t.Fatalf("display.ja.options name: %q", got)
 	}
-	if got := jaCounts(&spec.Spec{}, map[string]int{"no": 10, "yes": 1}); got != "いいえ 10 件・はい 1 件" {
+	if got := jaCounts(&spec.Spec{}, map[string]int{"no": 10, "yes": 1}); got != "いいえ 10件・はい 1件" {
 		t.Fatalf("yes/no in plain Japanese: %q", got)
 	}
 }
