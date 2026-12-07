@@ -28,7 +28,9 @@ checklist to read in full on every request.
    provisional reviews and memory. A lesson delivered during this request (with
    it, or right before a command or a file) is assessed in that record by its key:
    `memory:[{ref:"lesson:<id>:<revision>",result,decision,evidence}]`, result
-   helpful, unused, harmful or unknown, decision and evidence text. A reply with `lessons_to_assess` asks for
+   helpful, unused, harmful or unknown, decision and evidence text. A lesson that carries a person's correction also takes
+   `correction_result` (followed, repeated, not_applicable or unknown); the hook's notice and `lessons_to_assess` name it for such
+   a lesson. A reply with `lessons_to_assess` asks for
    another record with them. A key of a lesson that an earlier request of this session was given and already assessed is not
    saved again: `saved[].warnings` says so, `complete` stays true and nothing is sent again. Include maintenance only for pages this call
    does not edit. For edited pages, read the saved `procedure_reviews[].article`

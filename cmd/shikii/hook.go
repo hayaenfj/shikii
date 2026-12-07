@@ -210,6 +210,8 @@ type hookSession struct {
 	// quoted is the keys of the quotes the last delivery made to the session's own agent (not saved: set by deliverQuotes, read by the
 	// hook right after it delivers the quotes of a request, to name them in its notice)
 	quoted []string
+	// quotedCorrections is the keys among quoted whose quote carries a person's correction (set with quoted)
+	quotedCorrections []string
 
 	MemoryUpgrade string                        `json:"memory_upgrade,omitempty"`
 	KnowledgeSeen []notebook.CollectiveBaseline `json:"knowledge_seen,omitempty"`

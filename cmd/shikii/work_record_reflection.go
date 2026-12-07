@@ -196,6 +196,7 @@ const unknownMaintenanceRef = "unknown prepared maintenance reference: use the m
 type turnLesson struct {
 	delivery, key string
 	assessed      bool
+	correction    bool // the quote carries a person's correction: its assessment also takes correction_result
 }
 
 // workLessonsToAssess names, in a record's reply, the lessons delivered during its request that are not assessed yet.
@@ -235,7 +236,7 @@ func turnLessons(root, scope string, w *workState, token workToken) ([]turnLesso
 	for i := len(report.All) - 1; i >= 0; i-- { // the report lists the newest delivery first
 		o := report.All[i]
 		if o.Agent == "" && (o.SourceID == token.Turn || o.Parent == token.Turn && o.Tool != "") {
-			out = append(out, turnLesson{delivery: o.SourceID, key: o.Quote.Key, assessed: o.Assessment != nil})
+			out = append(out, turnLesson{delivery: o.SourceID, key: o.Quote.Key, assessed: o.Assessment != nil, correction: o.Quote.Correction != nil})
 		}
 	}
 	return out, nil
@@ -330,15 +331,20 @@ func lessonsLeft(root, scope string, w *workState, token workToken, result *work
 		hookLog("work record: lessons of the request: " + err.Error())
 		return
 	}
-	refs, seen := []string{}, map[string]bool{}
+	refs, seen, corrected := []string{}, map[string]bool{}, false
 	for _, l := range own {
 		if !l.assessed && !seen[l.key] && len(refs) < lessonsToAssessMax {
 			seen[l.key] = true
 			refs = append(refs, l.key)
+			corrected = corrected || l.correction
 		}
 	}
 	if len(refs) > 0 {
-		result.LessonsToAssess = &workLessonsToAssess{Refs: refs, How: lessonsToAssessHow}
+		how := lessonsToAssessHow
+		if corrected { // a lesson that carries a correction is among the keys listed: say what its entry also takes
+			how += correctionResultSentence
+		}
+		result.LessonsToAssess = &workLessonsToAssess{Refs: refs, How: how}
 	}
 }
 
