@@ -185,8 +185,10 @@ func evalGuard(g guard, in guardInput) guardResult {
 			return r
 		}
 		var missing, missingJA []string
+		touched := false // a file of some pair changed: the check had something to look at
 		for _, p := range g.Pairs {
 			a, b := anyMatch(p[0], in.Changed), anyMatch(p[1], in.Changed)
+			touched = touched || a || b
 			switch {
 			case a && !b:
 				missing = append(missing, p[0]+" changed but "+p[1]+" did not")
@@ -196,6 +198,7 @@ func evalGuard(g guard, in guardInput) guardResult {
 				missingJA = append(missingJA, p[1]+" は変わりましたが、"+p[0]+" は変わっていません")
 			}
 		}
+		r.Checked = checkedOf(touched)
 		if len(missing) > 0 {
 			r.Pass, r.Reason, r.ReasonJA = false, strings.Join(missing, "; "), strings.Join(missingJA, "。")
 		}
@@ -206,16 +209,26 @@ func evalGuard(g guard, in guardInput) guardResult {
 			paths = append(paths, p)
 		}
 		sort.Strings(paths)
+		lines := 0 // added lines in the files this check reads
 		for _, p := range paths {
 			if guardExcepts(g, p) {
 				continue
 			}
+			lines += len(in.Added[p])
 			for _, line := range in.Added[p] {
 				for _, w := range forbiddenWordsIn(g, line) {
 					hits = append(hits, p+": \""+w+"\"")
 					hitsJA = append(hitsJA, p+": 「"+w+"」")
 				}
 			}
+		}
+		// Added lines to read: it had something to look at. None: it only says "nothing to look at" when the turn was observed, that is,
+		// the changed files are known and none of them that this check reads went unread (Unread); otherwise it does not tell
+		switch {
+		case lines > 0:
+			r.Checked = checkedOf(true)
+		case in.Known && !guardReadsAny(g, in.Unread):
+			r.Checked = checkedOf(false)
 		}
 		if len(hits) > 0 {
 			if len(hits) > 5 {
@@ -233,6 +246,7 @@ func evalGuard(g guard, in guardInput) guardResult {
 			}
 			return r
 		}
+		r.Checked = checkedOf(len(in.Commits) > 0)
 		var bad, badJA []string
 		for _, m := range in.Commits {
 			subject, body, _ := strings.Cut(strings.TrimSpace(m), "\n")
@@ -277,6 +291,19 @@ func evalGuard(g guard, in guardInput) guardResult {
 		}
 	}
 	return r
+}
+
+// checkedOf is the Checked of a result that observed the turn.
+func checkedOf(b bool) *bool { return &b }
+
+// guardReadsAny reports whether forbidden-words reads at least one of the paths (one that matches no except).
+func guardReadsAny(g guard, paths []string) bool {
+	for _, p := range paths {
+		if !guardExcepts(g, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // guardExcepts reports whether forbidden-words does not check p (it matches one of except).

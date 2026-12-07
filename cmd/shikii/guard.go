@@ -73,6 +73,11 @@ type guardInput struct {
 	// Commands are the commands about to run (PreToolUse Bash, 0.11); the turn's commands are not observed at Stop, so CommandsKnown is false there
 	Commands      []string
 	CommandsKnown bool
+	// Unread are the changed files whose added lines could not be observed: a file that could not be read (too large, not a regular
+	// file), a binary file, a file past guardFilesMax, and every changed file when the repository could not be opened. Added is empty for
+	// them only because nothing was observed, so a check that counts "nothing to check" (Checked) must not read that as an empty turn.
+	// A file that was deleted is not here: it was observed, and it adds no line.
+	Unread []string
 }
 
 type guardResult struct {
@@ -83,6 +88,10 @@ type guardResult struct {
 	Unverified bool `json:"unverified,omitempty"`
 	// ReasonJA is the same reason in Japanese. The hook shows it next to the English one (bi) when the person's language is Japanese
 	ReasonJA string `json:"-"`
+	// Checked says whether the check had something to look at in this turn (copied to the record). true: it had (a pair's file changed,
+	// an added line in a file that is not excepted, a commit); false: it observed the turn and there was nothing for it to look at;
+	// nil: it could not observe, or it is a kind that does not tell (forbidden-commands). A result that stops is always true
+	Checked *bool `json:"-"`
 }
 
 // guardRecord is one line of records/guards.jsonl: which check stopped (or passed) in which turn. recheck is a Stop after this check's own
@@ -100,11 +109,15 @@ type guardRecord struct {
 	// Unverified marks a check that could not be made (commit-body when the HEAD kept at the request is no longer an ancestor of the
 	// current HEAD): pass is false, but it is neither a stop nor a fix, and nothing was stopped. Records without it read as before
 	Unverified bool `json:"unverified,omitempty"`
+	// Checked is whether the check had something to look at in the turn: true, false (observed, nothing to look at), or absent (unknown:
+	// a record from before the field, a check that could not observe, or a kind that does not tell). A pointer so that false is written
+	// and told apart from a record without the field
+	Checked *bool `json:"checked,omitempty"`
 }
 
 // record is the line kept for one result. A check that could not be verified is kept as not passed and marked unverified.
 func (r guardResult) record(session, turn, reason string) guardRecord {
-	return guardRecord{Session: session, Turn: turn, Guard: r.ID, Pass: r.Pass && !r.Unverified, Reason: reason, Unverified: r.Unverified}
+	return guardRecord{Session: session, Turn: turn, Guard: r.ID, Pass: r.Pass && !r.Unverified, Reason: reason, Unverified: r.Unverified, Checked: r.Checked}
 }
 
 // ---------------------------------------------------------------- storage

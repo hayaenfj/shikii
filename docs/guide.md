@@ -114,6 +114,8 @@ shikii guard list                   # state and last result
 shikii guard try                    # apply to the current working tree and show the result (commits are not checked). In another worktree under the project: what it changed since it left the project's branch, its commits included
 ```
 
+For `paired-files`, `forbidden-words` and `commit-body`, `shikii guard list` also counts the turns: how many had something for the check to look at (`checked`), how many had nothing (`nothing to check`), how many are not known (records from before the count existed, and turns the check could not observe, such as a binary file or a repository it could not open), and how many the check stopped. "Stopped 0 of 140 checked turns" and "stopped 0 of 1,000 turns that had nothing to check" are different facts. A check reads only the changed files of the repository (their added lines), not the words of a reply. The same counts are in `summary.guards.items[].turns` of `/v1/status`.
+
 The agent places the draft and a person enables it (the steps are in [the skill's guards.md](../skills/shikii/references/guards.md)). The `guards:` line of `shikii status` shows how many are enabled, how many turns were stopped and how many were fixed.
 
 ## The routine before and after work

@@ -3,9 +3,12 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -141,19 +144,24 @@ func guardTurnInputKept(cwd, before string, kept *keptLines, changed []string, k
 // the copies of its current lines that the record holds are added lines, also when they were there at the start.
 func guardTurnInputStopped(root, cwd, before string, kept *keptLines, changed []string, known bool, head string, since time.Time) guardInput {
 	in := guardInput{Changed: changed, Known: known, Added: map[string][]string{}}
+	// Where the repository cannot be opened, no changed file was observed: they are all unread, not files without an added line
+	// (a check that tells whether it had anything to look at, Checked, would otherwise count the turn as empty)
 	if cwd == "" {
+		in.Unread = append(in.Unread, changed...)
 		return in
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*hookGitTimeout)
 	defer cancel()
 	place, ok := gitPlaceAt(ctx, cwd)
 	if !ok {
+		in.Unread = append(in.Unread, changed...)
 		return in
 	}
 	top := place.top
 	in.repo = top
 	topRoot, err := os.OpenRoot(top)
 	if err != nil {
+		in.Unread = append(in.Unread, changed...)
 		return in
 	}
 	defer topRoot.Close()
@@ -179,10 +187,19 @@ func guardTurnInputStopped(root, cwd, before string, kept *keptLines, changed []
 	oldSHA := parseListing(before)
 	for i, p := range changed {
 		if i >= guardFilesMax {
+			in.Unread = append(in.Unread, changed[i:]...)
 			break
 		}
 		now, ok := readGuardFile(topRoot, p)
-		if !ok || isBinary(now) {
+		if !ok {
+			// a file that is gone was observed (it adds no line); any other file that cannot be read was not
+			if _, err := topRoot.Lstat(filepath.FromSlash(p)); !errors.Is(err, fs.ErrNotExist) {
+				in.Unread = append(in.Unread, p)
+			}
+			continue
+		}
+		if isBinary(now) {
+			in.Unread = append(in.Unread, p)
 			continue
 		}
 		startHead := headOf(p)

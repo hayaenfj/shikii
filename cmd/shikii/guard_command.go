@@ -53,9 +53,11 @@ func guardList(root string) error {
 	}
 	guards = append(builtinGuards(), guards...) // ritual checks (built in; cannot be removed)
 	last := map[string]guardRecord{}
-	for _, r := range readGuardRecords(root) {
+	recs := readGuardRecords(root)
+	for _, r := range recs {
 		last[r.Guard] = r
 	}
+	turns := countGuardTurns(guards, recs)
 	for _, g := range guards {
 		state := "disabled (draft)"
 		if g.Enabled {
@@ -73,6 +75,9 @@ func guardList(root string) error {
 			} else {
 				line += fmt.Sprintf("  (last: stopped %s: %s)", r.At.Format("01-02 15:04"), cut(strings.ReplaceAll(r.Reason, "\n", " / "), 80)) // a Japanese reason is on its own line (bi): keep the list one line per check
 			}
+		}
+		if t, ok := turns[g.ID]; ok { // the checks that tell whether they had something to look at, once they have a record
+			line += "  " + guardTurnsText(t)
 		}
 		fmt.Fprintln(stdout, line)
 	}
