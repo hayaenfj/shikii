@@ -121,9 +121,24 @@ func printMemoryEffect(out io.Writer, st store.Store, scope string, now time.Tim
 	if m.AtTool > 0 { // lessons delivered right before an edit or a command (0.11), counted inside the quotes above
 		fmt.Fprintf(out, "  of them right before an edit or a command %d (helpful %d)\n", m.AtTool, m.AtToolHelpful)
 	}
-	if c := m.Corrections; c.Delivered > 0 {
-		fmt.Fprintf(out, "  corrections delivered %d: followed %d, repeated %d, not applicable %d, unknown %d, pending %d\n", c.Delivered, c.Followed, c.Repeated, c.NotApplicable, c.Unknown, c.Pending)
+	if m.Corrections.Delivered > 0 {
+		fmt.Fprintln(out, correctionsLine(m.Corrections, m.Window))
 	}
+}
+
+// correctionsLine is the line of delivered corrections. The counts are over the recent deliveries only (window; left out when it is
+// not known). An unknown is a correction whose behaviour the agent did not record, not a failure it saw: when there is one, what the
+// agent said of the lesson itself (helpful, unused) is counted beside it.
+func correctionsLine(c store.CorrectionStats, window int) string {
+	last := ""
+	if window > 0 {
+		last = fmt.Sprintf(" (last %d deliveries)", window)
+	}
+	unknown := fmt.Sprintf("%d", c.Unknown)
+	if c.Unknown > 0 {
+		unknown = fmt.Sprintf("%d (agent reports: helpful %d, unused %d)", c.Unknown, c.UnknownHelpful, c.UnknownUnused)
+	}
+	return fmt.Sprintf("  corrections delivered %d%s: followed %d, repeated %d, not applicable %d, unknown %s, pending %d", c.Delivered, last, c.Followed, c.Repeated, c.NotApplicable, unknown, c.Pending)
 }
 
 // printWithdrawn says how many articles a work took back and nobody has restored or deleted yet. A person decides each one on the
@@ -152,6 +167,7 @@ type memoryEffectSummary struct {
 	Answers, AnswersHelpful                                                 int
 	AtTool, AtToolHelpful                                                   int // delivered right before an edit or a command (0.11)
 	Corrections                                                             store.CorrectionStats
+	Window                                                                  int // how many recent deliveries the counts are over (0: not known)
 }
 
 func memoryEffectOf(st store.Store, scope string, now time.Time) (memoryEffectSummary, error) {
@@ -163,7 +179,7 @@ func memoryEffectOf(st store.Store, scope string, now time.Time) (memoryEffectSu
 	s := r.Stats
 	m.Delivered, m.Helpful, m.Unused, m.Harmful, m.Unknown, m.Followed, m.Pending, m.AwaitingFeedback = s.Delivered, s.Helpful, s.Unused, s.Harmful, s.Unknown, s.Followed, s.Pending, s.AwaitingFeedback
 	m.Subagent = s.Subagent
-	m.Corrections = r.Corrections
+	m.Corrections, m.Window = r.Corrections, r.Window
 	m.Answers, m.AnswersHelpful = s.Answers, s.AnswersHelpful
 	m.AtTool, m.AtToolHelpful = s.AtTool, s.AtToolHelpful
 	for _, o := range r.All {
@@ -181,7 +197,7 @@ func memoryEffectOf(st store.Store, scope string, now time.Time) (memoryEffectSu
 func (m memoryEffectSummary) json() map[string]any {
 	return map[string]any{"delivered": m.Delivered, "helpful": m.Helpful, "unused": m.Unused, "harmful": m.Harmful, "unknown": m.Unknown, "followed": m.Followed, "pending": m.Pending, "subagent": m.Subagent, "awaiting_feedback": m.AwaitingFeedback,
 		"recent_delivered": m.RecentDelivered, "recent_helpful": m.RecentHelpful, "answers": m.Answers, "answers_helpful": m.AnswersHelpful, "at_tool": m.AtTool, "at_tool_helpful": m.AtToolHelpful,
-		"corrections": map[string]any{"delivered": m.Corrections.Delivered, "followed": m.Corrections.Followed, "repeated": m.Corrections.Repeated, "not_applicable": m.Corrections.NotApplicable, "unknown": m.Corrections.Unknown, "pending": m.Corrections.Pending}}
+		"corrections": map[string]any{"delivered": m.Corrections.Delivered, "followed": m.Corrections.Followed, "repeated": m.Corrections.Repeated, "not_applicable": m.Corrections.NotApplicable, "unknown": m.Corrections.Unknown, "unknown_helpful": m.Corrections.UnknownHelpful, "unknown_unused": m.Corrections.UnknownUnused, "pending": m.Corrections.Pending}}
 }
 
 func (w personWork) json() map[string]any {

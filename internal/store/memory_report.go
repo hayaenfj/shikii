@@ -254,6 +254,12 @@ func (s Store) MemoryReportWithFeedback(scope string, read func() ([]Feedback, e
 						r.Corrections.NotApplicable++
 					default:
 						r.Corrections.Unknown++
+						switch a.Result { // what the agent said of the lesson, kept beside the count; any other result is in Unknown only
+						case "helpful":
+							r.Corrections.UnknownHelpful++
+						case "unused":
+							r.Corrections.UnknownUnused++
+						}
 					}
 				}
 			}

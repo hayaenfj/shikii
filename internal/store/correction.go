@@ -24,7 +24,13 @@ type CorrectionStats struct {
 	Repeated      int `json:"repeated"`
 	NotApplicable int `json:"not_applicable"`
 	Unknown       int `json:"unknown"`
-	Pending       int `json:"pending"`
+	// Of Unknown, what the agent said of the lesson itself (the assessment's result). Unknown is not an observed failure: it is a
+	// correction whose behaviour the agent did not record. These two keep the agent's own words beside it. A result that is
+	// neither (unknown, harmful) is counted in Unknown only. Each key is left out of the JSON when it is 0, so a reply
+	// that carries the counts is the same size as before when there is nothing to break down.
+	UnknownHelpful int `json:"unknown_helpful,omitempty"`
+	UnknownUnused  int `json:"unknown_unused,omitempty"`
+	Pending        int `json:"pending"`
 }
 
 func validCorrectionResult(s string) bool {
