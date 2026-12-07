@@ -4,7 +4,10 @@ package main
 // tell whether it was used: the parent sees the child's report, not how the child worked, and when the parent's reflection was asked
 // it answered "unknown" for more than half of these deliveries. The child ends its final report with one line per lesson
 // (subagentAssessNotice, delivered at SubagentStart); this hook reads those lines from the child's last message and saves them. It
-// outputs nothing and never keeps the child working, so the report the parent receives is the one the child wrote.
+// outputs nothing and never keeps the child working, so the report the parent receives is the one the child wrote. For a lesson that
+// quotes a person's correction the line carries one word more, whether the work went the way the correction says (the same word the
+// work record of the conversation's own agent takes as correction_result). Most deliveries of a correction go to subagents, and
+// without that word their assessments never said whether a correction was followed.
 
 import (
 	"regexp"
@@ -14,12 +17,13 @@ import (
 )
 
 // subagentAssessNotice tells a subagent how to report what it did with the lessons shikii delivers to it.
-const subagentAssessNotice = "shikii: Only you can tell whether a lesson shikii delivers to you (here, or right before a command or a file) was used. End your final report with one line for each such lesson: `shikii: <its key> helpful - <what you did because of it>`, or `shikii: <its key> unused`. Leave out a lesson you cannot judge."
+const subagentAssessNotice = "shikii: Only you can tell whether a lesson shikii delivers to you (here, or right before a command or a file) was used. End your final report with one line for each such lesson: `shikii: <its key> helpful - <what you did because of it>`, or `shikii: <its key> unused`. When the lesson quotes a person's correction (its quote has a `correction` field with the person's words and the action), add one word after the result: `followed` when your work did what the correction's action says, `repeated` when your work made the mistake the person corrected, `not_applicable` when the correction did not apply to your task; for example `shikii: <its key> helpful followed - <what you did because of it>` or `shikii: <its key> unused not_applicable`. Leave the word out for any other lesson. Leave out a lesson you cannot judge."
 
-// subagentAssessLine is one such line: the exact key of a lesson revision, one of the three results a subagent can observe and, after
-// " - ", what it did (which may hold code spans: a model writes its commands in them). A line wrapped whole in one code span is read
-// without the wrapping. Anything else in the report is not read. A line may end with CRLF.
-var subagentAssessLine = regexp.MustCompile("(?m)^[ \\t]*(?:[-*][ \\t]+)?(`?)shikii: (lesson:[0-9a-f]{16}:[0-9a-f]{16}) (helpful|unused|harmful)(?:[ \\t]+-[ \\t]+([^\\r\\n]*)|`)?[ \\t\\r]*$")
+// subagentAssessLine is one such line: the exact key of a lesson revision, one of the three results a subagent can observe, optionally
+// one of the three words of a correction (followed, repeated, not_applicable) and, after " - ", what it did (which may hold code
+// spans: a model writes its commands in them). A line wrapped whole in one code span is read without the wrapping. Anything else in
+// the report is not read, a line with another word included. A line may end with CRLF.
+var subagentAssessLine = regexp.MustCompile("(?m)^[ \\t]*(?:[-*][ \\t]+)?(`?)shikii: (lesson:[0-9a-f]{16}:[0-9a-f]{16}) (helpful|unused|harmful)(?:[ \\t]+(followed|repeated|not_applicable))?(?:[ \\t]+-[ \\t]+([^\\r\\n]*)|`)?[ \\t\\r]*$")
 
 // subagentAssessMax is how many lessons one report assesses (a child receives two lessons at its start and one per tool call), and
 // subagentReportMax how much of the end of a report is read for their lines.
@@ -59,7 +63,7 @@ func hookSubagentStop(agent string, in *hookInput, snapshot *hookSession) {
 	}
 	seen := map[string]bool{}
 	for _, line := range lines {
-		key, result, did := line[2], line[3], strings.TrimSpace(line[4])
+		key, result, word, did := line[2], line[3], line[4], strings.TrimSpace(line[5])
 		if line[1] != "" {
 			did = strings.TrimSpace(strings.TrimSuffix(did, "`")) // the whole line stood in one code span
 		}
@@ -80,8 +84,8 @@ func hookSubagentStop(agent string, in *hookInput, snapshot *hookSession) {
 				continue
 			}
 			seen[key] = true
-			a := store.MemoryAssessment{SourceID: d.ID, Key: key, Result: result, Decision: cut(did, store.FeedbackTextLimit), Evidence: "The subagent's own final report.", Agent: in.AgentID}
-			if err := st.SaveMemoryAssessment(snapshot.Scope, a); err != nil {
+			a, err := saveSubagentAssessment(st, snapshot.Scope, subagentAssessment(d, key, result, word, did, in.AgentID))
+			if err != nil {
 				hookLog("subagent-stop: " + err.Error())
 				continue
 			}
@@ -90,6 +94,32 @@ func hookSubagentStop(agent string, in *hookInput, snapshot *hookSession) {
 			}
 		}
 	}
+}
+
+// subagentAssessment is the assessment a line makes of the quote key of the delivery d. The word of a correction (empty when the line
+// has none) is kept only when that quote is a correction: a lesson that is not one takes no such word from a subagent (the store
+// refuses it with every result a subagent can give), and the result of the line is still worth keeping. With no word the store says
+// unknown for a correction.
+func subagentAssessment(d store.MemoryDelivery, key, result, word, did, agentID string) store.MemoryAssessment {
+	a := store.MemoryAssessment{SourceID: d.ID, Key: key, Result: result, Decision: cut(did, store.FeedbackTextLimit), Evidence: "The subagent's own final report.", Agent: agentID}
+	for _, q := range d.Quotes {
+		if q.Key == key && q.Correction != nil {
+			a.CorrectionResult = word
+		}
+	}
+	return a
+}
+
+// saveSubagentAssessment saves a, and returns what it saved. When the store refuses an assessment that carries a correction result,
+// it is saved again without it: the result and the account are what the subagent knows best, and a word the store does not take must
+// not cost them (what was refused stays refused, and the error is the second one).
+func saveSubagentAssessment(st store.Store, scope string, a store.MemoryAssessment) (store.MemoryAssessment, error) {
+	err := st.SaveMemoryAssessment(scope, a)
+	if err != nil && a.CorrectionResult != "" {
+		a.CorrectionResult = ""
+		err = st.SaveMemoryAssessment(scope, a)
+	}
+	return a, err
 }
 
 func deliveryHasKey(d store.MemoryDelivery, key string) bool {
