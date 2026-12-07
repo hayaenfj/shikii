@@ -10,13 +10,13 @@
     "check": "node scripts/check-locales.mjs && node --test scripts/test-config-merge.mjs scripts/test-i18n.mjs scripts/test-wiki-pagination.mjs scripts/test-glossary.mjs scripts/test-load-coordination.mjs scripts/test-picomatch-redos.mjs scripts/test-safe-regex.mjs && node scripts/check-ui.mjs"
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "@sveltejs/vite-plugin-svelte": "7.3.2",
     "@tailwindcss/vite": "4.3.5",
     "deepmerge": "file:./vendor/config-merge",
     "jsdom": "31.0.1",
-    "svelte": "5.57.3",
+    "svelte": "5.59.2",
     "tailwindcss": "4.3.5",
-    "vite": "8.3.8",
+    "vite": "8.4.0",
     "picomatch": "file:./vendor/picomatch"
   },
   "license": "Apache-2.0 OR MIT",
