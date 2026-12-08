@@ -114,6 +114,9 @@ func TestCalibratedLineNoticeInJapaneseSaysOneInTwentyIsShownToCheck(t *testing.
 		if !strings.Contains(notice, "20\u4ef6\u306b1\u4ef6") {
 			t.Errorf("%s: the notice must say 1 in 20 of what the AI decided alone is shown to check: %q", id, notice)
 		}
+		if strings.Contains(notice, "the page is not up yet") { // the Japanese line says in Japanese that the page is not up
+			t.Errorf("%s: the Japanese notice carries the English not-up text: %q", id, notice)
+		}
 	}
 }
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 	"unicode"
@@ -19,6 +20,10 @@ func TestBlockedNoticeIsJapaneseAndNamesNoField(t *testing.T) {
 	}
 	if !containsJapanese(out.System) {
 		t.Fatalf("the person-visible notice is not in Japanese: %q", out.System)
+	}
+	// the end of the notice says what the two numbers count ("reviewed N/M pages", written without a half-width space), not a bare " (0/2)"
+	if !regexp.MustCompile("\u3002\\(\u898b\u76f4\u3057\u6e08\u307f[0-9]+/[0-9]+\u30da\u30fc\u30b8\\)$").MatchString(out.System) {
+		t.Fatalf("the notice does not end with the counts of reviewed pages: %q", out.System)
 	}
 }
 

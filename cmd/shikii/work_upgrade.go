@@ -151,7 +151,7 @@ func memoryUpgradeHook(root, scope string, s *hookSession) (hookOut, string, err
 		out.Context = fmt.Sprintf("shikii: Upgrading memory… At a break in work, prepare the current receipt with query memory-upgrade. Review one batch (at most %d articles) this task, then resume next task. Retain original sources, preferences and history.", notebook.MemoryUpgradeBatch)
 	}
 	if s.MemoryUpgrade != key {
-		out.System = fmt.Sprintf("shikii: %s (%d/%d)", u.Message, u.Reviewed, u.Total)
+		out.System = fmt.Sprintf("shikii: %s(\u898b\u76f4\u3057\u6e08\u307f%d/%d\u30da\u30fc\u30b8)", u.Message, u.Reviewed, u.Total) // the message is Japanese and ends with a full stop: no half-width space, and the numbers say what they count
 	}
 	return out, key, nil
 }
