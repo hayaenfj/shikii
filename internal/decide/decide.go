@@ -368,7 +368,7 @@ func usableDistribution(sp *spec.Spec, ans systemone.Answer, raw map[string]floa
 		positive = positive || p > 0
 	}
 	// A score decided by thresholds.level adds levels together, so the values must be one distribution: rounded values may add up to
-	// a little over one, more would make P(level >= k) pass 1 (choice keeps per-option readouts that need not sum to one)
+	// a little over one (MassAtOrAbove divides by the sum then), more is no distribution (choice keeps per-option readouts that need not sum to one)
 	if sp.Type == spec.Score && sp.Thresholds.Level > 0 && sum > 1.02 {
 		return fmt.Errorf("response probabilities are not usable: they add up to %v, more than one", sum)
 	}
@@ -421,13 +421,19 @@ func applyCalibration(sp *spec.Spec, model string, raw map[string]float64) (map[
 func argmax(m map[string]float64) (string, float64) { return probability.Argmax(m) }
 
 // MassAtOrAbove is the sum of probabilities with level ≥ k in a score distribution. Keys are level numbers ("0".."n-1").
+// An answer may add up to a little over one (usableDistribution allows 1.02: values rounded to two decimals); then the values are divided
+// by their sum, so that the result is a probability and never passes one. A sum of one or less is used as it is.
 func MassAtOrAbove(m map[string]float64, k int) float64 {
 	// add in a fixed key order (map iteration order changes every time, and the band wobbles right at the threshold)
-	var s float64
+	var s, total float64
 	for _, key := range sortedKeys(m) {
+		total += m[key]
 		if i, err := strconv.Atoi(key); err == nil && i >= k {
 			s += m[key]
 		}
+	}
+	if total > 1 {
+		s /= total
 	}
 	return s
 }
