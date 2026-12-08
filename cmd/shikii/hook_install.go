@@ -372,7 +372,7 @@ func hookInstall(args []string, install bool) error {
 		// broken stops here as before, and so does uninstall: it has nothing to add by hand and its caller wants to know what stays
 		var left *personFileError
 		if install && errors.As(err, &left) {
-			fmt.Fprintf(stdout, "%s: shikii did not add its hooks (%v); add these under \"hooks\" by hand to use shikii from %s:\n%s", tilde(settings), left, t.who, handHookLines(hookEventsFor(t.who)))
+			fmt.Fprintf(stdout, "%s: shikii did not add its hooks (%v); add these under \"hooks\" by hand to use shikii from %s (for an event that already has a list there, add the group to that list):\n%s", tilde(settings), left, t.who, handHookLines(hookEventsFor(t.who)))
 			continue
 		}
 		if err != nil {
@@ -585,16 +585,20 @@ func hookGroup(ev hookEvent) map[string]any {
 	return group
 }
 
-// handHookLines shows the groups install would have added (hookGroup), one event per line as JSON, for the person to put under "hooks"
-// in a settings file shikii left as written.
+// handHookLines shows the groups install would have added (hookGroup), one event per line as JSON with a comma after each line but the last,
+// for the person to put under "hooks" in a settings file shikii left as written (the lines between { and } are JSON).
 func handHookLines(evs []hookEvent) string {
 	var b strings.Builder
-	for _, ev := range evs {
+	for i, ev := range evs {
 		var group bytes.Buffer
 		enc := json.NewEncoder(&group)
 		enc.SetEscapeHTML(false) // a command with & or < stays as it is written
 		_ = enc.Encode(hookGroup(ev))
-		fmt.Fprintf(&b, "  %q: [%s]\n", ev.event, strings.TrimSpace(group.String()))
+		comma := ","
+		if i == len(evs)-1 {
+			comma = ""
+		}
+		fmt.Fprintf(&b, "  %q: [%s]%s\n", ev.event, strings.TrimSpace(group.String()), comma)
 	}
 	return b.String()
 }
