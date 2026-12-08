@@ -168,7 +168,7 @@ func TestMemoryUpgradeDeletionIsExcludedWithoutInventingReview(t *testing.T) {
 			if _, e = b.MemoryUpgrade(); e != nil {
 				t.Fatal(e)
 			}
-			if _, e = b.Manage(Change{ID: saved.Page.ID, Revision: saved.Page.Revision, Action: "delete"}); e != nil {
+			if _, _, e = b.Manage(Change{ID: saved.Page.ID, Revision: saved.Page.Revision, Action: "delete"}); e != nil {
 				t.Fatal(e)
 			}
 			directory, e := b.directory(false, "sources")

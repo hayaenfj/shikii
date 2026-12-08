@@ -1,6 +1,6 @@
 import { checkLang, checkAiPageStatus, checkPagePurpose, checkSummary, checkModelChoice, checkMachineOnlySpec, checkLanesForPersonSpec, checkKeysOnlyOnDecisions, checkPlanningContext, checkCalibrationReport, checkCorrection, checkMemoryEffect, checkRejectedAnswers, checkFullText, checkReview, checkDisagreement, checkProjectEntrances, checkTurnContext, checkBinaryPrediction, checkNavigation, checkLanding } from './ui-context.js';
 import { checkPinned, checkAnswerMerge, checkWordingAgent, checkAnswerCardOnce, checkAnswerWordingBox, checkAnswerNothingToDo, checkWording, checkWordingFullWidthColon, checkToastIsAnnounced, checkAnswerAdvances, checkAnswerFocus, checkAuditWordingWithoutWaiting, checkWordingLanding, checkAnswerKeys, checkAnswerKeysLeaveWhatIsNotAnAnswer, checkWordingAskSends, checkWordingButtonsSendOnceWhileWaiting, checkWordingPlain } from './ui-answer.js';
-import { checkNotebookTree, checkRulesPanel, checkKnowledgeFront, checkNotebookArticle, checkNotebook, checkClaimEvidence, checkHandoff, checkLessons, checkLessonsStaleScene, checkManageArticle, checkWithdrawnArticles, checkWithdrawnLeavesTheListWhenDecided, checkBackgroundArticleDraft, checkCompareArticle, checkComparisonReason } from './ui-knowledge.js';
+import { checkNotebookTree, checkRulesPanel, checkKnowledgeFront, checkNotebookArticle, checkNotebook, checkClaimEvidence, checkHandoff, checkLessons, checkLessonsStaleScene, checkManageArticle, checkWithdrawnArticles, checkWithdrawnLeavesTheListWhenDecided, checkArticleSaveWarningIsShown, checkBackgroundArticleDraft, checkCompareArticle, checkComparisonReason } from './ui-knowledge.js';
 import { checkAnswerNotRevertedByOldLoad, checkSwitchDuringAnswerKeepsLoad, checkAnswerCountOnlyForNewWaits, checkReloadDuringAnswerSend, checkReloadFinishedDuringAnswerSend, checkFocusedLoading, checkLoadOrdering, checkLazyNavigation, checkDecisionContinuation } from './ui-loading.js';
 import { checkUtilityConflicts, checkPhoneAnswerBar } from './ui-css.js';
 import { checkAnswerTargetLifetime } from './ui-answer-recovery.js';
@@ -13,7 +13,7 @@ export async function run() {
   const answerTargetOK = await checkAnswerTargetLifetime(target);
   const backgroundDraftOK = await checkBackgroundArticleDraft(target);
   const manageArticleOK = await checkManageArticle(target);
-  const withdrawnOK = await checkWithdrawnArticles(target) && await checkWithdrawnLeavesTheListWhenDecided();
+  const withdrawnOK = await checkWithdrawnArticles(target) && await checkWithdrawnLeavesTheListWhenDecided() && await checkArticleSaveWarningIsShown();
   const compareArticleOK = await checkCompareArticle(target);
   const comparisonReasonOK = await checkComparisonReason(target);
   const knowledgeFrontOK = checkKnowledgeFront(target);

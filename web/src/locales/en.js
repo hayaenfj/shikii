@@ -157,6 +157,7 @@ export default {
   summaryWithdrawn: n => n + (n === 1 ? ' withdrawn article is' : ' withdrawn articles are') + ' waiting. Restore or delete each on the Knowledge page.',
   articleDeleteHow: 'Remove this article from Knowledge, searches and delivery to the AI? Sources and past revisions remain as records. This does not erase the stored history.',
   articleConflict: 'This article changed or was deleted elsewhere. Your input is retained. Compare peer changes or reopen the latest article.',
+  articleWarning: w => 'The change was saved, with a warning: ' + w,
   articleCompare: 'Compare with peer changes',
   articleComparisonHow: 'Comparison saves nothing. Read the proposal preserving both writers before saving.',
   articleMerged: 'Proposal retaining both changes',

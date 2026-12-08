@@ -34,7 +34,7 @@ func regressionChangeArticle(t *testing.T, b notebook.Book, p notebook.Page, cha
 	case "updated":
 		loopPage(t, b, p.Sources[0].ID, map[string]any{"id": p.ID, "title": p.Title, "lesson": "Check ownership and totals.", "applies_to": p.AppliesTo, "kind": p.Kind})
 	case "deleted":
-		if _, err := b.Manage(notebook.Change{ID: p.ID, Revision: p.Revision, Action: "delete"}); err != nil {
+		if _, _, err := b.Manage(notebook.Change{ID: p.ID, Revision: p.Revision, Action: "delete"}); err != nil {
 			t.Fatal(err)
 		}
 	case "replaced":

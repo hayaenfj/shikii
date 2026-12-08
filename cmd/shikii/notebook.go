@@ -392,9 +392,12 @@ func cmdWikiWithdraw(args []string) error {
 	if err != nil {
 		return err
 	}
-	page, err := (notebook.Book{Root: root, Scope: scope}).Withdraw(w)
+	page, warnings, err := (notebook.Book{Root: root, Scope: scope}).Withdraw(w)
 	if err != nil {
 		return err
+	}
+	for _, warning := range warnings { // the article is withdrawn; standard output stays the page alone for the caller that reads it
+		fmt.Fprintln(stderr, "shikii: warning:", warning)
 	}
 	return writeReply(stdout, page)
 }

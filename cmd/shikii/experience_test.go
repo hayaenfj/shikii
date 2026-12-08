@@ -188,7 +188,7 @@ func TestExperienceCurrentPremisesAndDeletedKnowledge(t *testing.T) {
 	if !strings.Contains(string(raw), `"recheck"`) {
 		t.Fatal("current premise changes must reach the agent", string(raw))
 	}
-	if _, err = b.Manage(notebook.Change{Action: "delete", ID: p.ID, Revision: p.Revision}); err != nil {
+	if _, _, err = b.Manage(notebook.Change{Action: "delete", ID: p.ID, Revision: p.Revision}); err != nil {
 		t.Fatal(err)
 	}
 	v, err = improvementCall(t, b, map[string]any{"operation": "consult", "request": "invoice routing", "proposal": "Use the earlier policy"})

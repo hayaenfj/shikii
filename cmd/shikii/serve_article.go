@@ -10,6 +10,13 @@ import (
 	"github.com/hayaenfj/shikii/internal/notebook"
 )
 
+// articleReply is the saved page with the save's warnings beside it. The page's own fields are unchanged (a save with no warning has no "warnings" key),
+// and the warnings are not a field of Page, because Page's fields go into its revision.
+type articleReply struct {
+	notebook.Page
+	Warnings []string `json:"warnings,omitempty"`
+}
+
 func (s *server) handleArticle(w http.ResponseWriter, r *http.Request) {
 	if !acceptJSONPost(w, r) {
 		return
@@ -55,7 +62,7 @@ func (s *server) handleArticle(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, plan)
 		return
 	}
-	p, err := book.Manage(change)
+	p, warnings, err := book.Manage(change)
 	if err != nil {
 		code := 400
 		if errors.Is(err, notebook.ErrArticleConflict) {
@@ -67,5 +74,5 @@ func (s *server) handleArticle(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, code, err)
 		return
 	}
-	writeJSON(w, 200, p)
+	writeJSON(w, 200, articleReply{Page: p, Warnings: warnings})
 }

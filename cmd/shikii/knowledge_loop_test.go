@@ -149,7 +149,7 @@ func TestWikiRationaleReachesMemory(t *testing.T) {
 		t.Fatal("ordinary edits must preserve the rationale")
 	}
 	empty := ""
-	p, err := b.Manage(notebook.Change{ID: p.ID, Revision: p.Revision, Action: "edit", Title: p.Title, Lesson: p.Lesson, AppliesTo: p.AppliesTo, Kind: p.Kind, Scene: p.Scene, Rationale: &empty})
+	p, _, err := b.Manage(notebook.Change{ID: p.ID, Revision: p.Revision, Action: "edit", Title: p.Title, Lesson: p.Lesson, AppliesTo: p.AppliesTo, Kind: p.Kind, Scene: p.Scene, Rationale: &empty})
 	if err != nil || p.Rationale != "" {
 		t.Fatal("the person can clear an unsupported rationale", p, err)
 	}

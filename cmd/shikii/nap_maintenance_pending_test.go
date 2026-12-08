@@ -261,7 +261,7 @@ func TestAWithdrawnArticleAndAReviewedArticleAreNotCountedByTheNap(t *testing.T)
 	for _, p := range pages[:3] {
 		saved = append(saved, patchLesson(t, b, source, p))
 	}
-	if _, err := b.Withdraw(notebook.Withdrawal{ID: saved[0].ID, Revision: saved[0].Revision, Sources: []string{source}, Reason: "the request was deleted"}); err != nil {
+	if _, _, err := b.Withdraw(notebook.Withdrawal{ID: saved[0].ID, Revision: saved[0].Revision, Sources: []string{source}, Reason: "the request was deleted"}); err != nil {
 		t.Fatal(err)
 	}
 	if mu, _ := napUpgrade(t); mu["maintenance_pending"] != float64(2) {

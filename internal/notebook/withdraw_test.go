@@ -34,19 +34,19 @@ func TestWithdrawDeletesOnlyAnArticleWhoseSourcesTheCallerNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	p, q := *own.Page, *both.Page
-	if _, err := b.Withdraw(Withdrawal{ID: q.ID, Revision: q.Revision, Sources: []string{mine}, Reason: "the request was deleted"}); !errors.Is(err, ErrNotWithdrawable) {
+	if _, _, err := b.Withdraw(Withdrawal{ID: q.ID, Revision: q.Revision, Sources: []string{mine}, Reason: "the request was deleted"}); !errors.Is(err, ErrNotWithdrawable) {
 		t.Fatalf("an article citing a source the caller did not name stays: %v", err)
 	}
-	if _, err := b.Withdraw(Withdrawal{ID: p.ID, Revision: p.Revision, Sources: []string{mine}}); err == nil {
+	if _, _, err := b.Withdraw(Withdrawal{ID: p.ID, Revision: p.Revision, Sources: []string{mine}}); err == nil {
 		t.Fatal("a withdrawal says why")
 	}
-	if _, err := b.Withdraw(Withdrawal{ID: p.ID, Revision: p.Revision, Sources: []string{mine}, Reason: strings.Repeat("\u524a", 301)}); err == nil {
+	if _, _, err := b.Withdraw(Withdrawal{ID: p.ID, Revision: p.Revision, Sources: []string{mine}, Reason: strings.Repeat("\u524a", 301)}); err == nil {
 		t.Fatal("a reason that does not fit the article's change reason is refused")
 	}
-	if _, err := b.Withdraw(Withdrawal{ID: p.ID, Revision: "0000000000000000", Sources: []string{mine}, Reason: "the request was deleted"}); !errors.Is(err, ErrArticleConflict) {
+	if _, _, err := b.Withdraw(Withdrawal{ID: p.ID, Revision: "0000000000000000", Sources: []string{mine}, Reason: "the request was deleted"}); !errors.Is(err, ErrArticleConflict) {
 		t.Fatalf("a stale revision is refused: %v", err)
 	}
-	got, err := b.Withdraw(Withdrawal{ID: p.ID, Revision: p.Revision, Sources: []string{mine}, Reason: "the request was deleted"})
+	got, _, err := b.Withdraw(Withdrawal{ID: p.ID, Revision: p.Revision, Sources: []string{mine}, Reason: "the request was deleted"})
 	if err != nil || got.Status != "withdrawn" || got.Previous != p.Revision {
 		t.Fatalf("withdraw: %+v %v", got, err)
 	}
@@ -70,7 +70,7 @@ func withdrawnArticle(t *testing.T, b Book, title string, sources []string) (bef
 		t.Fatal(err)
 	}
 	before = *res.Page
-	after, err = b.Withdraw(Withdrawal{ID: before.ID, Revision: before.Revision, Sources: sources, Reason: "the request was deleted"})
+	after, _, err = b.Withdraw(Withdrawal{ID: before.ID, Revision: before.Revision, Sources: sources, Reason: "the request was deleted"})
 	if err != nil {
 		t.Fatalf("withdraw: %v", err)
 	}
@@ -119,7 +119,7 @@ func TestWithdrawKeepsTheArticleAsWithdrawnAndDoesNotDeliverIt(t *testing.T) {
 	if old, err := b.Query("lesson:" + before.ID + "@" + before.Revision); err != nil || len(old.Lessons) != 1 || old.Lessons[0].Status != "hypothesis" {
 		t.Fatalf("its history stays: %+v %v", old, err)
 	}
-	if _, err := b.Withdraw(Withdrawal{ID: got.ID, Revision: got.Revision, Sources: []string{words[0], words[1], words[2]}, Reason: "again"}); !errors.Is(err, ErrNotWithdrawable) && !errors.Is(err, ErrArticleConflict) {
+	if _, _, err := b.Withdraw(Withdrawal{ID: got.ID, Revision: got.Revision, Sources: []string{words[0], words[1], words[2]}, Reason: "again"}); !errors.Is(err, ErrNotWithdrawable) && !errors.Is(err, ErrArticleConflict) {
 		t.Fatalf("a withdrawn article is not withdrawn again: %v", err)
 	}
 }
@@ -128,13 +128,13 @@ func TestWithdrawKeepsTheArticleAsWithdrawnAndDoesNotDeliverIt(t *testing.T) {
 func TestAPersonRestoresAWithdrawnArticle(t *testing.T) {
 	b := Book{Root: t.TempDir(), Scope: "/work/project"}
 	before, got := withdrawnArticle(t, b, "A rule from a person's words", []string{seed(t, b, 1)})
-	if _, err := b.Manage(Change{ID: got.ID, Revision: before.Revision, Action: "restore"}); !errors.Is(err, ErrArticleConflict) {
+	if _, _, err := b.Manage(Change{ID: got.ID, Revision: before.Revision, Action: "restore"}); !errors.Is(err, ErrArticleConflict) {
 		t.Fatalf("a restore of another revision than the withdrawn one is refused: %v", err)
 	}
 	if live := delivered(t, b, got.ID); len(live) != 0 {
 		t.Fatalf("a refused restore hands nothing out: %v", live)
 	}
-	restored, err := b.Manage(Change{ID: got.ID, Revision: got.Revision, Action: "restore"})
+	restored, _, err := b.Manage(Change{ID: got.ID, Revision: got.Revision, Action: "restore"})
 	if err != nil || restored.Status != "hypothesis" || restored.Previous != got.Revision || restored.Lesson != before.Lesson {
 		t.Fatalf("restore: %+v %v", restored, err)
 	}
@@ -143,7 +143,7 @@ func TestAPersonRestoresAWithdrawnArticle(t *testing.T) {
 			t.Fatalf("a restored article is handed out by %s", way)
 		}
 	}
-	if _, err := b.Manage(Change{ID: got.ID, Revision: restored.Revision, Action: "restore"}); !errors.Is(err, ErrArticleConflict) {
+	if _, _, err := b.Manage(Change{ID: got.ID, Revision: restored.Revision, Action: "restore"}); !errors.Is(err, ErrArticleConflict) {
 		t.Fatalf("an article that is not withdrawn is not restored: %v", err)
 	}
 }
@@ -153,17 +153,17 @@ func TestAPersonRestoresAWithdrawnArticle(t *testing.T) {
 func TestAPersonDeletesAWithdrawnArticle(t *testing.T) {
 	b := Book{Root: t.TempDir(), Scope: "/work/project"}
 	before, got := withdrawnArticle(t, b, "A rule from a person's words", []string{seed(t, b, 1)})
-	if _, err := b.Manage(Change{ID: got.ID, Revision: before.Revision, Action: "delete"}); !errors.Is(err, ErrArticleConflict) {
+	if _, _, err := b.Manage(Change{ID: got.ID, Revision: before.Revision, Action: "delete"}); !errors.Is(err, ErrArticleConflict) {
 		t.Fatalf("a delete of another revision than the withdrawn one is refused: %v", err)
 	}
 	if read, _ := b.Query("lesson:" + got.ID); len(read.Lessons) != 1 || read.Lessons[0].Status != "withdrawn" {
 		t.Fatalf("a refused delete leaves the article withdrawn: %+v", read.Lessons)
 	}
-	deleted, err := b.Manage(Change{ID: got.ID, Revision: got.Revision, Action: "delete"})
+	deleted, _, err := b.Manage(Change{ID: got.ID, Revision: got.Revision, Action: "delete"})
 	if err != nil || deleted.Status != "deleted" || deleted.Previous != got.Revision {
 		t.Fatalf("delete: %+v %v", deleted, err)
 	}
-	if _, err := b.Manage(Change{ID: got.ID, Revision: deleted.Revision, Action: "restore"}); !errors.Is(err, ErrArticleConflict) {
+	if _, _, err := b.Manage(Change{ID: got.ID, Revision: deleted.Revision, Action: "restore"}); !errors.Is(err, ErrArticleConflict) {
 		t.Fatalf("a deleted article is not restored: %v", err)
 	}
 	if live := delivered(t, b, got.ID); len(live) != 0 {
@@ -181,17 +181,17 @@ func TestOnlyAWithdrawalWithdrawsAndNothingElseTouchesAWithdrawnArticle(t *testi
 		t.Fatal(err)
 	}
 	live := *res.Page
-	if _, err := b.Manage(Change{ID: live.ID, Revision: live.Revision, Action: "withdraw"}); err == nil {
+	if _, _, err := b.Manage(Change{ID: live.ID, Revision: live.Revision, Action: "withdraw"}); err == nil {
 		t.Fatal("a change sent by name withdraws an article")
 	}
 	if read, _ := b.Query("lesson:" + live.ID); len(read.Lessons) != 1 || read.Lessons[0].Status != "hypothesis" {
 		t.Fatalf("the article is still live: %+v", read.Lessons)
 	}
-	got, err := b.Withdraw(Withdrawal{ID: live.ID, Revision: live.Revision, Sources: []string{src}, Reason: "the request was deleted"})
+	got, _, err := b.Withdraw(Withdrawal{ID: live.ID, Revision: live.Revision, Sources: []string{src}, Reason: "the request was deleted"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Manage(Change{ID: got.ID, Revision: got.Revision, Action: "edit", Title: "Edited", Lesson: "Edited", AppliesTo: "Docs", Kind: "rule", Scene: "always"}); !errors.Is(err, ErrArticleConflict) {
+	if _, _, err := b.Manage(Change{ID: got.ID, Revision: got.Revision, Action: "edit", Title: "Edited", Lesson: "Edited", AppliesTo: "Docs", Kind: "rule", Scene: "always"}); !errors.Is(err, ErrArticleConflict) {
 		t.Fatalf("a withdrawn article is not edited: %v", err)
 	}
 	if _, err := b.Ingest(draft(src, "A live rule")); !errors.Is(err, ErrArticleConflict) {
@@ -216,10 +216,10 @@ func TestWithdrawnListsOnlyTheArticlesWaitingForAPerson(t *testing.T) {
 	_, waiting := withdrawnArticle(t, b, "Waiting for a person", []string{record, conversation})
 	_, restored := withdrawnArticle(t, b, "Restored by a person", []string{workSource(t, b, "agent", 3)})
 	_, deleted := withdrawnArticle(t, b, "Deleted by a person", []string{workSource(t, b, "agent", 4)})
-	if _, err := b.Manage(Change{ID: restored.ID, Revision: restored.Revision, Action: "restore"}); err != nil {
+	if _, _, err := b.Manage(Change{ID: restored.ID, Revision: restored.Revision, Action: "restore"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Manage(Change{ID: deleted.ID, Revision: deleted.Revision, Action: "delete"}); err != nil {
+	if _, _, err := b.Manage(Change{ID: deleted.ID, Revision: deleted.Revision, Action: "delete"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := b.Ingest(draft(workSource(t, b, "agent", 5), "Nobody withdrew this")); err != nil {
@@ -275,7 +275,7 @@ func TestAWithdrawnArticleIsNotReplacedBeforeAPersonDecides(t *testing.T) {
 	if list, err := b.Withdrawn(); err != nil || len(list) != 1 || list[0].ID != got.ID {
 		t.Fatalf("the refused lessons leave the article waiting for a person: %+v %v", list, err)
 	}
-	restored, err := b.Manage(Change{ID: got.ID, Revision: got.Revision, Action: "restore"})
+	restored, _, err := b.Manage(Change{ID: got.ID, Revision: got.Revision, Action: "restore"})
 	if err != nil || restored.Status != "hypothesis" {
 		t.Fatalf("the person can still restore it: %+v %v", restored, err)
 	}
@@ -289,7 +289,7 @@ func TestAWithdrawnArticleIsNotReplacedBeforeAPersonDecides(t *testing.T) {
 func TestADeletedArticleCanStillBeNamedInReplaces(t *testing.T) {
 	b := Book{Root: t.TempDir(), Scope: "/work/project"}
 	_, gone := withdrawnArticle(t, b, "Deleted by a person", []string{workSource(t, b, "agent", 1)})
-	deleted, err := b.Manage(Change{ID: gone.ID, Revision: gone.Revision, Action: "delete"})
+	deleted, _, err := b.Manage(Change{ID: gone.ID, Revision: gone.Revision, Action: "delete"})
 	if err != nil || deleted.Status != "deleted" {
 		t.Fatalf("the person deleted it: %+v %v", deleted, err)
 	}

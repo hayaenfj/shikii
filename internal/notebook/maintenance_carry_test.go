@@ -105,7 +105,7 @@ func TestSavingTheSameTextKeepsTheReviewOfTheLinkedArticles(t *testing.T) {
 			}
 		},
 		"person's edit of the scene on the Knowledge page": func(t *testing.T, w carryWiki) {
-			_, err := w.b.Manage(Change{ID: w.hub.ID, Revision: w.hub.Revision, Action: "edit", Title: w.hub.Title, Lesson: w.hub.Lesson, AppliesTo: w.hub.AppliesTo, Body: w.hub.Body, Kind: "rule", Scene: releasing})
+			_, _, err := w.b.Manage(Change{ID: w.hub.ID, Revision: w.hub.Revision, Action: "edit", Title: w.hub.Title, Lesson: w.hub.Lesson, AppliesTo: w.hub.AppliesTo, Body: w.hub.Body, Kind: "rule", Scene: releasing})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -218,7 +218,7 @@ func TestAWithdrawnOrDeletedHubStillBringsTheLinkedArticlesBack(t *testing.T) {
 		}
 	}
 	w = newCarryWiki(t)
-	if _, err := w.b.Manage(Change{ID: w.hub.ID, Revision: w.hub.Revision, Action: "delete"}); err != nil {
+	if _, _, err := w.b.Manage(Change{ID: w.hub.ID, Revision: w.hub.Revision, Action: "delete"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := pendingAmong(t, w.b, w.neighbours()...); len(got) != 3 {

@@ -166,14 +166,14 @@ func TestRefreshMemoryUpgradeDoesNotAddWithdrawnDeletedOrReplacedArticlesWhileAP
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Withdraw(Withdrawal{ID: withdrawn.Page.ID, Revision: withdrawn.Page.Revision, Sources: []string{fmt.Sprintf("%016x", 10)}, Reason: "The work that made it took it back."}); err != nil {
+	if _, _, err := b.Withdraw(Withdrawal{ID: withdrawn.Page.ID, Revision: withdrawn.Page.Revision, Sources: []string{fmt.Sprintf("%016x", 10)}, Reason: "The work that made it took it back."}); err != nil {
 		t.Fatal(err)
 	}
 	deleted, err := b.Ingest(draft(seed(t, b, 11), "Deleted at once"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Manage(Change{ID: deleted.Page.ID, Revision: deleted.Page.Revision, Action: "delete"}); err != nil {
+	if _, _, err := b.Manage(Change{ID: deleted.Page.ID, Revision: deleted.Page.Revision, Action: "delete"}); err != nil {
 		t.Fatal(err)
 	}
 	replaced, err := b.Ingest(draft(seed(t, b, 12), "Replaced at once"))
@@ -207,7 +207,7 @@ func TestRefreshMemoryUpgradeKeepsTheReviewsTheWithdrawalsAndTheBlockedMarks(t *
 	tasks := startUpgrade(t, b, "Reviewed", "Blocked", "Withdrawn")
 	reviewUpgradeTask(t, b, tasks["Reviewed"])
 	blockUpgradeTask(t, b, tasks["Blocked"])
-	if _, err := b.Withdraw(Withdrawal{ID: tasks["Withdrawn"].PageID, Revision: tasks["Withdrawn"].Revision, Sources: []string{fmt.Sprintf("%016x", 3)}, Reason: "The work that made it took it back."}); err != nil {
+	if _, _, err := b.Withdraw(Withdrawal{ID: tasks["Withdrawn"].PageID, Revision: tasks["Withdrawn"].Revision, Sources: []string{fmt.Sprintf("%016x", 3)}, Reason: "The work that made it took it back."}); err != nil {
 		t.Fatal(err)
 	}
 	if u, err := b.MemoryUpgrade(); err != nil || u.Status != "blocked" || u.Withdrawn != 1 { // this call records the withdrawal

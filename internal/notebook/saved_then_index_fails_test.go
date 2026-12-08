@@ -3,6 +3,7 @@ package notebook
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -39,6 +40,8 @@ func TestIngestCommittedThenIndexFails(t *testing.T) {
 	}
 }
 
+// The person's delete of an article whose index cannot be written: the reply must not say the save failed, and it must tell the caller,
+// as an ingest and a patch do, that the derived files need wiki lint.
 func TestManageCommittedThenIndexFails(t *testing.T) {
 	b := Book{Root: t.TempDir(), Scope: "/work/project"}
 	first, err := b.Ingest(draft(seed(t, b, 1), "Managed"))
@@ -50,10 +53,41 @@ func TestManageCommittedThenIndexFails(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "index.md", "x"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	_, err = b.Manage(Change{ID: first.Page.ID, Revision: first.Page.Revision, Action: "delete"})
+	_, warnings, err := b.Manage(Change{ID: first.Page.ID, Revision: first.Page.Revision, Action: "delete"})
 	data, _ := os.ReadFile(filepath.Join(dir, first.Page.ID+".md"))
 	p, _ := parsePage(data)
-	if p.Status == "deleted" && err != nil {
+	if p.Status != "deleted" {
+		t.Fatalf("precondition: the delete is saved before the index is written, got status %q (err %v)", p.Status, err)
+	}
+	if err != nil {
 		t.Fatalf("the person's delete was saved (status %s) but replied with an error: %v", p.Status, err)
+	}
+	if len(warnings) == 0 {
+		t.Fatal("the delete was saved but the broken index, log or review records are not told to the caller: no warning")
+	}
+	if !strings.Contains(warnings[0], "wiki lint") {
+		t.Fatalf("the warning must say to run wiki lint: %q", warnings[0])
+	}
+}
+
+// Withdraw (wiki withdraw) goes through Manage, so the same failure reaches its caller as a warning, not as silence.
+func TestWithdrawCommittedThenIndexFailsWarns(t *testing.T) {
+	b := Book{Root: t.TempDir(), Scope: "/work/project"}
+	src := workSource(t, b, "agent", 1)
+	first, err := b.Ingest(draft(src, "Withdrawn"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, _ := b.directory(false, "pages")
+	os.Remove(filepath.Join(dir, "index.md"))
+	if err := os.MkdirAll(filepath.Join(dir, "index.md", "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	got, warnings, err := b.Withdraw(Withdrawal{ID: first.Page.ID, Revision: first.Page.Revision, Sources: []string{src}, Reason: "the request was deleted"})
+	if err != nil || got.Status != StatusWithdrawn {
+		t.Fatalf("the withdrawal was saved but replied: %+v %v", got, err)
+	}
+	if len(warnings) == 0 || !strings.Contains(warnings[0], "wiki lint") {
+		t.Fatalf("the withdrawal was saved but the caller is not told to run wiki lint: %v", warnings)
 	}
 }

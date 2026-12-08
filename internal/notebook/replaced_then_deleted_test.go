@@ -20,7 +20,7 @@ func TestReplacedArticleStaysRetiredAfterItsReplacementIsDeleted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Manage(Change{ID: replacement.Page.ID, Revision: replacement.Page.Revision, Action: "delete"}); err != nil {
+	if _, _, err := b.Manage(Change{ID: replacement.Page.ID, Revision: replacement.Page.Revision, Action: "delete"}); err != nil {
 		t.Fatal(err)
 	}
 	searched, err := b.QueryPage("install steps", "")

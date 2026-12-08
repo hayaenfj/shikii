@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -71,6 +73,61 @@ func TestArticleHTTPChangesAreScopedAndRevisionChecked(t *testing.T) {
 	}
 }
 
+// A person's edit that is saved while the index cannot be written is a 200 with the page as always, and the warning (run wiki lint) beside the page
+// as "warnings". A save with nothing to warn about has no "warnings" key at all, so the reply keeps its shape.
+func TestArticleHTTPSavedButIndexFailsReturnsWarnings(t *testing.T) {
+	root := t.TempDir()
+	b := notebook.Book{Root: filepath.Join(root, ".shikii"), Scope: root}
+	src, err := b.CaptureObserved(notebook.Observation{Kind: "test", Title: "Fixture", Content: "Article source", Reference: "test", Version: "v1", ObservedAt: time.Unix(1, 0)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := b.Ingest(notebook.Draft{Title: "Article", Lesson: "Summary", AppliesTo: "Docs", Kind: "howto", Scene: "Docs", Sources: []string{src.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := localHostOnly(newServer(serveOpts{storeDir: b.Root, projectScope: root}))
+	post := func(c notebook.Change) (int, map[string]any) {
+		data, _ := json.Marshal(c)
+		req := httptest.NewRequest("POST", "http://127.0.0.1:8095/v1/wiki/article", strings.NewReader(string(data)))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		var got map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+			t.Fatalf("reply is not JSON: %v %s", err, w.Body.String())
+		}
+		return w.Code, got
+	}
+	edit := notebook.Change{ID: r.Page.ID, Revision: r.Page.Revision, Action: "edit", Title: "First title", Lesson: "Summary", AppliesTo: "Docs", Kind: "howto", Scene: "Docs"}
+	code, first := post(edit)
+	if code != 200 || first["title"] != "First title" {
+		t.Fatalf("edit: %d %v", code, first)
+	}
+	if _, has := first["warnings"]; has {
+		t.Fatalf("a save with nothing to warn about must keep the reply's shape (no warnings key): %v", first)
+	}
+	indexes, _ := filepath.Glob(filepath.Join(b.Root, "wiki", "lessons", "*", "index.md"))
+	if len(indexes) != 1 {
+		t.Fatalf("precondition: one index.md, got %v", indexes)
+	}
+	if err := os.Remove(indexes[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(indexes[0], "x"), 0o700); err != nil { // the index cannot be written now
+		t.Fatal(err)
+	}
+	edit.Revision, edit.Title = first["revision"].(string), "Second title"
+	code, second := post(edit)
+	if code != 200 || second["title"] != "Second title" || second["id"] != r.Page.ID {
+		t.Fatalf("the edit was saved, so the reply is the page: %d %v", code, second)
+	}
+	warnings, _ := second["warnings"].([]any)
+	if len(warnings) == 0 || !strings.Contains(fmt.Sprint(warnings[0]), "wiki lint") {
+		t.Fatalf("the saved edit must carry the warning beside the page: %v", second)
+	}
+}
+
 // An article a work withdrew is listed on the Knowledge page apart from the live ones. The person restores it or deletes it there; the
 // page cannot withdraw (only the program that made the article does, from the command line), edit a withdrawn article, or act on a
 // revision other than the withdrawn one.
@@ -86,7 +143,7 @@ func TestArticleHTTPWithdrawnArticleIsRestoredOrDeletedByThePerson(t *testing.T)
 		if err != nil {
 			t.Fatal(err)
 		}
-		w, err := b.Withdraw(notebook.Withdrawal{ID: r.Page.ID, Revision: r.Page.Revision, Sources: []string{src.ID}, Reason: "the request of " + title + " was deleted"})
+		w, _, err := b.Withdraw(notebook.Withdrawal{ID: r.Page.ID, Revision: r.Page.Revision, Sources: []string{src.ID}, Reason: "the request of " + title + " was deleted"})
 		if err != nil {
 			t.Fatal(err)
 		}

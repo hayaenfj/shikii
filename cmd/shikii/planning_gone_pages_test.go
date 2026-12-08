@@ -21,9 +21,9 @@ func goneBook(t *testing.T, state string, goneFields map[string]any) (b notebook
 	gone = loopPage(t, b, source, fields)
 	var err error
 	if state == "withdrawn" {
-		_, err = b.Withdraw(notebook.Withdrawal{ID: gone.ID, Revision: gone.Revision, Sources: []string{source}, Reason: "the request was deleted"})
+		_, _, err = b.Withdraw(notebook.Withdrawal{ID: gone.ID, Revision: gone.Revision, Sources: []string{source}, Reason: "the request was deleted"})
 	} else {
-		_, err = b.Manage(notebook.Change{ID: gone.ID, Revision: gone.Revision, Action: "delete"})
+		_, _, err = b.Manage(notebook.Change{ID: gone.ID, Revision: gone.Revision, Action: "delete"})
 	}
 	if err != nil {
 		t.Fatal(err)

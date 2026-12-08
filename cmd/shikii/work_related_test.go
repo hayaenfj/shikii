@@ -201,10 +201,10 @@ func TestRelatedArticlesLeaveOutWhatIsNoLongerLiveAndStopAtFour(t *testing.T) {
 	main := loopPage(t, b, source, map[string]any{"title": "Ledger approval rule", "lesson": "Ask the owner before the ledger is approved.", "applies_to": "when the ledger approval is checked", "kind": "rule", "body": "Owner approval is required.", "related": ids})
 	solo := loopPage(t, b, source, map[string]any{"title": "Solo ledger approval rule", "lesson": "Ask the owner before the solo ledger is approved.", "applies_to": "when the solo ledger approval is checked", "kind": "rule", "body": "The solo rule links to nobody."})
 	orphan := loopPage(t, b, source, map[string]any{"title": "Orphan ledger approval rule", "lesson": "Ask the owner before the orphan ledger is approved.", "applies_to": "when the orphan ledger approval is checked", "kind": "rule", "body": "Everything it links to is gone.", "related": []string{withdrawn.ID, deleted.ID}})
-	if _, err := b.Withdraw(notebook.Withdrawal{ID: withdrawn.ID, Revision: withdrawn.Revision, Sources: []string{source}, Reason: "the request was deleted"}); err != nil {
+	if _, _, err := b.Withdraw(notebook.Withdrawal{ID: withdrawn.ID, Revision: withdrawn.Revision, Sources: []string{source}, Reason: "the request was deleted"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Manage(notebook.Change{ID: deleted.ID, Revision: deleted.Revision, Action: "delete"}); err != nil {
+	if _, _, err := b.Manage(notebook.Change{ID: deleted.ID, Revision: deleted.Revision, Action: "delete"}); err != nil {
 		t.Fatal(err)
 	}
 	note("Quartz structured parser", source, map[string]any{"replaces": []string{replaced.ID}})
@@ -385,7 +385,7 @@ func TestPreparationOverItsBoundByTheLinksLeavesOutTheLinksAndKeepsTheText(t *te
 		linked[bound] = stand{size, articles, withLinks}
 	}
 	for _, note := range notes {
-		if _, err := b.Withdraw(notebook.Withdrawal{ID: note.ID, Revision: note.Revision, Sources: []string{note.Sources[0].ID}, Reason: "the control wiki has no live link"}); err != nil {
+		if _, _, err := b.Withdraw(notebook.Withdrawal{ID: note.ID, Revision: note.Revision, Sources: []string{note.Sources[0].ID}, Reason: "the control wiki has no live link"}); err != nil {
 			t.Fatal(err)
 		}
 	}

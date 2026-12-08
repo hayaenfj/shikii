@@ -144,7 +144,7 @@ func TestCollectiveDeletedArticleCanBeAcknowledged(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if _, e = b.Manage(notebook.Change{ID: p.ID, Revision: p.Revision, Action: "delete"}); e != nil {
+	if _, _, e = b.Manage(notebook.Change{ID: p.ID, Revision: p.Revision, Action: "delete"}); e != nil {
 		t.Fatal(e)
 	}
 	read := func() map[string]any {

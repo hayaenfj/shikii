@@ -62,7 +62,7 @@ func TestLearningPreparationRechecksConnectedChanges(t *testing.T) {
 			case "revision":
 				loopPage(t, b, s, map[string]any{"id": a.ID, "title": a.Title, "body": "The policy condition changed."})
 			case "deletion":
-				if _, err := b.Manage(notebook.Change{Action: "delete", ID: a.ID, Revision: a.Revision}); err != nil {
+				if _, _, err := b.Manage(notebook.Change{Action: "delete", ID: a.ID, Revision: a.Revision}); err != nil {
 					t.Fatal(err)
 				}
 			case "replacement":

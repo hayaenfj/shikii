@@ -93,7 +93,7 @@ func TestCollectiveAuditCollectiveExplicitRetiredArticleKeepsSessionBaseline(t *
 	b, source := loopBook(t)
 	p := loopPage(t, b, source, map[string]any{"title": "Quartz invoice procedure"})
 	base := b.CollectiveBaseline(notebook.ArticleReference{ID: p.ID, Revision: p.Revision})
-	if _, err := b.Manage(notebook.Change{ID: p.ID, Revision: p.Revision, Action: "delete"}); err != nil {
+	if _, _, err := b.Manage(notebook.Change{ID: p.ID, Revision: p.Revision, Action: "delete"}); err != nil {
 		t.Fatal(err)
 	}
 	w := &workState{Query: "lesson:" + p.ID, Articles: map[string]store.KnowledgeReference{}}

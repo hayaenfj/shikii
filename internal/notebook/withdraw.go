@@ -32,17 +32,17 @@ type Withdrawal struct {
 
 // Withdraw takes the article out of delivery and search as a withdrawn article (its history and sources stay, and a person decides
 // whether it comes back), after checking under the page lock that every source it cites is one the withdrawal names and that it holds no
-// person's correction.
-func (b Book) Withdraw(w Withdrawal) (Page, error) {
+// person's correction. The warnings are Manage's (the article is withdrawn, but its index or log could not be written).
+func (b Book) Withdraw(w Withdrawal) (Page, []string, error) {
 	reason := strings.TrimSpace(w.Reason)
 	// The reason goes into the article's change_reason (1000 bytes) after a short prefix.
 	if reason == "" || len(reason) > 900 {
-		return Page{}, errors.New("a withdrawal says why, in up to 900 bytes")
+		return Page{}, nil, errors.New("a withdrawal says why, in up to 900 bytes")
 	}
 	named := map[string]bool{}
 	for _, id := range w.Sources {
 		if !idPattern.MatchString(id) {
-			return Page{}, errors.New("withdrawal sources are 16 lowercase hexadecimal characters each")
+			return Page{}, nil, errors.New("withdrawal sources are 16 lowercase hexadecimal characters each")
 		}
 		named[id] = true
 	}

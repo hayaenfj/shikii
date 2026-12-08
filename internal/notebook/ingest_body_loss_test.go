@@ -383,7 +383,7 @@ func TestPatchAndTheKnowledgePageMayShortenABody(t *testing.T) {
 	}
 
 	b, old, _ = lossBook(t)
-	managed, err := b.Manage(Change{ID: old.ID, Revision: old.Revision, Action: "edit", Title: old.Title, Lesson: old.Lesson, AppliesTo: old.AppliesTo, Body: short, Kind: old.Kind, Scene: old.Scene})
+	managed, _, err := b.Manage(Change{ID: old.ID, Revision: old.Revision, Action: "edit", Title: old.Title, Lesson: old.Lesson, AppliesTo: old.AppliesTo, Body: short, Kind: old.Kind, Scene: old.Scene})
 	if err != nil || managed.Body != short {
 		t.Fatalf("the person's edit that shortens a body is refused: %v", err)
 	}

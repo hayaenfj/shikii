@@ -40,7 +40,7 @@ func TestMaintenanceSelectedArticleMustExist(t *testing.T) {
 			case "malformed":
 				err = os.WriteFile(path, []byte("damaged synthetic article"), 0o600)
 			case "deleted":
-				_, err = f.b.Manage(Change{ID: p.ID, Revision: p.Revision, Action: "delete"})
+				_, _, err = f.b.Manage(Change{ID: p.ID, Revision: p.Revision, Action: "delete"})
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -103,7 +103,7 @@ func TestMaintenanceSelectedRelatedArticleMustBeReadable(t *testing.T) {
 						f.lose(source.ID)
 					}
 				case "deleted":
-					_, err = f.b.Manage(Change{ID: related.ID, Revision: related.Revision, Action: "delete"})
+					_, _, err = f.b.Manage(Change{ID: related.ID, Revision: related.Revision, Action: "delete"})
 				}
 				if err != nil {
 					t.Fatal(err)

@@ -210,7 +210,7 @@ func TestTheBatchRefIsRefusedAfterANewArticleLinkedToIt(t *testing.T) {
 // Negative: the linked article was withdrawn after the batch was handed out.
 func TestTheBatchRefIsRefusedAfterTheLinkedArticleWasWithdrawn(t *testing.T) {
 	f := newLinkedBatch(t)
-	if _, err := f.b.Withdraw(notebook.Withdrawal{ID: f.a, Revision: f.revs[f.a], Sources: []string{f.source}, Reason: "the request was deleted"}); err != nil {
+	if _, _, err := f.b.Withdraw(notebook.Withdrawal{ID: f.a, Revision: f.revs[f.a], Sources: []string{f.source}, Reason: "the request was deleted"}); err != nil {
 		t.Fatal(err)
 	}
 	f.refusedAndHandedBack(t, f.linked)

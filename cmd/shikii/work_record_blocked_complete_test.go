@@ -115,7 +115,7 @@ func TestAnArticleOutsideTheBatchOfACompleteUpgradeCannotBeDeclaredBlocked(t *te
 	if err := b.BlockMemoryUpgrade(reviewed.ID, keys[reviewed.ID].Revision, keys[reviewed.ID].Key, "Declared although nothing waits for it."); err == nil {
 		t.Fatal("an article that nothing waits for is not declared blocked")
 	}
-	if _, err := b.Withdraw(notebook.Withdrawal{ID: gone.ID, Revision: gone.Revision, Sources: []string{source}, Reason: "the request was deleted"}); err != nil {
+	if _, _, err := b.Withdraw(notebook.Withdrawal{ID: gone.ID, Revision: gone.Revision, Sources: []string{source}, Reason: "the request was deleted"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := b.BlockMemoryUpgrade(gone.ID, gone.Revision, keys[gone.ID].Key, "Declared although it is withdrawn."); err == nil {

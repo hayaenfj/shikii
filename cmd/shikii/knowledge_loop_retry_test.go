@@ -125,7 +125,7 @@ func TestArticleEditKeepsChangedPremiseWarning(t *testing.T) {
 	if err != nil || len(before.Lessons[0].Recheck) != 1 {
 		t.Fatal("missing initial warning", err)
 	}
-	edited, err := b.Manage(notebook.Change{ID: p.ID, Revision: p.Revision, Action: "edit", Title: "Changed title", Lesson: p.Lesson, AppliesTo: p.AppliesTo, Kind: p.Kind, Scene: p.Scene})
+	edited, _, err := b.Manage(notebook.Change{ID: p.ID, Revision: p.Revision, Action: "edit", Title: "Changed title", Lesson: p.Lesson, AppliesTo: p.AppliesTo, Kind: p.Kind, Scene: p.Scene})
 	if err != nil {
 		t.Fatal(err)
 	}

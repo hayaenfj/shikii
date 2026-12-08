@@ -135,7 +135,7 @@ func TestPatchAndTheKnowledgePageSettleTheBodyForTheSavesThatFollow(t *testing.T
 			}
 			settled = *patched.Page
 		default:
-			managed, err := b.Manage(Change{ID: second.ID, Revision: second.Revision, Action: "edit", Title: second.Title, Lesson: second.Lesson, AppliesTo: second.AppliesTo, Body: second.Body + "\n" + erosionLine(13), Kind: second.Kind, Scene: second.Scene})
+			managed, _, err := b.Manage(Change{ID: second.ID, Revision: second.Revision, Action: "edit", Title: second.Title, Lesson: second.Lesson, AppliesTo: second.AppliesTo, Body: second.Body + "\n" + erosionLine(13), Kind: second.Kind, Scene: second.Scene})
 			if err != nil {
 				t.Fatal(err)
 			}

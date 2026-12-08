@@ -21,6 +21,9 @@ import (
 
 var stdout io.Writer = os.Stdout
 
+// stderr is where a command that has already printed its answer on stdout says what the caller should also know (wiki withdraw's warnings).
+var stderr io.Writer = os.Stderr
+
 func main() {
 	if len(os.Args) < 2 {
 		usage()

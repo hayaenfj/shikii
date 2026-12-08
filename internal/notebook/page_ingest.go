@@ -28,11 +28,14 @@ func (b Book) Ingest(d Draft) (Result, error) {
 	d.refuseBodyLoss = true
 	result, err := b.ingest(d, false)
 	if err != nil && result.committed {
-		result.Warnings = []string{"The article was saved at page.revision, but derived index, log or source-review records need recovery. Run wiki lint and reread the article; do not resend the save."}
+		result.Warnings = []string{savedButDerivedFailed}
 		err = nil
 	}
 	return result, err
 }
+
+// savedButDerivedFailed is the warning for a save whose article was written but whose index, log or source-review records were not (Ingest and Manage).
+const savedButDerivedFailed = "The article was saved at page.revision, but derived index, log or source-review records need recovery. Run wiki lint and reread the article; do not resend the save."
 
 func (b Book) ingest(d Draft, locked bool) (Result, error) {
 	result := Result{Reviewed: []string{}}

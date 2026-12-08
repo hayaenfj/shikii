@@ -151,7 +151,7 @@ func TestCompletionFinalSaveRejectsChangedPremise(t *testing.T) {
 			case "edit":
 				completionPublicPatch(t, page)
 			case "delete":
-				_, err = book.Manage(notebook.Change{ID: page.ID, Revision: page.Revision, Action: "delete"})
+				_, _, err = book.Manage(notebook.Change{ID: page.ID, Revision: page.Revision, Action: "delete"})
 			case "unreadable":
 				err = os.WriteFile(filepath.Join(root, "wiki", "lessons", store.StoreName(root, book.Scope), page.ID+".md"), []byte("synthetic unreadable article"), 0600)
 			case "source-unavailable":

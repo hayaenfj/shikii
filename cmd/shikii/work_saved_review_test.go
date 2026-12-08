@@ -70,7 +70,7 @@ func TestWorkSavedArticleReviewRequiresCurrentArticle(t *testing.T) {
 				err = os.WriteFile(paths[0], []byte("damaged synthetic article"), 0o600)
 			case "deleted":
 				review := saved["procedure_reviews"].([]any)[0].(map[string]any)
-				_, err = b.Manage(notebook.Change{ID: page.ID, Revision: review["revision"].(string), Action: "delete"})
+				_, _, err = b.Manage(notebook.Change{ID: page.ID, Revision: review["revision"].(string), Action: "delete"})
 			}
 			if err != nil {
 				t.Fatal(err)

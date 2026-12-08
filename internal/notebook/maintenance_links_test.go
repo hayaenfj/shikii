@@ -46,7 +46,7 @@ func TestRelatedGoneSaysWhatEachLinkIsNow(t *testing.T) {
 			return GoneLink{ID: target.ID, Status: "withdrawn", Title: target.Title}
 		},
 		"deleted": func(t *testing.T, b Book, src string, target Page) GoneLink {
-			if _, err := b.Manage(Change{ID: target.ID, Revision: target.Revision, Action: "delete"}); err != nil {
+			if _, _, err := b.Manage(Change{ID: target.ID, Revision: target.Revision, Action: "delete"}); err != nil {
 				t.Fatal(err)
 			}
 			return GoneLink{ID: target.ID, Status: "deleted", Title: target.Title}
@@ -255,7 +255,7 @@ func TestWhatCountsAsNamingAnArticle(t *testing.T) {
 	replacedTarget := structureArticle(t, b, src, "Replaced target", "rule", "when testing")
 	replace(t, b, src, replacedTarget, "when testing")
 	withdraw(t, b, src, withdrawnTarget)
-	if _, err := b.Manage(Change{ID: deletedTarget.ID, Revision: deletedTarget.Revision, Action: "delete"}); err != nil {
+	if _, _, err := b.Manage(Change{ID: deletedTarget.ID, Revision: deletedTarget.Revision, Action: "delete"}); err != nil {
 		t.Fatal(err)
 	}
 	asks := func(title, lesson, body string, related ...string) []string {

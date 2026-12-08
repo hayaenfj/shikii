@@ -173,7 +173,7 @@ func TestTheIndexListsExactlyTheLiveArticles(t *testing.T) {
 		t.Fatal(err)
 	}
 	gone := indexArticle(t, b, src, "Withdrawn one", "rule", "when listing")
-	if _, err := b.Withdraw(Withdrawal{ID: gone.ID, Revision: gone.Revision, Sources: []string{src}, Reason: "the request was deleted"}); err != nil {
+	if _, _, err := b.Withdraw(Withdrawal{ID: gone.ID, Revision: gone.Revision, Sources: []string{src}, Reason: "the request was deleted"}); err != nil {
 		t.Fatal(err)
 	}
 	lostSource := seed(t, b, 2)
@@ -343,7 +343,7 @@ func TestTopicsAreTheScenesTwoLiveArticlesShare(t *testing.T) {
 	}
 	indexArticle(t, b, src, "Alone", "rule", "when alone")
 	gone := indexArticle(t, b, src, "Withdrawn", "rule", "when committing")
-	if _, err := b.Withdraw(Withdrawal{ID: gone.ID, Revision: gone.Revision, Sources: []string{src}, Reason: "the request was deleted"}); err != nil {
+	if _, _, err := b.Withdraw(Withdrawal{ID: gone.ID, Revision: gone.Revision, Sources: []string{src}, Reason: "the request was deleted"}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := b.Topics()
@@ -532,7 +532,7 @@ func TestTheIndexIsTheIndexOfTheLiveArticlesRightAfterEveryOperationThatChangesW
 		arts = append(arts, indexArticle(t, b, src, fmt.Sprintf("Listing rule %d", i), "rule", "when listing"))
 	}
 	check("saves")
-	if _, err := b.Withdraw(Withdrawal{ID: arts[0].ID, Revision: arts[0].Revision, Sources: []string{src}, Reason: "the request was deleted"}); err != nil {
+	if _, _, err := b.Withdraw(Withdrawal{ID: arts[0].ID, Revision: arts[0].Revision, Sources: []string{src}, Reason: "the request was deleted"}); err != nil {
 		t.Fatal(err)
 	}
 	check("withdraw")
@@ -543,21 +543,21 @@ func TestTheIndexIsTheIndexOfTheLiveArticlesRightAfterEveryOperationThatChangesW
 	if err != nil || len(withdrawn.Lessons) != 1 {
 		t.Fatalf("%v %v", withdrawn, err)
 	}
-	if _, err := b.Manage(Change{ID: arts[0].ID, Revision: withdrawn.Lessons[0].Revision, Action: "restore"}); err != nil {
+	if _, _, err := b.Manage(Change{ID: arts[0].ID, Revision: withdrawn.Lessons[0].Revision, Action: "restore"}); err != nil {
 		t.Fatal(err)
 	}
 	check("restore")
 	if !strings.Contains(readIndex(t, b), arts[0].ID) {
 		t.Fatal("a restored article is not in the index")
 	}
-	if _, err := b.Manage(Change{ID: arts[1].ID, Revision: arts[1].Revision, Action: "delete"}); err != nil {
+	if _, _, err := b.Manage(Change{ID: arts[1].ID, Revision: arts[1].Revision, Action: "delete"}); err != nil {
 		t.Fatal(err)
 	}
 	check("delete")
 	if strings.Contains(readIndex(t, b), arts[1].ID) {
 		t.Fatal("a deleted article is still in the index")
 	}
-	if _, err := b.Manage(Change{ID: arts[2].ID, Revision: arts[2].Revision, Action: "edit", Title: "Listing rule 2 edited", Lesson: arts[2].Lesson, AppliesTo: arts[2].AppliesTo, Body: "", Kind: "howto", Scene: "when editing"}); err != nil {
+	if _, _, err := b.Manage(Change{ID: arts[2].ID, Revision: arts[2].Revision, Action: "edit", Title: "Listing rule 2 edited", Lesson: arts[2].Lesson, AppliesTo: arts[2].AppliesTo, Body: "", Kind: "howto", Scene: "when editing"}); err != nil {
 		t.Fatal(err)
 	}
 	check("edit")

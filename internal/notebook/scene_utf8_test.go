@@ -31,7 +31,7 @@ func TestSceneThatIsNotUTF8IsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := *edited.Page
-	if _, err := b.Manage(Change{ID: p.ID, Revision: p.Revision, Action: "edit", Title: p.Title, Lesson: p.Lesson, AppliesTo: p.AppliesTo, Kind: p.Kind, Scene: broken}); err == nil {
+	if _, _, err := b.Manage(Change{ID: p.ID, Revision: p.Revision, Action: "edit", Title: p.Title, Lesson: p.Lesson, AppliesTo: p.AppliesTo, Kind: p.Kind, Scene: broken}); err == nil {
 		t.Error("an edit saved a scene that is not UTF-8")
 	}
 	dir, err := b.directory(false, "pages")

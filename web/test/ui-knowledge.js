@@ -469,6 +469,26 @@ export async function checkWithdrawnLeavesTheListWhenDecided() {
   } finally { globalThis.fetch = originalFetch; data.state = originalState; }
 }
 
+// A save that is stored but whose index or log could not be written comes back with warnings beside the page: the notice shows them as written (one notice), a save with nothing to warn about shows none, and the list keeps the page alone.
+export async function checkArticleSaveWarningIsShown() {
+  const originalFetch = globalThis.fetch, originalState = data.state, originalShown = toastState.shown;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ specs: [], wiki: {}, items: [] }) });
+  const warning = 'The article was saved at page.revision, but derived index, log or source-review records need recovery. Run wiki lint and reread the article; do not resend the save.';
+  const page = { id: '0000000000000001', revision: '00000000000000a1', status: 'hypothesis', title: 'Article', lesson: 'Summary', applies_to: 'Docs', kind: 'howto', scene: 'Docs', sources: [] };
+  try {
+    data.state = { specs: [], wiki: { lessons: [], withdrawn: [] } };
+    toastState.shown = false;
+    applyArticle({ ...page });
+    const quiet = !toastState.shown;
+    applyArticle({ ...page, revision: '00000000000000a2', warnings: [warning] });
+    const shown = toastState.shown && toastState.msg.includes(warning) && toastState.msg === t('articleWarning')(warning);
+    const pageOnly = data.state.wiki.lessons.length === 1 && data.state.wiki.lessons[0].revision === '00000000000000a2' && !('warnings' in data.state.wiki.lessons[0]);
+    const ok = quiet && shown && pageOnly;
+    console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (a save with a warning: no notice without a warning=' + quiet + ', the warning is shown as written=' + shown + ', the list keeps the page alone=' + pageOnly + ')');
+    return ok;
+  } finally { globalThis.fetch = originalFetch; data.state = originalState; toastState.shown = originalShown; }
+}
+
 export async function checkBackgroundArticleDraft(target) {
   const originalFetch=globalThis.fetch, originalState=data.state, originalUI={...ui};
   const article={id:'0000000000000001',revision:'0000000000000002',title:'Original',lesson:'Summary',applies_to:'Docs',body:'Body',kind:'howto',scene:'Docs',sources:[]};

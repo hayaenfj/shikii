@@ -5,6 +5,7 @@
 import { SvelteSet } from 'svelte/reactivity';
 import { api } from './api.js';
 import { t } from './i18n.svelte.js';
+import { toast } from './toast.svelte.js';
 import { read, write } from './prefs.js';
 
 // With ?spec=<id>&trace=<trace_id> in the URL, start with that decision first on the Answer screen (comes from the hook's "answer later → URL")
@@ -76,7 +77,10 @@ export function refresh() {
   return load();
 }
 // Invalidate lists requested before the write completed, then show the saved result.
-export function applyArticle(article) {
+export function applyArticle(saved) {
+  // The save's warnings (the article is stored, but its index or log could not be written) come beside the page: the notice shows them as written, and the list keeps the page alone
+  const { warnings, ...article } = saved;
+  if (warnings?.length) toast(t('articleWarning')(warnings.join(' ')), 15000);
   dropPendingLoads();
   if (data.state?.wiki) {
     const lessons = data.state.wiki.lessons || [];

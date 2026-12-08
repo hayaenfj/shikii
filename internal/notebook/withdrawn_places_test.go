@@ -14,7 +14,7 @@ func withdrawnProcedure(t *testing.T, f *outcomeFixture) (live, withdrawn Page) 
 	t.Helper()
 	live = f.page("howto", "Export procedure", "Check the export.", "exports", "Run the raw parser.")
 	f.report(live, "Linux arm64", "Quoted input was cut.", "Use the quoted parser.", "Fixed")
-	withdrawn, err := f.b.Withdraw(Withdrawal{ID: live.ID, Revision: live.Revision, Sources: []string{f.source}, Reason: "the request was deleted"})
+	withdrawn, _, err := f.b.Withdraw(Withdrawal{ID: live.ID, Revision: live.Revision, Sources: []string{f.source}, Reason: "the request was deleted"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestAWithdrawnArticleIsNoMaintenanceTask(t *testing.T) {
 	if err != nil || keysErr != nil || maintenanceTask(tasks, live.ID) == nil || keys[live.ID].PageID != live.ID {
 		t.Fatalf("a live article is a review task and has a key: %+v %v %v %v", tasks, err, keys, keysErr)
 	}
-	if _, err := f.b.Withdraw(Withdrawal{ID: live.ID, Revision: live.Revision, Sources: []string{f.source}, Reason: "the request was deleted"}); err != nil {
+	if _, _, err := f.b.Withdraw(Withdrawal{ID: live.ID, Revision: live.Revision, Sources: []string{f.source}, Reason: "the request was deleted"}); err != nil {
 		t.Fatal(err)
 	}
 	tasks, err = f.b.Maintenance()
@@ -78,7 +78,7 @@ func TestLearningDoesNotConnectToAWithdrawnArticle(t *testing.T) {
 	one := growthIndependentPage(t, b, source, "Synthetic experience one", "One unique passage that stays.")
 	two := growthIndependentPage(t, b, source, "Synthetic experience two", "Another unique passage that stays.")
 	goes := growthIndependentPage(t, b, source, "Synthetic experience that goes", "One unique passage that goes.")
-	goes, err := b.Withdraw(Withdrawal{ID: goes.ID, Revision: goes.Revision, Sources: []string{source}, Reason: "the request was deleted"})
+	goes, _, err := b.Withdraw(Withdrawal{ID: goes.ID, Revision: goes.Revision, Sources: []string{source}, Reason: "the request was deleted"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,9 +150,9 @@ func TestAGoneRenamedArticleKeepsItsTitlesFromANewLesson(t *testing.T) {
 				t.Fatal(err)
 			}
 			if state == "withdrawn" {
-				_, err = b.Withdraw(Withdrawal{ID: renamed.Page.ID, Revision: renamed.Page.Revision, Sources: []string{src}, Reason: "the request was deleted"})
+				_, _, err = b.Withdraw(Withdrawal{ID: renamed.Page.ID, Revision: renamed.Page.Revision, Sources: []string{src}, Reason: "the request was deleted"})
 			} else {
-				_, err = b.Manage(Change{ID: renamed.Page.ID, Revision: renamed.Page.Revision, Action: "delete"})
+				_, _, err = b.Manage(Change{ID: renamed.Page.ID, Revision: renamed.Page.Revision, Action: "delete"})
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -206,7 +206,7 @@ func TestMemoryUpgradeExcludesWithdrawnArticles(t *testing.T) {
 	if err != nil || u.Total != 1 || u.Withdrawn != 0 || len(u.Tasks) != 1 || u.Tasks[0].PageID != during.Page.ID {
 		t.Fatalf("only the article that was not withdrawn is a target: %+v %v (withdrawn before: %s)", u, err, before.ID)
 	}
-	if _, err := b.Withdraw(Withdrawal{ID: during.Page.ID, Revision: during.Page.Revision, Sources: []string{during.Page.Sources[0].ID}, Reason: "the request was deleted"}); err != nil {
+	if _, _, err := b.Withdraw(Withdrawal{ID: during.Page.ID, Revision: during.Page.Revision, Sources: []string{during.Page.Sources[0].ID}, Reason: "the request was deleted"}); err != nil {
 		t.Fatal(err)
 	}
 	u, err = b.MemoryUpgrade()
@@ -221,13 +221,13 @@ func TestEditOrWithdrawalOfAWithdrawnArticleIsRefusedAsAConflict(t *testing.T) {
 	b := Book{Root: t.TempDir(), Scope: "/work/project"}
 	src := workSource(t, b, "agent", 1)
 	_, gone := withdrawnArticle(t, b, "Waiting for a person", []string{src})
-	if _, err := b.Manage(Change{ID: gone.ID, Revision: gone.Revision, Action: "edit", Title: "Edited", Lesson: "Edited", AppliesTo: "Docs", Kind: "rule", Scene: "always"}); !errors.Is(err, ErrArticleConflict) {
+	if _, _, err := b.Manage(Change{ID: gone.ID, Revision: gone.Revision, Action: "edit", Title: "Edited", Lesson: "Edited", AppliesTo: "Docs", Kind: "rule", Scene: "always"}); !errors.Is(err, ErrArticleConflict) {
 		t.Fatalf("an edit that fits is refused as a conflict: %v", err)
 	}
-	if _, err := b.Manage(Change{ID: gone.ID, Revision: gone.Revision, Action: "edit"}); !errors.Is(err, ErrArticleConflict) {
+	if _, _, err := b.Manage(Change{ID: gone.ID, Revision: gone.Revision, Action: "edit"}); !errors.Is(err, ErrArticleConflict) {
 		t.Fatalf("an edit without a summary is refused as a conflict, not for what it lacks: %v", err)
 	}
-	if _, err := b.Withdraw(Withdrawal{ID: gone.ID, Revision: gone.Revision, Sources: []string{src}, Reason: "again"}); !errors.Is(err, ErrArticleConflict) {
+	if _, _, err := b.Withdraw(Withdrawal{ID: gone.ID, Revision: gone.Revision, Sources: []string{src}, Reason: "again"}); !errors.Is(err, ErrArticleConflict) {
 		t.Fatalf("a withdrawal of a withdrawn article is a conflict, not a question about its sources: %v", err)
 	}
 }

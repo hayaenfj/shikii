@@ -56,7 +56,7 @@ func TestStatusSaysHowManyWithdrawnArticlesWaitForAPerson(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		w, err := book.Withdraw(notebook.Withdrawal{ID: r.Page.ID, Revision: r.Page.Revision, Sources: []string{src.ID}, Reason: "the request was deleted"})
+		w, _, err := book.Withdraw(notebook.Withdrawal{ID: r.Page.ID, Revision: r.Page.Revision, Sources: []string{src.ID}, Reason: "the request was deleted"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -65,13 +65,13 @@ func TestStatusSaysHowManyWithdrawnArticlesWaitForAPerson(t *testing.T) {
 	if l := line(); !strings.HasPrefix(l, "withdrawn articles: 2,") || !strings.Contains(l, "Knowledge page") || page() != 2.0 {
 		t.Fatalf("status says two withdrawn articles wait for a person: %q %v", l, page())
 	}
-	if _, err := book.Manage(notebook.Change{ID: withdrawn[0].ID, Revision: withdrawn[0].Revision, Action: "restore"}); err != nil {
+	if _, _, err := book.Manage(notebook.Change{ID: withdrawn[0].ID, Revision: withdrawn[0].Revision, Action: "restore"}); err != nil {
 		t.Fatal(err)
 	}
 	if l := line(); !strings.HasPrefix(l, "withdrawn articles: 1,") || page() != 1.0 {
 		t.Fatalf("a restored article no longer waits: %q %v", l, page())
 	}
-	if _, err := book.Manage(notebook.Change{ID: withdrawn[1].ID, Revision: withdrawn[1].Revision, Action: "delete"}); err != nil {
+	if _, _, err := book.Manage(notebook.Change{ID: withdrawn[1].ID, Revision: withdrawn[1].Revision, Action: "delete"}); err != nil {
 		t.Fatal(err)
 	}
 	if l := line(); l != "" || page() != 0.0 {
@@ -87,14 +87,14 @@ func TestTheHookDoesNotDeliverAWithdrawnArticleUntilAPersonRestoresIt(t *testing
 	if memoryEffectPrompt(t, scope, "s1") == "" {
 		t.Fatal("precondition: a request that matches the article is given it")
 	}
-	withdrawn, err := book.Withdraw(notebook.Withdrawal{ID: draft.ID, Revision: revision, Sources: draft.Sources, Reason: "the request was deleted"})
+	withdrawn, _, err := book.Withdraw(notebook.Withdrawal{ID: draft.ID, Revision: revision, Sources: draft.Sources, Reason: "the request was deleted"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := memoryEffectPrompt(t, scope, "s2"); got != "" {
 		t.Fatalf("a withdrawn article is given to no request: %s", got)
 	}
-	if _, err := book.Manage(notebook.Change{ID: withdrawn.ID, Revision: withdrawn.Revision, Action: "restore"}); err != nil {
+	if _, _, err := book.Manage(notebook.Change{ID: withdrawn.ID, Revision: withdrawn.Revision, Action: "restore"}); err != nil {
 		t.Fatal(err)
 	}
 	if memoryEffectPrompt(t, scope, "s3") == "" {

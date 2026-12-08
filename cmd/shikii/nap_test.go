@@ -791,11 +791,11 @@ func TestNapLeavesOutArticlesThatWereWithdrawnDeletedOrReplaced(t *testing.T) {
 		saveConversation(t, st, scope, fmt.Sprintf("%016x", i), now.Add(-time.Duration(i)*time.Hour), "a reply")
 	}
 	withdrawn := saveNapArticle(t, book, napDraft(draft, "To be withdrawn", "0000000000000004"))
-	if _, err := book.Withdraw(notebook.Withdrawal{ID: withdrawn.ID, Revision: withdrawn.Revision, Sources: []string{"0000000000000004"}, Reason: "The work that made it took it back."}); err != nil {
+	if _, _, err := book.Withdraw(notebook.Withdrawal{ID: withdrawn.ID, Revision: withdrawn.Revision, Sources: []string{"0000000000000004"}, Reason: "The work that made it took it back."}); err != nil {
 		t.Fatal(err)
 	}
 	deleted := saveNapArticle(t, book, napDraft(draft, "To be deleted", "0000000000000005"))
-	if _, err := book.Manage(notebook.Change{ID: deleted.ID, Revision: deleted.Revision, Action: "delete"}); err != nil {
+	if _, _, err := book.Manage(notebook.Change{ID: deleted.ID, Revision: deleted.Revision, Action: "delete"}); err != nil {
 		t.Fatal(err)
 	}
 	replaced := saveNapArticle(t, book, napDraft(draft, "To be replaced", "0000000000000006"))

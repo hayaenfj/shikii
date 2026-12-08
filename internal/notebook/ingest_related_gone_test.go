@@ -11,7 +11,7 @@ func TestRelatedToGoneArticleRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Manage(Change{ID: a.Page.ID, Revision: a.Page.Revision, Action: "delete"}); err != nil {
+	if _, _, err := b.Manage(Change{ID: a.Page.ID, Revision: a.Page.Revision, Action: "delete"}); err != nil {
 		t.Fatal(err)
 	}
 	d := draft(seed(t, b, 2), "Article B")

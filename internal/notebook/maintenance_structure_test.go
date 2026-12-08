@@ -94,7 +94,7 @@ func replace(t *testing.T, b Book, source string, old Page, scene string) Page {
 
 func withdraw(t *testing.T, b Book, source string, p Page) {
 	t.Helper()
-	if _, err := b.Withdraw(Withdrawal{ID: p.ID, Revision: p.Revision, Sources: []string{source}, Reason: "the request was deleted"}); err != nil {
+	if _, _, err := b.Withdraw(Withdrawal{ID: p.ID, Revision: p.Revision, Sources: []string{source}, Reason: "the request was deleted"}); err != nil {
 		t.Fatal(err)
 	}
 }

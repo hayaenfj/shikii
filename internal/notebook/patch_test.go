@@ -51,7 +51,7 @@ func TestPatchRejectsAmbiguityAndKeepsEvidence(t *testing.T) {
 		t.Fatal("unrelated evidence was lost")
 	}
 	patch.Revision = applied.Page.Revision
-	_, err = b.Manage(Change{ID: p.ID, Revision: patch.Revision, Action: "delete"})
+	_, _, err = b.Manage(Change{ID: p.ID, Revision: patch.Revision, Action: "delete"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,7 +18,7 @@ func TestManageArticlePreservesEvidenceAndRejectsStaleEdits(t *testing.T) {
 	}
 	old := *r.Page
 	c := Change{ID: old.ID, Revision: old.Revision, Action: "edit", Title: "Updated article", Lesson: "Updated summary", AppliesTo: "Updating docs", Body: "More detail", Kind: "howto", Scene: "Documentation"}
-	got, err := b.Manage(c)
+	got, _, err := b.Manage(c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,15 +29,15 @@ func TestManageArticlePreservesEvidenceAndRejectsStaleEdits(t *testing.T) {
 	if err != nil || (len(history.Lessons) != 1 || history.Lessons[0].Revision != old.Revision || history.Lessons[0].Title != old.Title || !reflect.DeepEqual(history.Lessons[0].Sources, old.Sources)) {
 		t.Fatalf("history changed: %+v %v", history, err)
 	}
-	if _, err := b.Manage(c); !errors.Is(err, ErrArticleConflict) {
+	if _, _, err := b.Manage(c); !errors.Is(err, ErrArticleConflict) {
 		t.Fatalf("stale edit: %v", err)
 	}
 	c.Action = "delete"
-	if _, err := b.Manage(c); !errors.Is(err, ErrArticleConflict) {
+	if _, _, err := b.Manage(c); !errors.Is(err, ErrArticleConflict) {
 		t.Fatalf("stale delete: %v", err)
 	}
 	c.Action, c.Revision, c.Title = "edit", got.Revision, strings.Repeat("x", 201)
-	if _, err := b.Manage(c); err == nil {
+	if _, _, err := b.Manage(c); err == nil {
 		t.Fatal("oversized title accepted")
 	}
 	current, _ := b.Query("lesson:" + old.ID)
@@ -62,7 +62,7 @@ func TestDeleteArticleStopsDeliveryWithoutRestoringReplacedArticle(t *testing.T)
 		t.Fatal(err)
 	}
 	p := *second.Page
-	deleted, err := b.Manage(Change{ID: p.ID, Revision: p.Revision, Action: "delete"})
+	deleted, _, err := b.Manage(Change{ID: p.ID, Revision: p.Revision, Action: "delete"})
 	if err != nil || deleted.Status != "deleted" || deleted.Previous != p.Revision {
 		t.Fatalf("delete: %+v %v", deleted, err)
 	}
@@ -93,10 +93,10 @@ func TestDeleteArticleStopsDeliveryWithoutRestoringReplacedArticle(t *testing.T)
 	if _, err := b.Ingest(d); !errors.Is(err, ErrArticleConflict) {
 		t.Fatalf("same title restored a deleted article: %v", err)
 	}
-	if _, err := b.Manage(Change{ID: p.ID, Revision: deleted.Revision, Action: "delete"}); !errors.Is(err, ErrArticleConflict) {
+	if _, _, err := b.Manage(Change{ID: p.ID, Revision: deleted.Revision, Action: "delete"}); !errors.Is(err, ErrArticleConflict) {
 		t.Fatalf("second deletion: %v", err)
 	}
-	if _, err := b.Manage(Change{ID: first.Page.ID, Revision: first.Page.Revision, Action: "delete"}); !errors.Is(err, ErrArticleConflict) {
+	if _, _, err := b.Manage(Change{ID: first.Page.ID, Revision: first.Page.Revision, Action: "delete"}); !errors.Is(err, ErrArticleConflict) {
 		t.Fatalf("replaced article is not editable: %v", err)
 	}
 	for _, ref := range []string{"lesson:" + p.ID, "lesson:" + p.ID + "@" + p.Revision} {
@@ -123,7 +123,7 @@ func TestDeletedReplacementSurvivesSourceFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deleted, err := b.Manage(Change{ID: current.Page.ID, Revision: current.Page.Revision, Action: "delete"})
+	deleted, _, err := b.Manage(Change{ID: current.Page.ID, Revision: current.Page.Revision, Action: "delete"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,11 +175,11 @@ func TestDeletedRenamedArticleCannotBeRecreated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	edited, err := b.Manage(Change{ID: first.Page.ID, Revision: first.Page.Revision, Action: "edit", Title: "Renamed title", Lesson: d.Lesson, AppliesTo: d.AppliesTo, Kind: d.Kind, Scene: d.Scene})
+	edited, _, err := b.Manage(Change{ID: first.Page.ID, Revision: first.Page.Revision, Action: "edit", Title: "Renamed title", Lesson: d.Lesson, AppliesTo: d.AppliesTo, Kind: d.Kind, Scene: d.Scene})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Manage(Change{ID: edited.ID, Revision: edited.Revision, Action: "delete"}); err != nil {
+	if _, _, err := b.Manage(Change{ID: edited.ID, Revision: edited.Revision, Action: "delete"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, title := range []string{"Original title", "Renamed title"} {
@@ -215,7 +215,7 @@ func TestManageRechecksRevisionAfterLock(t *testing.T) {
 	}
 	defer func() { lockBusy = nil }()
 	result := make(chan error, 1)
-	go func() { _, err := b.Manage(c); result <- err }()
+	go func() { _, _, err := b.Manage(c); result <- err }()
 	<-busy
 	d.ID = r.Page.ID
 	d.Lesson = "New summary while deletion waits"

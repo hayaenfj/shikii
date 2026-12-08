@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -71,5 +72,57 @@ func TestWikiWithdrawRunsOnlyFromTheCommandLine(t *testing.T) {
 	view, err := (notebook.Book{Root: root, Scope: scope}).Query("lesson:" + got.ID)
 	if err != nil || len(view.Lessons) != 1 || view.Lessons[0].Status != "withdrawn" || view.Lessons[0].Revision != got.Revision {
 		t.Fatalf("nothing an agent can run changes the withdrawn article: %+v %v", view.Lessons, err)
+	}
+}
+
+// A withdrawal that is saved while the index cannot be written still prints the withdrawn page on standard output, and says on standard error that
+// the derived files need wiki lint (the caller that reads the page from standard output is not changed).
+func TestWikiWithdrawTellsOnStandardErrorWhenTheIndexFails(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	t.Setenv("HOME", filepath.Join(dir, "home"))
+	capture(t, func() error { return cmdInit(nil) })
+	in, _ := json.Marshal(notebook.Observation{Kind: "agent", Title: "a task reached its goal", Content: "the report", Reference: "chiten:t3/run1", Version: "chiten", ObservedAt: time.Now()})
+	var out string
+	withStdin(t, string(in), func() { out = capture(t, func() error { return cmdNotebook([]string{"capture"}) }) })
+	var src notebook.Observation
+	if err := json.Unmarshal([]byte(out), &src); err != nil || src.ID == "" {
+		t.Fatalf("capture: %v %s", err, out)
+	}
+	draft, _ := json.Marshal(map[string]any{"sources": []string{src.ID}, "title": "a task reached its goal", "lesson": "a task reached its goal", "applies_to": "when a chiten task runs", "kind": "history", "scene": "when a chiten task reached its goal", "body": "the report"})
+	withStdin(t, string(draft), func() { out = capture(t, func() error { return cmdNotebook([]string{"ingest"}) }) })
+	var ingested struct {
+		Page struct {
+			ID, Revision string
+		} `json:"page"`
+	}
+	if err := json.Unmarshal([]byte(out), &ingested); err != nil || ingested.Page.ID == "" {
+		t.Fatalf("ingest: %v %s", err, out)
+	}
+	indexes, _ := filepath.Glob(filepath.Join(dir, ".shikii", "wiki", "lessons", "*", "index.md"))
+	if len(indexes) != 1 {
+		t.Fatalf("precondition: one index.md, got %v", indexes)
+	}
+	if err := os.Remove(indexes[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(indexes[0], "x"), 0o700); err != nil { // the index cannot be written now
+		t.Fatal(err)
+	}
+	w, _ := json.Marshal(notebook.Withdrawal{ID: ingested.Page.ID, Revision: ingested.Page.Revision, Sources: []string{src.ID}, Reason: "the request was deleted"})
+	var errText strings.Builder
+	old := stderr
+	stderr = &errText
+	defer func() { stderr = old }()
+	withStdin(t, string(w), func() { out = capture(t, func() error { return cmdNotebook([]string{"withdraw"}) }) })
+	var got notebook.Page
+	if err := json.Unmarshal([]byte(out), &got); err != nil || got.Status != "withdrawn" {
+		t.Fatalf("the withdrawal was saved, so the page is printed: %v %s", err, out)
+	}
+	if strings.Contains(out, "warnings") {
+		t.Fatalf("standard output stays the page alone: %s", out)
+	}
+	if !strings.Contains(errText.String(), "wiki lint") {
+		t.Fatalf("standard error must say to run wiki lint, got %q", errText.String())
 	}
 }

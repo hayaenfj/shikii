@@ -51,7 +51,7 @@ func structureUpgradeFixture(t *testing.T, pairs int) (repo, root string, b note
 		}
 	}
 	for _, p := range partners {
-		if _, err := b.Withdraw(notebook.Withdrawal{ID: p.ID, Revision: p.Revision, Sources: []string{s.ID}, Reason: "the request was deleted"}); err != nil {
+		if _, _, err := b.Withdraw(notebook.Withdrawal{ID: p.ID, Revision: p.Revision, Sources: []string{s.ID}, Reason: "the request was deleted"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -260,7 +260,7 @@ func TestAnArticleThatLinksToABrokenSourceIsReviewedAndRecordedThroughTheBundle(
 		}
 	}
 	// the partner goes (the linking article is alone in its scene now), and the target loses the file of its source
-	if _, err := b.Withdraw(notebook.Withdrawal{ID: partner.ID, Revision: partner.Revision, Sources: []string{own}, Reason: "the request was deleted"}); err != nil {
+	if _, _, err := b.Withdraw(notebook.Withdrawal{ID: partner.ID, Revision: partner.Revision, Sources: []string{own}, Reason: "the request was deleted"}); err != nil {
 		t.Fatal(err)
 	}
 	broken := 0
