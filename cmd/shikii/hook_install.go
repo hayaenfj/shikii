@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"math"
@@ -364,6 +366,15 @@ func hookInstall(args []string, install bool) error {
 	for _, t := range hookTargets {
 		settings := filepath.Join(home, t.rel)
 		changed, err := editHooks(settings, install, hookEventsFor(t.who))
+		// a file shikii leaves as written (comments, a key written twice, or one it cannot write) is the person's: say which hooks to add by hand and
+		// go on with the other files and the model, as init does for opencode.json and Codex's config.toml, and end with exit 0 as init does
+		// (install.sh and shikii update stop on a failing install, which kept Codex and OpenCode from being set up at all). A file that is
+		// broken stops here as before, and so does uninstall: it has nothing to add by hand and its caller wants to know what stays
+		var left *personFileError
+		if install && errors.As(err, &left) {
+			fmt.Fprintf(stdout, "%s: shikii did not add its hooks (%v); add these under \"hooks\" by hand to use shikii from %s:\n%s", tilde(settings), left, t.who, handHookLines(hookEventsFor(t.who)))
+			continue
+		}
 		if err != nil {
 			return err
 		}
@@ -450,7 +461,7 @@ func editHooksTo(path string, install bool, hookEvents []hookEvent, write bool) 
 	if err == nil && strings.TrimSpace(string(b)) != "" { // an empty file is the same as {}
 		read, _, err := readJSONSettings(b, "hooks")
 		if err != nil {
-			return false, fmt.Errorf("%s: %w (fix it by hand; shikii does not overwrite a broken file)", path, err)
+			return false, fmt.Errorf("%s: %w (fix it by hand; shikii does not overwrite this file)", path, err)
 		}
 		cfg = read
 	}
@@ -542,11 +553,7 @@ func editHooksTo(path string, install bool, hookEvents []hookEvent, write bool) 
 			if present {
 				continue
 			}
-			group := map[string]any{"hooks": []any{map[string]any{"type": "command", "command": ev.cmd, "timeout": ev.timeout}}}
-			if ev.matcher != "" {
-				group["matcher"] = ev.matcher
-			}
-			hooks[ev.event] = append(groups, group)
+			hooks[ev.event] = append(groups, hookGroup(ev))
 			changed = true
 		}
 	}
@@ -567,6 +574,29 @@ func editHooksTo(path string, install bool, hookEvents []hookEvent, write bool) 
 		}
 	}
 	return true, writePersonJSON(path, cfg)
+}
+
+// hookGroup is the group install adds to an event's list in a settings file: one command handler, under the matcher when the event has one.
+func hookGroup(ev hookEvent) map[string]any {
+	group := map[string]any{"hooks": []any{map[string]any{"type": "command", "command": ev.cmd, "timeout": ev.timeout}}}
+	if ev.matcher != "" {
+		group["matcher"] = ev.matcher
+	}
+	return group
+}
+
+// handHookLines shows the groups install would have added (hookGroup), one event per line as JSON, for the person to put under "hooks"
+// in a settings file shikii left as written.
+func handHookLines(evs []hookEvent) string {
+	var b strings.Builder
+	for _, ev := range evs {
+		var group bytes.Buffer
+		enc := json.NewEncoder(&group)
+		enc.SetEscapeHTML(false) // a command with & or < stays as it is written
+		_ = enc.Encode(hookGroup(ev))
+		fmt.Fprintf(&b, "  %q: [%s]\n", ev.event, strings.TrimSpace(group.String()))
+	}
+	return b.String()
 }
 
 // pct is a probability as a whole percent, as the page shows the AI's confidence.
