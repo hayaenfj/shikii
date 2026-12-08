@@ -63,6 +63,7 @@ func hookDecideWithCommit(agent, specID string, inputs map[string]string, projec
 	out.Context = strings.ReplaceAll(out.Context, hookPageURL+"/", page)
 	out.System = strings.ReplaceAll(out.System, hookPageURL+"/", page)
 	out.RecordMessage = strings.ReplaceAll(out.RecordMessage, hookPageURL+"/", page)
+	out.Context, out.System, out.RecordMessage = pageNotUpInJapaneseLines(out.Context), pageNotUpInJapaneseLines(out.System), pageNotUpInJapaneseLines(out.RecordMessage) // an English line and a Japanese line each say it in their language
 	if d.Band != decide.Abstain {
 		rec := recordOf(sp, d, inputs)
 		rec.ReviewPending = store.ReviewSpec(specID)

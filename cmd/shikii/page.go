@@ -10,8 +10,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
+	"unicode"
 )
 
 // pageRecord marks where the project's page (shikii serve) is currently up (~/.shikii/agent/pages/<project id>.json).
@@ -284,12 +286,22 @@ const pageNotUp = "(the page is not up yet; the next request's hook starts it)"
 // pageNotUpJA is pageNotUp for a Japanese line: "(the page is not up yet. The hook of the next request starts it)".
 const pageNotUpJA = "(\u753b\u9762\u306f\u307e\u3060\u8d77\u52d5\u3057\u3066\u3044\u307e\u305b\u3093\u3002\u6b21\u306e\u4f9d\u983c\u306ehook\u304c\u8d77\u52d5\u3057\u307e\u3059)"
 
-// pageRefJA is pageRef for the Japanese part of a notice: the same URL, or the "not up yet" text in Japanese.
-func pageRefJA(scope string) string {
-	if r := pageRef(scope); r != pageNotUp {
-		return r
+// pageNotUpInJapanese puts the Japanese text where the Japanese part of a notice has the English "not up yet" text. A space between a full stop
+// and the text goes too: a Japanese sentence does not take one.
+func pageNotUpInJapanese(s string) string {
+	s = strings.ReplaceAll(s, "\u3002 "+pageNotUp, "\u3002"+pageNotUpJA)
+	return strings.ReplaceAll(s, pageNotUp, pageNotUpJA)
+}
+
+// pageNotUpInJapaneseLines does it for the lines of s that have Japanese in them (a notice holds an English line and a Japanese line).
+func pageNotUpInJapaneseLines(s string) string {
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		if strings.IndexFunc(l, func(r rune) bool { return unicode.In(r, unicode.Hiragana, unicode.Katakana, unicode.Han) }) >= 0 {
+			lines[i] = pageNotUpInJapanese(l)
+		}
 	}
-	return pageNotUpJA
+	return strings.Join(lines, "\n")
 }
 
 // cmdPage says where this project's page is up (URL, port, pid). It is the entry point an agent uses to answer the person whenever asked.

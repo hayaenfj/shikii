@@ -176,7 +176,7 @@ func lineSummaryFor(agent string, internal bool) string {
 			}
 			lines = append(lines, bi(
 				fmt.Sprintf("shikii: a line was drawn for %q (%d truths). %s %s", enName, s.N, en, projectPageURL(agent)),
-				fmt.Sprintf("shikii: 問い「%s」で、AIがひとりで決めてよい境目が決まりました(正解%d件)。%s %s", name, s.N, ja, pageRefJA(filepath.Dir(agent))), loc))
+				fmt.Sprintf("shikii: 問い「%s」で、AIがひとりで決めてよい境目が決まりました(正解%d件)。%s %s", name, s.N, ja, pageRef(filepath.Dir(agent))), loc))
 		case lineOneAnswer:
 			en, ja := "It keeps asking until the other answer appears.", "もう片方の答えが付くまで、今までどおり人に聞きます。"
 			if machine {

@@ -76,7 +76,7 @@ func bi(en, ja string, l hookLoc) string {
 	if l.Lang != "ja" || ja == "" {
 		return en
 	}
-	return en + "\n" + ja
+	return en + "\n" + pageNotUpInJapanese(ja) // the page of a Japanese line is told in Japanese when it is not up
 }
 
 func answerURL(specID, trace string) string {
