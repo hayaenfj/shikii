@@ -86,7 +86,7 @@
   }
 
   const bandOf = x => x.band === 'ask' ? t('bandAsk') : x.band === 'act' ? t('bandAct') : x.band === 'abstain' ? t('bandAbstain') : t('bandDiscard');
-  const word = x => { const g = prediction(x); return name(choiceOf(g.truth || '-')) + ' ' + Math.round((g.p || 0) * 100) + '%'; };
+  const word = x => { const g = prediction(x); return t('labelPct')(name(choiceOf(g.truth || '-')), Math.round((g.p || 0) * 100)); };
   function redoLine(res) {
     let line = t('redoResult')(word(res.before), word(res.after));
     if (res.truth) {

@@ -231,7 +231,7 @@
       {/if}
       <div class="btns flex flex-wrap items-center gap-2.5">
         {#each page.sources || [] as ref}
-          <button type="button" class="weak" disabled={busy === ref.id} onclick={() => source(ref.id)}>{t('notebookSource')} {ref.id.slice(0, 6)}</button>
+          <button type="button" class="weak" disabled={busy === ref.id} onclick={() => source(ref.id)}>{t('notebookSource')(ref.id.slice(0, 6))}</button>
         {/each}
       </div>
       {#each page.sources || [] as ref}

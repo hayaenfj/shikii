@@ -170,7 +170,8 @@ test('the topic count reads for any number: the counter after it is one that fit
 
 // The Japanese screen text and the Japanese documents follow one rule: no half-width space between Japanese and ASCII letters or digits
 // (an "AI" followed by a particle, a number followed by a counter), as the style guide of the documents says. The check reads the source of the dictionary and skips whole-line comments.
-// Spaces that the page code joins at run time (a label and a percentage in ItemCard.svelte) are not in this file and are not covered.
+// The dictionary functions are rendered below with stand-in values, so a space that a function joins at run time (a word, ' ', then a number) is covered too.
+// The page code must not join Japanese and a value with a space itself either: it asks the dictionary (a label and a percentage, a source id).
 test('the Japanese dictionary has no half-width space between Japanese and ASCII letters or digits', () => {
   const src = readFileSync(new URL('../src/locales/ja.js', import.meta.url), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
   const found = src.match(/[\u3040-\u30ff\u4e00-\u9fff] +[A-Za-z0-9]|[A-Za-z0-9%] +[\u3040-\u30ff\u4e00-\u9fff]/g) || [];
@@ -184,4 +185,23 @@ test('the Japanese warning of a save says to run wiki lint in Japanese and keeps
   assert.match(ja, /shikii wiki lint/);
   assert.match(ja, /\u76ee\u6b21/); // the index
   assert.match(ja, /The article was saved at page\.revision/);
+});
+
+// What a dictionary function joins at run time is not in the source text the test above reads: render every text (functions called with stand-in
+// values) and look for the same space. A function that puts ' ' between a Japanese word and the value it is given fails here.
+const jaSpaceNextToAscii = /[\u3040-\u30ff\u4e00-\u9fff] +[A-Za-z0-9]|[A-Za-z0-9%] +[\u3040-\u30ff\u4e00-\u9fff]/g;
+export function renderedWithASpace(dict) {
+  return Object.entries(dict).flatMap(([k, v]) => (rendered(v).match(jaSpaceNextToAscii) || []).map(m => k + ': ' + m));
+}
+test('the rendered Japanese texts have no half-width space between Japanese and ASCII letters or digits', () => {
+  assert.deepEqual(renderedWithASpace(locales.ja), []);
+  // a function that joins a Japanese word, a space and its value fails (the negative example)
+  assert.deepEqual(renderedWithASpace({ ...locales.ja, x: n => '\u63a2\u3057\u305f ' + n + '\u4ef6' }), ['x: \u305f 1']);
+  // the three count texts look their word up by key, so the stand-in values do not reach the word: they are read with real keys
+  const counts = { knowledgeUsageCount: ['prepared', 'with_matches', 'with_citations'], correctionCount: ['delivered', 'followed', 'repeated', 'not_applicable', 'unknown', 'pending'], memoryEffectCount: ['delivered', 'helpful', 'unused', 'harmful', 'unknown', 'pending'] };
+  for (const [fn, keys] of Object.entries(counts)) for (const key of keys) {
+    const text = locales.ja[fn](key, 3);
+    assert.match(text, /3\u4ef6$/, fn + ' ' + key + ': ' + text);
+    assert.deepEqual(text.match(jaSpaceNextToAscii), null, fn + ' ' + key + ': ' + text);
+  }
 });
