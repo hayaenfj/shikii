@@ -150,6 +150,7 @@ This comparison is with the public description of the memory feature as checked 
 | 0.46.5 | No change in the design of how shikii remembers. Bug fixes, among them the wiki search and the rule that the same lesson is not handed over again within an hour; JSON that gives a key twice is refused. |
 | 0.46.6 | No change in how shikii remembers. Fixes the check for a key given twice that 0.46.5 added, widens the refusal to the files of correct answers that `tune`, `bias` and `wiki verify` read and to the keys of an MCP tool call, and makes `--help` work wherever it stands among the arguments. |
 | 0.46.7 | No change in how shikii remembers. The refusal of `name` or `arguments` given twice in the `params` of an MCP call is worded the same way whichever check finds it, and changes that the notes of 0.46.6 left out are listed. |
+| 0.46.8 | How shikii remembers does not change, but the numbers on whether a correction was followed now say what they count: `unknown` is split by what the agent reported, a subagent can report whether the work went the way a correction says, and `shikii guard list` shows in how many requests a check had something to look at. The Japanese on the page, in the notices and in the documents is rewritten in natural sentences. |
 
 What was thought at each version is under "Looking back at each version" at the end. Details of each change are in the [changelog](../CHANGELOG.md), how to use shikii is in the [guide](guide.md), and how knowledge is handed over through MCP is in [MCP knowledge delivery](mcp-knowledge.md).
 
@@ -612,3 +613,19 @@ The first is the wording of the refusal when the `params` of an MCP tool call gi
 The second is two changes that the notes of 0.46.6 did not list. One is that 0.46.6 also refused `jsonrpc` or any other key given twice, two outer keys that differ only in case, and `name` next to `NAME` inside `params`. The other is that 0.46.6 also stopped `shikii check` from hanging on a file of correct answers that is not valid JSON, while its notes named only `shikii calibrate`. The notes of 0.46.7 now list them. The notes of 0.46.6 that were already published were not rewritten. What this shows is that when something is refused that was accepted before, leaving it out of the notes takes away the person's way to learn why an input that worked has stopped.
 
 The audit after 0.46.6 also hit a test that failed in the auditor's environment. It failed when the path to the test program was long; that was reproduced and fixed. The audit before 0.46.7 found another reason tests failed, under the standard temporary folder of macOS, and that is fixed too. Both are changes to the tests only; how shikii runs does not change.
+
+### In 0.46.8, the numbers on whether a correction was followed say what they count
+
+0.46.8 does not change which lessons shikii hands over. It changes how the effect of a correction is counted, because the count of "followed" in `shikii status` stayed at zero and nothing showed why.
+
+A correction is handed over as a lesson that quotes it. Most of these deliveries go to subagents: in the records of the project where shikii is developed, 633 of the 657 deliveries of a lesson that quotes a correction did (checked on 2026-12-07). The last line of a subagent's report had no place to say whether its work went the way the correction says, and a lesson without that answer is saved as `unknown`. So `followed` could hardly rise, and `unknown` mixed "the agent did not say" with "could not tell".
+
+What changed:
+
+- The corrections line of `shikii status` says which deliveries it counted, and splits `unknown` by what the agent said about the lesson (`helpful` or `unused`). The values that were saved are not rewritten, and `helpful` is not read as `followed`: `helpful` is the agent's own report, and it can be given for another part of the lesson.
+- A subagent can add a second word to the report line of a lesson that quotes a correction: `followed`, `repeated` or `not_applicable`. The agent you talk to is told the same thing with the lessons that quote a correction, and a lesson without a correction is handed over in the same words as before.
+- `shikii guard list` shows, for the checks of paired files, forbidden words and the commit message, in how many requests the check had something to look at, and in how many it had nothing. Records written before 0.46.8 have no such mark and count as "not known". The check for forbidden words reads only the lines added to the changed files of the repository, not the agent's reply, the commit messages or files outside Git.
+
+What these numbers still do not show: whether the work really followed the correction (the count of `followed` is what agents report, and `followed` needs a decision and evidence), and whether a person had to say the same correction again; counting that is not built yet.
+
+In one run with a real Claude Code in a sandbox (two deliveries, one model), the agent in the conversation wrote only `helpful` for a lesson that quotes a correction before the change to its instructions, and also wrote `followed` after it. One run does not show that it always does.

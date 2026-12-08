@@ -2,6 +2,31 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
+## 0.46.8 — Japanese rewritten in natural sentences, and clearer numbers on whether your corrections were followed
+
+The Japanese on the answer page, in the notices and in the documents was rewritten, and the numbers on whether the work followed your corrections now show what they count. Apart from starting a new session after the update, there is nothing for you to do.
+
+### Changes
+
+- The Japanese on the answer page, in the notices shikii prints and in the Japanese documents (the README, the guide, the comparison with a memory and the others) was rewritten in short, natural sentences. A half-width space is no longer put between Japanese and letters or digits. The English is unchanged.
+- The Japanese notes of the earlier versions (`CHANGELOG_ja.md`) were rewritten the same way. One sentence of 0.30.2 that the English notes did not support was removed.
+- The corrections line of `shikii status` now says which deliveries it counted and splits `unknown` by what the agent reported, for example `unknown 99 (agent reports: helpful 99, unused 0)`. `unknown` counts the lessons for which the agent did not say whether the work went the way your correction says. Before, it looked like "could not tell".
+- A subagent can now say, in the last line of its report, whether its work went the way a correction says: `shikii: <key> helpful followed - what it did`, where the second word is `followed`, `repeated` or `not_applicable`. Before, the line had no place for it, so a correction delivered to a subagent always stayed `unknown`.
+- The agent you talk to is now also asked to say whether the work followed a lesson that quotes your correction. A lesson without a correction is handed over with the same words as before.
+- For the checks of paired files, forbidden words and the commit message, `shikii guard list` now shows in how many requests the check had something to look at: `[turns: checked N, nothing to check N, not known N; stopped N]`. With it, "stopped 0 times" can be told apart as "the work was right" or "there was nothing to check". `/v1/status` has the same counts in `summary.guards.items[].turns` and the day the check was enabled in `since`. The check for forbidden words reads only the lines added to changed files, not the agent's reply. Records written before this version count as "not known".
+
+### Fixes
+
+- Saving a spec (the file that describes a question) that takes its calibration in through a YAML merge key (`<<: *b`) kept only the model just calibrated; the calibration of the other models stopped taking effect. It is now kept.
+- A spec whose `required` input has no place in `state.template`, for example a misspelled `{{ mesage }}`, is now refused with `state.template: does not mention required input "message"`. Before, the model was sent the text `{{ mesage }}` as it stood, without the input. A spec with this mistake that was accepted before is refused from this version on.
+- For a question decided by levels, an answer whose probabilities add up to a little over 1 (up to 1.02) no longer gives a recorded probability above 1. The values are divided by their sum.
+- `shikii hook install` no longer stops when `~/.claude/settings.json` has comments or a key given twice. It leaves the file as written, prints the hooks to add by hand, and goes on to Codex and OpenCode. Before, it stopped with a failure and set up neither. A file that is not valid JSON still stops it.
+- `shikii doctor` now warns when `~/.codex/hooks.json` has an entry in a shape it cannot read. Before, it showed only "ok" and left out the warning that Codex has no trust record for shikii's hooks.
+- When you edit, delete or restore an article on the knowledge page, or run `shikii wiki withdraw`, and the article is saved but its index or log cannot be written, you now get a warning to run `shikii wiki lint`. Before, they said nothing.
+- Pressing "different" again for a new wording of a question that you had already judged different no longer adds the same refusal to the record a second time.
+- The line on the answer page that says past answers are no longer shown in a project now gives the two counts that shikii keeps, the "unused" and the "helpful" ratings, as separate numbers. The Japanese said "N of M".
+- Three places in the documents were corrected: the Japanese guide named 0.23.0 where the English says 0.24.0 or later, the Japanese notes of 0.35.0 lacked the explanation of `blocked`, and a speed comparison now says which side is which (fork 66 tok/s, upstream about 130 tok/s).
+
 ## 0.46.7 — A clearer refusal for a key given twice in an MCP call
 
 This makes one refusal clearer, and writes down what 0.46.6 changed without saying so in its notes. Apart from starting a new session after the update, there is nothing for you to do.
