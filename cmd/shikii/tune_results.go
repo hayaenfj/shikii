@@ -127,6 +127,16 @@ func recordMeaningCheck(res *tuneResult, same bool, note, by string) {
 	recordCheck(res, meaningCheck{Same: same, Note: note, By: by})
 }
 
+// personSaidDifferent reports whether the person's last answer (not the agent's) for this run is "different".
+func personSaidDifferent(res *tuneResult) bool {
+	for i := len(res.MeaningChecks) - 1; i >= 0; i-- {
+		if mc := res.MeaningChecks[i]; mc.By != "agent" {
+			return !mc.Same
+		}
+	}
+	return false
+}
+
 // recordCheck keeps the meaning check (by a person, or from 0.9.2 by an agent) in the run's md and json. When the agent could not decide (unsure), it is not a rejection.
 func recordCheck(res *tuneResult, mc meaningCheck) {
 	mc.At = time.Now().Format("2006-01-02 15:04")

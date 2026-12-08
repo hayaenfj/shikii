@@ -19,7 +19,7 @@ import (
 //	GET  /v1/tune?spec=id        → {running, error, latest: tuneResult}
 //	POST /v1/tune/run {spec, propose} → 202. runTune in the background. The proposer is serve's --proposer
 //	POST /v1/tune/sync {spec, propose} → runs runTune on the spot and returns the result (used by MCP)
-//	POST /v1/tune/adopt {spec, run, meaning_same, note} → adopt / reject. Without meaning_same 400; a run already adopted or reverted 409
+//	POST /v1/tune/adopt {spec, run, meaning_same, note} → adopt / reject. Without meaning_same 400; a run already adopted or reverted 409. A "different" after the person's own "different" is not recorded again (200, reason "already recorded")
 //	POST /v1/tune/review {spec, run, keep} → for wording an agent checked and adopted automatically, the person says "keep as is" or "revert" (0.9.2)
 //
 // The adopt tool is not exposed over MCP. The agent checks the meaning with hook variants check (with a Japanese translation); when it cannot decide, and for reverting, the person uses the page.
@@ -289,6 +289,11 @@ func (s *server) handleTuneAdopt(w http.ResponseWriter, r *http.Request) {
 	}
 	if !res.Adoptable {
 		writeErr(w, 409, errors.New("this run has nothing to adopt (the current wording was kept)"))
+		return
+	}
+	if !*req.MeaningSame && personSaidDifferent(res) {
+		// the page keeps showing the buttons after "different", so a second press (or a second open page) must not add the same rejection again
+		writeJSON(w, 200, map[string]any{"adopted": false, "run": res.Run, "reason": "already recorded"})
 		return
 	}
 	recordMeaningCheck(res, *req.MeaningSame, req.Note, "page")

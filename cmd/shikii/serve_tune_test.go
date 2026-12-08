@@ -93,6 +93,62 @@ func TestServeRunsTuneAndAdoptsOnlyWithHumanMeaningCheck(t *testing.T) {
 	}
 }
 
+// A person who already said "different" and says it again (a second press, or a second open page) adds nothing: one check in the run, one rejection line on the
+// spec's page, and the reply says it was already recorded. Changing the mind still works: "same" after "different" adopts (the test above).
+// An agent's "different" is not the person's answer, so the person's first "different" after it is recorded.
+func TestServeAdoptDifferentTwiceRecordsOnce(t *testing.T) {
+	url, _, wiki, _ := newTuneFixture(t)
+	done := tuneDone(t)
+	if code, r := postJSON(t, url+"/v1/tune/run", map[string]any{"spec": "intent"}); code != 202 {
+		t.Fatalf("tune/run: %d %v", code, r)
+	}
+	waitTune(t, done, "intent")
+	var st map[string]any
+	getJSON(t, url+"/v1/tune?spec=intent", &st)
+	run := fmt.Sprint(st["latest"].(map[string]any)["run"])
+	specPage := filepath.Join(wiki, "specs", "intent.md") // the proposer's page for this spec (the rejection line goes here)
+	if err := os.MkdirAll(filepath.Dir(specPage), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(specPage, []byte("# intent\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// An agent's "different" comes first: the person's first answer after it is still recorded
+	rewriteRunJSON(t, filepath.Dir(wiki), run, func(r *tuneResult) {
+		r.MeaningChecks = []meaningCheck{{Same: false, By: "agent", Verdict: "different"}}
+	})
+	var second map[string]any
+	for i := 0; i < 2; i++ {
+		code, r := postJSON(t, url+"/v1/tune/adopt", map[string]any{"spec": "intent", "run": run, "meaning_same": false, "note": "it now asks about tone"})
+		if code != 200 || r["adopted"] != false {
+			t.Fatalf("answer %d: rejecting must not adopt: %d %v", i+1, code, r)
+		}
+		second = r
+	}
+	got, err := loadTuneResult(wiki, run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	people := 0
+	for _, mc := range got.MeaningChecks {
+		if mc.By != "agent" {
+			people++
+		}
+	}
+	if people != 1 || len(got.MeaningChecks) != 2 {
+		t.Fatalf("one agent check and one person check expected, got %+v", got.MeaningChecks)
+	}
+	if b, _ := os.ReadFile(specPage); strings.Count(string(b), "rejected") != 1 {
+		t.Fatalf("the spec's page must have one rejection line:\n%s", b)
+	}
+	if b, _ := os.ReadFile(got.RunPage); strings.Count(string(b), "Meaning check") != 1 {
+		t.Fatalf("the run page must have one meaning check line:\n%s", b)
+	}
+	if second["reason"] != "already recorded" {
+		t.Fatalf("the second \"different\" must say it was already recorded: %v", second)
+	}
+}
+
 // A person can write candidate wording on the page: POST /v1/tune/variant adds it to the spec's variants (touching nothing else), GET /v1/tune lists it, and the next tune scores it.
 // No name or no content → 400, same name → 409, a choice id not in the spec → 400 (checked before writing).
 func TestServeAddsAPersonsRewordingToVariants(t *testing.T) {
