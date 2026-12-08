@@ -144,7 +144,7 @@ func registeredBinaryLines(home, exe string) []string {
 			err = json.NewDecoder(strings.NewReader(string(body))).Decode(&config)
 		}
 		if err != nil {
-			lines = append(lines, fmt.Sprintf("WARN %s: cannot read it (%v) → fix it by hand; hook install --yes stops on it too", where, err))
+			lines = append(lines, fmt.Sprintf("WARN %s: cannot read it (%v) → fix it by hand; hook install --yes does not rewrite it", where, err))
 			continue
 		}
 		var bins, relative, hand []string
