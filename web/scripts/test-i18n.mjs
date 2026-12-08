@@ -178,6 +178,13 @@ test('the Japanese dictionary has no half-width space between Japanese and ASCII
   assert.deepEqual(found, []);
 });
 
+// The English texts that now come from a function keep their words and their spaces (the Japanese ones took the space out)
+test('the English label with a percentage and the English source button keep the space', () => {
+  assert.equal(locales.en.labelPct('Proceed', 70), 'Proceed 70%');
+  assert.equal(locales.en.notebookSource('a1b2c3'), 'Read source a1b2c3');
+  assert.equal(locales.ja.labelPct('\u305d\u306e\u307e\u307e\u9032\u3081\u3066\u3088\u3044', 70), '\u305d\u306e\u307e\u307e\u9032\u3081\u3066\u3088\u3044' + '70%');
+});
+
 // A save that went through while its index or log could not be written comes back with a warning in the agent's English (page.revision, "do not
 // resend the save"). The Japanese page says in its own words what the person does (run shikii wiki lint) and keeps the original text after it.
 test('the Japanese warning of a save says to run wiki lint in Japanese and keeps the original text', () => {
@@ -185,6 +192,7 @@ test('the Japanese warning of a save says to run wiki lint in Japanese and keeps
   assert.match(ja, /shikii wiki lint/);
   assert.match(ja, /\u76ee\u6b21/); // the index
   assert.match(ja, /The article was saved at page\.revision/);
+  assert.ok(!ja.includes('`'), 'the toast shows the text as typed, so no Markdown backticks: ' + ja);
 });
 
 // What a dictionary function joins at run time is not in the source text the test above reads: render every text (functions called with stand-in
