@@ -176,3 +176,12 @@ test('the Japanese dictionary has no half-width space between Japanese and ASCII
   const found = src.match(/[\u3040-\u30ff\u4e00-\u9fff] +[A-Za-z0-9]|[A-Za-z0-9%] +[\u3040-\u30ff\u4e00-\u9fff]/g) || [];
   assert.deepEqual(found, []);
 });
+
+// A save that went through while its index or log could not be written comes back with a warning in the agent's English (page.revision, "do not
+// resend the save"). The Japanese page says in its own words what the person does (run shikii wiki lint) and keeps the original text after it.
+test('the Japanese warning of a save says to run wiki lint in Japanese and keeps the original text', () => {
+  const ja = locales.ja.articleWarning('The article was saved at page.revision');
+  assert.match(ja, /shikii wiki lint/);
+  assert.match(ja, /\u76ee\u6b21/); // the index
+  assert.match(ja, /The article was saved at page\.revision/);
+});
