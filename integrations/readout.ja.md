@@ -52,7 +52,7 @@ scripts/eval-model.sh http://127.0.0.1:8090 <name>                              
 | state-last + warm-up、**本家** llama.cpp 0.7.0（Ternary-Bonsai-27B Q2_g64）、同じフラグ | 4.0秒 | **0.58秒** |
 
 確率は、配置とwarm-upを変える前と後で同じ値でした（0.999 / 0.996 / 0.997 / 0.998）。速くなっただけで、答えは変わっていません。
-本家のほうが速いのは、このMacでは、Prism forkのPQ2_0のMetalカーネルより、本家のQ2_0のほうがprefillが速いためです（66 vs ≈130 tok/s）。
+本家のほうが速いのは、このMacでは、Prism forkのPQ2_0のMetalカーネルより、本家のQ2_0のほうがprefillが速いためです（フォーク66 tok/s、本家は約130 tok/s）。
 
 ## 実測（2026-10-17、同じspec・同じラベル）
 
