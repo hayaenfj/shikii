@@ -116,6 +116,8 @@ func subagentAssessment(d store.MemoryDelivery, key, result, word, did, agentID 
 func saveSubagentAssessment(st store.Store, scope string, a store.MemoryAssessment) (store.MemoryAssessment, error) {
 	err := st.SaveMemoryAssessment(scope, a)
 	if err != nil && a.CorrectionResult != "" {
+		// the store refused the entry with the word (or failed for a reason of its own): the result and what the subagent did are kept, the word is dropped
+		hookLog("subagent assessment: saved without correction_result " + a.CorrectionResult + ": " + err.Error())
 		a.CorrectionResult = ""
 		err = st.SaveMemoryAssessment(scope, a)
 	}

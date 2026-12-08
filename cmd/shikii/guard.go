@@ -90,7 +90,8 @@ type guardResult struct {
 	ReasonJA string `json:"-"`
 	// Checked says whether the check had something to look at in this turn (copied to the record). true: it had (a pair's file changed,
 	// an added line in a file that is not excepted, a commit); false: it observed the turn and there was nothing for it to look at;
-	// nil: it could not observe, or it is a kind that does not tell (forbidden-commands). A result that stops is always true
+	// nil: it could not observe, or it is a kind that does not tell (forbidden-commands). A result of a kind that tells (not
+	// forbidden-commands) that stops is always true
 	Checked *bool `json:"-"`
 }
 

@@ -449,11 +449,15 @@ func sortedKeys(m map[string]float64) []string {
 
 // expectedLevel is the score's expected value Σ(level × p). Keys are level numbers ("0".."n-1").
 func expectedLevel(m map[string]float64) float64 {
-	var e float64
+	var e, total float64
 	for _, k := range sortedKeys(m) {
+		total += m[k]
 		if i, err := strconv.Atoi(k); err == nil {
 			e += float64(i) * m[k]
 		}
+	}
+	if total > 1 { // an answer that adds up to a little over one (up to 1.02): divided by its sum, as MassAtOrAbove does
+		e /= total
 	}
 	return e
 }

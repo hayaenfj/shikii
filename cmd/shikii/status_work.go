@@ -195,9 +195,13 @@ func memoryEffectOf(st store.Store, scope string, now time.Time) (memoryEffectSu
 }
 
 func (m memoryEffectSummary) json() map[string]any {
-	return map[string]any{"delivered": m.Delivered, "helpful": m.Helpful, "unused": m.Unused, "harmful": m.Harmful, "unknown": m.Unknown, "followed": m.Followed, "pending": m.Pending, "subagent": m.Subagent, "awaiting_feedback": m.AwaitingFeedback,
+	out := map[string]any{"delivered": m.Delivered, "helpful": m.Helpful, "unused": m.Unused, "harmful": m.Harmful, "unknown": m.Unknown, "followed": m.Followed, "pending": m.Pending, "subagent": m.Subagent, "awaiting_feedback": m.AwaitingFeedback,
 		"recent_delivered": m.RecentDelivered, "recent_helpful": m.RecentHelpful, "answers": m.Answers, "answers_helpful": m.AnswersHelpful, "at_tool": m.AtTool, "at_tool_helpful": m.AtToolHelpful,
 		"corrections": map[string]any{"delivered": m.Corrections.Delivered, "followed": m.Corrections.Followed, "repeated": m.Corrections.Repeated, "not_applicable": m.Corrections.NotApplicable, "unknown": m.Corrections.Unknown, "unknown_helpful": m.Corrections.UnknownHelpful, "unknown_unused": m.Corrections.UnknownUnused, "pending": m.Corrections.Pending}}
+	if m.Window > 0 { // how many recent deliveries the counts are over, as the corrections line of shikii status says it
+		out["window"] = m.Window
+	}
+	return out
 }
 
 func (w personWork) json() map[string]any {
