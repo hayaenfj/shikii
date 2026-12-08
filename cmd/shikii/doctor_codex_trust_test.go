@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -102,5 +103,52 @@ func TestCodexHookStatesReadsAValueFollowedByAComment(t *testing.T) {
 	_, off := codexHookStates("[hooks.state.\"k\"]\ntrusted_hash = \"ab\"\nenabled = false # for now\n")
 	if !off["k"] {
 		t.Fatal("enabled = false with a comment after it is read as turned off")
+	}
+}
+
+// hook install keeps an entry of another shape in hooks.json as the person wrote it (an event's list holding a string), so a file it
+// finished fine can be one codexTrustLines cannot read into its shape. It used to return nothing then, and doctor kept only the
+// "ok" line of the hooks while Codex may skip every hook without a word. A file it cannot read says so, whatever the reason.
+func TestDoctorWarnsWhenCodexHooksFileHasAnEntryItCannotRead(t *testing.T) {
+	home, file, _ := installedCodexHooks(t)
+	writeCodexConfig(t, home) // no trust record at all: the line that used to be said
+	if got := codexTrustLines(home); len(got) == 0 || !strings.HasPrefix(got[0], "WARN Codex has no trust record") {
+		t.Fatalf("with every entry readable the missing trust is said: %v", got)
+	}
+	body, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var config map[string]any
+	if err := json.Unmarshal(body, &config); err != nil {
+		t.Fatal(err)
+	}
+	config["hooks"].(map[string]any)["Notification"] = []any{"person-text"}
+	changed, err := json.Marshal(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, changed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string][]byte{
+		"an entry that is not an object": changed,
+		"an event that is not a list":    []byte(`{"hooks": {"Stop": "person-text"}}`),
+		"text after the settings":        append(append([]byte(nil), changed...), []byte(" person-text")...),
+	} {
+		if err := os.WriteFile(file, body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got := codexTrustLines(home)
+		if len(got) != 1 || !strings.HasPrefix(got[0], "WARN could not read ~/.codex/hooks.json to check Codex's trust (") || !strings.Contains(got[0], ") → open Codex and run /hooks") {
+			t.Errorf("%s: a hooks file that cannot be read into its shape is said, with the way to check it: %q", name, got)
+		}
+	}
+	// the reason names where the entry is, so the person can find it
+	if err := os.WriteFile(file, changed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(codexTrustLines(home), "\n"); !strings.Contains(got, "(hooks.Notification.0: unexpected string value)") {
+		t.Errorf("the reason names the entry: %s", got)
 	}
 }

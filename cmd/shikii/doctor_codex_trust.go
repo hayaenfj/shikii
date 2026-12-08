@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -64,6 +65,16 @@ func codexHookStates(config string) (trusted, off map[string]bool) {
 	return trusted, off
 }
 
+// hookSettingsReadReason is why a hook settings file did not read into hookSettingsFile, short enough for a doctor line: where the
+// value of another kind is (hooks.Notification.0) and what kind it is, or the decoder's own words for a file that is not JSON.
+func hookSettingsReadReason(err error) string {
+	var wrongKind *json.UnmarshalTypeError
+	if errors.As(err, &wrongKind) {
+		return fmt.Sprintf("%s: unexpected %s value", wrongKind.Field, wrongKind.Value)
+	}
+	return err.Error()
+}
+
 // codexTrustLines says whether Codex has a trust record for each hook shikii wrote to ~/.codex/hooks.json. Codex runs only the hooks it
 // was told to trust (/hooks in Codex) and skips the others without a word: in a real Codex 0.172.0 with shikii's hooks installed and not
 // trusted, codex exec printed nothing and no hook ran. Only that a record is there is checked: the hash in it is Codex's own, so a record
@@ -75,8 +86,10 @@ func codexTrustLines(home string) []string {
 		return nil // no Codex hooks, or one that cannot be read: registeredBinaryLines says so
 	}
 	var config hookSettingsFile
-	if json.Unmarshal(body, &config) != nil {
-		return nil
+	if err := json.Unmarshal(body, &config); err != nil {
+		// hook install keeps an entry of another shape as the person wrote it, so a file it finished fine can fail here. Saying nothing then
+		// left only the "ok" of registeredBinaryLines, while Codex may skip every hook without a word
+		return []string{fmt.Sprintf("WARN could not read ~/.codex/hooks.json to check Codex's trust (%s) → open Codex and run /hooks to see whether it trusts shikii's hooks", hookSettingsReadReason(err))}
 	}
 	// Codex names the file as it opened it: the path as written, or the one with its links resolved
 	files := []string{file}
