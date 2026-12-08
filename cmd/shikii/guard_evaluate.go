@@ -192,10 +192,10 @@ func evalGuard(g guard, in guardInput) guardResult {
 			switch {
 			case a && !b:
 				missing = append(missing, p[0]+" changed but "+p[1]+" did not")
-				missingJA = append(missingJA, p[0]+" は変わりましたが、"+p[1]+" は変わっていません")
+				missingJA = append(missingJA, p[0]+"は変わりましたが、"+p[1]+"は変わっていません")
 			case b && !a:
 				missing = append(missing, p[1]+" changed but "+p[0]+" did not")
-				missingJA = append(missingJA, p[1]+" は変わりましたが、"+p[0]+" は変わっていません")
+				missingJA = append(missingJA, p[1]+"は変わりましたが、"+p[0]+"は変わっていません")
 			}
 		}
 		r.Checked = checkedOf(touched)

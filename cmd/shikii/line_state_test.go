@@ -458,10 +458,10 @@ func TestLineNoticeOutcomeCalibratedAndJapanese(t *testing.T) {
 // jaCounts uses the page's answer names
 func TestAuditProbeJaCounts(t *testing.T) {
 	sp := &spec.Spec{Display: map[string]spec.Display{"ja": {Options: map[string]string{"edit": "変更"}}}}
-	if got := jaCounts(sp, map[string]int{"edit": 2}); got != "変更 2件" {
+	if got := jaCounts(sp, map[string]int{"edit": 2}); got != "変更2件" {
 		t.Fatalf("display.ja.options name: %q", got)
 	}
-	if got := jaCounts(&spec.Spec{}, map[string]int{"no": 10, "yes": 1}); got != "いいえ 10件・はい 1件" {
+	if got := jaCounts(&spec.Spec{}, map[string]int{"no": 10, "yes": 1}); got != "いいえ10件・はい1件" {
 		t.Fatalf("yes/no in plain Japanese: %q", got)
 	}
 }

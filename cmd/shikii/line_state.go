@@ -239,7 +239,7 @@ func jaCounts(sp *spec.Spec, truths map[string]int) string {
 		if name == "" {
 			name = k
 		}
-		parts = append(parts, fmt.Sprintf("%s %d件", name, truths[k]))
+		parts = append(parts, fmt.Sprintf("%s%d件", name, truths[k]))
 	}
 	return strings.Join(parts, "・")
 }
