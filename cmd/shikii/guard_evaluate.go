@@ -282,7 +282,7 @@ func evalGuard(g guard, in guardInput) guardResult {
 				}
 				if m := re.FindString(c); m != "" {
 					hits = append(hits, "\""+cut(m, 80)+"\" matches "+pat)
-					hitsJA = append(hitsJA, "\u300c"+cut(m, 80)+"\u300d\u304c "+pat+" \u306b\u5f53\u305f\u308b")
+					hitsJA = append(hitsJA, "\u300c"+cut(m, 80)+"\u300d\u304c\u300c"+pat+"\u300d\u306b\u5f53\u305f\u308b")
 				}
 			}
 		}

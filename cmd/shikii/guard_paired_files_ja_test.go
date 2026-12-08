@@ -25,3 +25,21 @@ func TestPairedFilesReasonInJapaneseHasNoSpaceNextToAFileName(t *testing.T) {
 		}
 	}
 }
+
+// The reason of a forbidden-commands check names the command and the pattern it matched, both in Japanese corner brackets: a half-width space
+// does not separate the pattern from the words around it.
+func TestForbiddenCommandsReasonInJapaneseHasNoSpaceNextToThePattern(t *testing.T) {
+	g := guard{ID: "no-push", Kind: guardKindForbiddenCommands, Title: "t", Patterns: []string{`git\s+push`}}
+	r := evalGuard(g, guardInput{Commands: []string{"git push origin main"}, CommandsKnown: true})
+	if r.Pass || r.ReasonJA == "" {
+		t.Fatalf("premise: a command that matches the pattern must stop with a Japanese reason: %+v", r)
+	}
+	nextToJapanese := regexp.MustCompile("[\\p{Hiragana}\\p{Katakana}\\p{Han}] [A-Za-z0-9]|[A-Za-z0-9] [\\p{Hiragana}\\p{Katakana}\\p{Han}]")
+	if m := nextToJapanese.FindString(r.ReasonJA); m != "" {
+		t.Errorf("the Japanese reason has a half-width space next to the pattern (%q): %q", m, r.ReasonJA)
+	}
+	// the matched text and the pattern, each in corner brackets, then "ni ataru" (matches)
+	if want := "\u300cgit push\u300d\u304c\u300cgit\\s+push\u300d\u306b\u5f53\u305f\u308b"; !strings.Contains(r.ReasonJA, want) {
+		t.Errorf("the reason must say which text matched which pattern (%q): %q", want, r.ReasonJA)
+	}
+}

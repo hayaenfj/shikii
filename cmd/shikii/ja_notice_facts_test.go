@@ -126,7 +126,7 @@ func TestRitualHaltInJapaneseSaysTheTurnIsNotFinished(t *testing.T) {
 		if ja == "" {
 			t.Fatalf("premise: no Japanese line for verificationError=%v", verificationError)
 		}
-		for _, want := range []string{"\u3053\u306e\u4f9d\u983c\u306f\u7d42\u308f\u3063\u3066\u3044\u307e\u305b\u3093", "\u6b62\u3081\u307e\u3057\u305f"} {
+		for _, want := range []string{"\u3053\u306e\u4f9d\u983c\u306f\u7d42\u308f\u3063\u3066\u3044\u307e\u305b\u3093", "\u81ea\u52d5\u3067\u7d9a\u3051\u308b\u306e\u3092\u6b62\u3081\u307e\u3057\u305f"} {
 			if !strings.Contains(ja, want) {
 				t.Errorf("verificationError=%v: the halt notice must say %q: %q", verificationError, want, ja)
 			}
