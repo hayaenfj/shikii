@@ -142,18 +142,17 @@ func lockSaves(path string) (func(), error) {
 	}
 }
 
-// onDiskCalibration returns the calibration lines in the file (nil if there are none or they cannot be read).
+// onDiskCalibration returns the calibration lines in the file (nil if there are none or they cannot be read). It reads the file the way
+// Load does: a line that comes in with a merge key (`<<: *b`) is a line of the file. Read only from the top level, it looked removed, and
+// a save that added another model's line would not write it back.
 func onDiskCalibration(root *yaml.Node) []Calibration {
-	for i := 0; i+1 < len(root.Content); i += 2 {
-		if KeyName(root.Content[i]) == "calibration" {
-			var lines []Calibration
-			if root.Content[i+1].Decode(&lines) != nil {
-				return nil
-			}
-			return lines
-		}
+	var read struct {
+		Calibration []Calibration `yaml:"calibration"`
 	}
-	return nil
+	if root.Decode(&read) != nil {
+		return nil
+	}
+	return read.Calibration
 }
 
 // mergeCalibration merges three lists by (model, spec hash): loaded is what this copy read, onDisk is the file now, mine is this copy now.
