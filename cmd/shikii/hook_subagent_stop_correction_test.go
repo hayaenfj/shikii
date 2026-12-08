@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -274,6 +276,12 @@ func TestSubagentCorrectionAssessmentIsKeptWithoutTheWordWhenRefused(t *testing.
 				t.Fatalf("saved again without the word: %+v %v", got, err)
 			}
 			k.check(t, "the assessment is kept", k.plain, saved{c.result, "", "Wrote it in Japanese."})
+			// the dropped word leaves a line in hook.log, so a store that starts refusing a pair is not silent
+			home, _ := agentHome()
+			logged, _ := os.ReadFile(filepath.Join(home, "hook.log"))
+			if !strings.Contains(string(logged), "saved without correction_result "+c.word) {
+				t.Errorf("hook.log does not say that the word %q was dropped: %q", c.word, logged)
+			}
 		})
 	}
 	t.Run("a refusal that is not about the word stays an error", func(t *testing.T) {

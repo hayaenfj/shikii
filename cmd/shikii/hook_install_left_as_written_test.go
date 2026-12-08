@@ -81,6 +81,9 @@ func TestHookInstallGoesOnPastASettingsFileShikiiLeavesAsWritten(t *testing.T) {
 					t.Errorf("the hook %s to add by hand is not shown (%s, matcher %q):\n%s", ev.event, ev.cmd, ev.matcher, out)
 				}
 			}
+			if !strings.Contains(out, "separate the entries with commas") { // lines pasted after an entry already under "hooks" need a comma between them
+				t.Errorf("the lines do not say that entries are separated with commas:\n%s", out)
+			}
 			if !strings.Contains(out, "already has a list") { // the person who has an event's list already adds the group to it
 				t.Errorf("the lines do not say what to do for an event that already has a list:\n%s", out)
 			}

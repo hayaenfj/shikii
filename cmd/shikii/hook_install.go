@@ -372,7 +372,7 @@ func hookInstall(args []string, install bool) error {
 		// broken stops here as before, and so does uninstall: it has nothing to add by hand and its caller wants to know what stays
 		var left *personFileError
 		if install && errors.As(err, &left) {
-			fmt.Fprintf(stdout, "%s: shikii did not add its hooks (%v); add these under \"hooks\" by hand to use shikii from %s (for an event that already has a list there, add the group to that list):\n%s", tilde(settings), left, t.who, handHookLines(hookEventsFor(t.who)))
+			fmt.Fprintf(stdout, "%s: shikii did not add its hooks (%v); add these under \"hooks\" by hand to use shikii from %s (for an event that already has a list there, add the group to that list; separate the entries with commas):\n%s", tilde(settings), left, t.who, handHookLines(hookEventsFor(t.who)))
 			continue
 		}
 		if err != nil {

@@ -456,7 +456,7 @@ func expectedLevel(m map[string]float64) float64 {
 			e += float64(i) * m[k]
 		}
 	}
-	if total > 1 { // an answer that adds up to a little over one (up to 1.02): divided by its sum, as MassAtOrAbove does
+	if total > 1 { // an answer that adds up to more than one is divided by its sum, as MassAtOrAbove does (a score question without thresholds.level has no limit on the sum)
 		e /= total
 	}
 	return e
