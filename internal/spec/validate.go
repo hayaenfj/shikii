@@ -58,6 +58,13 @@ func (s *Spec) Validate() error {
 	if strings.TrimSpace(s.State.Template) == "" {
 		return fmt.Errorf("state.template is required")
 	}
+	// A required input the template has no placeholder for is never shown to the model (a misspelled {{ mesage }} is sent as that text itself).
+	// A candidate's template and the context are held to the same rule.
+	for _, r := range s.State.Required {
+		if !mentionsInput(s.State.Template, r) {
+			return fmt.Errorf("state.template: does not mention required input %q", r)
+		}
+	}
 	if err := s.State.validateContext(); err != nil {
 		return err
 	}
