@@ -14,17 +14,17 @@ import (
 // on (init.go, opencode.json); hook install does the same now, and ends with exit 0 as init does.
 func TestHookInstallGoesOnPastASettingsFileShikiiLeavesAsWritten(t *testing.T) {
 	cases := []struct {
-		name string
-		body string
-		mode os.FileMode
+		name     string
+		body     string
+		readOnly bool
 	}{
-		{"comments (JSONC)", "{ // my comment\n  \"model\": \"opus\",\n}\n", 0o600},
-		{"a key written twice", "{\"model\": \"a\", \"model\": \"b\"}\n", 0o600},
-		{"a file that cannot be written", "{\"model\": \"a\"}\n", 0o400},
+		{"comments (JSONC)", "{ // my comment\n  \"model\": \"opus\",\n}\n", false},
+		{"a key written twice", "{\"model\": \"a\", \"model\": \"b\"}\n", false},
+		{"a file that cannot be written", "{\"model\": \"a\"}\n", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if c.mode == 0o400 && os.Geteuid() == 0 {
+			if c.readOnly && os.Geteuid() == 0 {
 				t.Skip("root writes read-only files")
 			}
 			home := t.TempDir() // a new HOME: the real ~/.claude and ~/.codex are never touched
@@ -35,8 +35,13 @@ func TestHookInstallGoesOnPastASettingsFileShikiiLeavesAsWritten(t *testing.T) {
 			if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(settings, []byte(c.body), c.mode); err != nil {
+			if err := os.WriteFile(settings, []byte(c.body), 0o600); err != nil {
 				t.Fatal(err)
+			}
+			if c.readOnly {
+				if err := os.Chmod(settings, 0o400); err != nil { // a constant permission, as the allowlist of executable writes reads it
+					t.Fatal(err)
+				}
 			}
 			var err error
 			out := capture(t, func() error { err = hookInstall([]string{"--yes"}, true); return nil })

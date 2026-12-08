@@ -52,8 +52,8 @@ func TestValidateKeepsATemplateThatMentionsEveryRequiredInput(t *testing.T) {
 		t.Errorf("a spec with no required input has nothing to mention: %v", err)
 	}
 	j := noulSpec()
-	j.State.Required = []string{"メッセージ"}
-	j.State.Template = "{{ メッセージ }}"
+	j.State.Required = []string{"\u30e1\u30c3\u30bb\u30fc\u30b8"}
+	j.State.Template = "{{ \u30e1\u30c3\u30bb\u30fc\u30b8 }}"
 	if err := j.Validate(); err != nil {
 		t.Errorf("a required input with a non-ASCII name: %v", err)
 	}
