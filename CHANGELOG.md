@@ -2,6 +2,15 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
+## 0.46.9 — The refusal of a too small `max_bytes` now says which size fits
+
+When the task and the articles to read do not fit in the `max_bytes` of a task preparation, the refusal now names the size that fits, and through MCP a preparation that is only a little short now goes through. Apart from starting a new session after the update, there is nothing for you to do.
+
+### Fixes
+
+- When an agent prepares a task (`work prepare`) with a `max_bytes` too small for the task and the articles to read, the refusal now ends with the smallest size that fits, for example `so max_bytes 17333 or more fits`. Before, it only said to ask again with a larger value, so the agent had to guess the size.
+- Through MCP, a task preparation whose `max_bytes` was a little short could be refused even though leaving out the last fields of the reply would have made it fit. It now goes through, and the reply names the fields it left out, as before.
+
 ## 0.46.8 — Japanese rewritten in natural sentences, and clearer numbers on whether your corrections were followed
 
 The Japanese on the answer page, in the notices and in the documents was rewritten, and the numbers on whether the work followed your corrections now show what they count. Apart from starting a new session after the update, there is nothing for you to do.
