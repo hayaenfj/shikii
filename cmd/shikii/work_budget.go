@@ -213,17 +213,30 @@ func limitWorkPreparation(book notebook.Book, w *workState, reply map[string]any
 		if size(reply) > budget {
 			omitted = lightenKnowledge(entries, quoted, omitted, func() bool { return size(reply) <= budget })
 		}
-		if size(reply) > budget-1000 {
-			for _, field := range []string{"reasoning", "reading", "attention", "coverage", "earlier_search", "found_alone", "pending", "observations"} {
-				if size(reply) <= budget-1000 {
-					break
-				}
-				if _, exists := reply[field]; !exists {
-					continue
-				}
+		// The last fields go until the reply, measured without output, has 1000 bytes of room under the bound: room for output. That
+		// room is a guess. The reply with its real output (the names of what went, the hint, and what the caller's count makes of
+		// it: an MCP client counts the reply twice) may still not fit, and then the fields go on until it does or none is left.
+		// Without this a reply that needed only a few bytes more was refused, and the size the refusal named was not enough.
+		lastFields := []string{"reasoning", "reading", "attention", "coverage", "earlier_search", "found_alone", "pending", "observations"}
+		leaveOut := func(field string) {
+			if _, exists := reply[field]; exists {
 				delete(reply, field)
 				omitted = append(omitted, field)
 			}
+		}
+		if size(reply) > budget-1000 {
+			for _, field := range lastFields {
+				if size(reply) <= budget-1000 {
+					break
+				}
+				leaveOut(field)
+			}
+		}
+		for _, field := range lastFields {
+			if update(omitted) {
+				break
+			}
+			leaveOut(field)
 		}
 	}
 	if !update(omitted) {
@@ -231,7 +244,25 @@ func limitWorkPreparation(book notebook.Book, w *workState, reply map[string]any
 		// refusal is the sign for the hook to try the head of the request and for the CLI to widen its bound, and both give the
 		// agent more than a reply without its last fields.
 		if !w.leaveOutLast || !leaveOutLastFields(reply, quoted, omitted, update) {
-			return nil, fmt.Errorf("the task and reference inventory exceed max_bytes (%d); prepare again with a larger max_bytes (up to %d)", responseBudget, workSourceBudget*3)
+			// The reply is as small as it gets here: the least max_bytes that fits is its size plus what the budget set aside (the newline
+			// and the recovery metadata). Naming it saves the agent from guessing larger and larger bounds. The reply names its own
+			// max_bytes (output), so the bound it is asked again with changes its size by the digits it gains, and by how many bytes
+			// each digit costs in the count of the caller (an MCP client counts the reply twice, the CLI once): the number is put in
+			// the reply and the reply measured again with the caller's own count, until the number settles (settleLeastBound).
+			smallest := size(reply)
+			extra := responseBudget - budget
+			least := smallest + extra
+			if output, ok := reply["output"].(map[string]any); ok {
+				asked := output["max_bytes"]
+				least = settleLeastBound(least, extra, func(candidate int) int {
+					output["max_bytes"] = candidate
+					return size(reply)
+				})
+				output["max_bytes"] = asked
+			}
+			// The first words stay as they are: the CLI (work.go) and the hook (work_hook_prepare.go) tell this refusal by "exceed max_bytes"
+			// to widen the bound or to try the head of the request, and the hook's log and agents that look for the words read them.
+			return nil, fmt.Errorf("the task and reference inventory exceed max_bytes (%d); prepare again with a larger max_bytes (up to %d); the smallest reply here takes %d bytes, so max_bytes %d or more fits", responseBudget, workSourceBudget*3, smallest, least)
 		}
 	}
 	entries, _ = reply["knowledge"].([]any) // the entries still in the reply: the last fields may have left some out
@@ -415,6 +446,24 @@ const workPreparationNext = "Read exact article/source queries only as needed. U
 
 func workPreparationOutput(budget int, omitted []string) map[string]any {
 	return map[string]any{"limited": true, "max_bytes": budget, "omitted": omitted, "next_action": workPreparationNext}
+}
+
+// settleLeastBound returns the least max_bytes that holds a reply: the bound is part of the reply (output names it), so the size of the
+// reply depends on the bound it is asked again with. start is the first guess, extra what the budget sets aside beside the reply (the
+// newline and the recovery metadata), and replyAt the size of the reply when its output names the candidate, as the caller counts it.
+// The guess is put in the reply and the reply measured again until the number settles. A try measures the reply with the digits of the
+// guess it was given, so a settled number that has more digits than the bound the reply was asked with (8192 asking for 100001) is
+// reached one count of digits at a time, and four tries cover it.
+func settleLeastBound(start, extra int, replyAt func(candidate int) int) int {
+	least := start
+	for range 4 {
+		next := replyAt(least) + extra
+		if next == least {
+			break
+		}
+		least = next
+	}
+	return least
 }
 
 // workPreparationHint adds, to the output of a shortened reply, how to get more in one call: the search that finds the candidates

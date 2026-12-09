@@ -279,7 +279,8 @@ func TestPrepareAtTheSmallestBoundIsRefusedAsBeforeWhenMaintenanceIsLarge(t *tes
 	f.ask(hookTailRequest)
 	f.addFeedback(p, 4)
 	_, err := workCall(t, f.book, "prepare", map[string]any{"request": "Check the CSV export filters and totals.", "query": "CSV export filters and totals", "max_bytes": workMinBudget})
-	if err == nil || err.Error() != fmt.Sprintf("the task and reference inventory exceed max_bytes (%d); prepare again with a larger max_bytes (up to %d)", workMinBudget, workSourceBudget*3) {
+	// The first words are the ones it always had; the sentence after them names the max_bytes that fits (TestPrepareRefusalNamesTheMaxBytesThatFits).
+	if err == nil || !strings.HasPrefix(err.Error(), fmt.Sprintf("the task and reference inventory exceed max_bytes (%d); prepare again with a larger max_bytes (up to %d); the smallest reply here takes ", workMinBudget, workSourceBudget*3)) {
 		t.Fatalf("the preparation is refused with the words that name the larger max_bytes: %v", err)
 	}
 	reply, err := workCall(t, f.book, "prepare", map[string]any{"request": "Check the CSV export filters and totals.", "query": "CSV export filters and totals", "max_bytes": 28 << 10})

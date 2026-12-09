@@ -105,6 +105,11 @@ func TestExplicitReadUnderASmallBoundIsRefusedAsBefore(t *testing.T) {
 	for _, n := range fidelityExplicitSizes {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
 			got := fidelityExplicitReply(t, n)
+			// The golden holds the words the refusal always had. The sentence added after them (the max_bytes that fits) depends on the
+			// size of every fixed field, so it is checked by TestPrepareRefusalNamesTheMaxBytesThatFits and left out of the comparison.
+			if head, _, found := strings.Cut(got, "; the smallest reply here takes "); found {
+				got = head
+			}
 			sameDelivery(t, fmt.Sprintf("explicit@%d", n), got, golden)
 			if n == 6437 && !strings.HasPrefix(got, "refused: the task and reference inventory exceed max_bytes (8192); prepare again with a larger max_bytes (up to 393216)") {
 				t.Fatalf("a named bound that does not fit is refused with the sentence that names the larger max_bytes: %.200s", got)
