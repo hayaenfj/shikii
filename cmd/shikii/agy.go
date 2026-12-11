@@ -114,7 +114,7 @@ func editAgyHooks(path string, install, write bool) (bool, error) {
 
 // addAgyServer registers shikii's MCP server in agy's mcp_config.json, shared by every project like Codex's (each tool call names its
 // project), and says "added" or "fixed". An entry already there is kept, except one still in the form shikii writes whose command is
-// the bare name or a binary that is gone, which is pointed at this binary ("fixed"), as fixCodexServer does for Codex.
+// the bare name or an absolute path that is gone, which is pointed at this binary ("fixed"), as fixCodexServer does for Codex.
 func addAgyServer(path string) (string, error) {
 	if real, err := filepath.EvalSymlinks(path); err == nil {
 		path = real
@@ -133,7 +133,7 @@ func addAgyServer(path string) (string, error) {
 	if cur, ok := section["shikii"]; ok {
 		m, _ := cur.(map[string]any)
 		cmd, _ := m["command"].(string)
-		if len(m) != 2 || !sameJSON(m["args"], codexServerArgs) || cmd == mcpCommand() || (cmd != "shikii" && fileExists(cmd)) {
+		if len(m) != 2 || !sameJSON(m["args"], codexServerArgs) || cmd == mcpCommand() || (cmd != "shikii" && (!filepath.IsAbs(cmd) || fileExists(cmd))) {
 			return "", nil
 		}
 		did = "fixed"
@@ -220,7 +220,7 @@ func installAgy(home string, install bool, tilde func(string) string) error {
 	case did == "added":
 		fmt.Fprintf(stdout, "%s: added the shikii MCP server (Antigravity agy)\n", tilde(mcp))
 	case did == "fixed":
-		fmt.Fprintf(stdout, "%s: pointed the shikii MCP server at %s (Antigravity agy; its old binary is gone)\n", tilde(mcp), mcpCommand())
+		fmt.Fprintf(stdout, "%s: pointed the shikii MCP server at %s (Antigravity agy; it ran shikii by name or a binary that is gone)\n", tilde(mcp), mcpCommand())
 	}
 	return nil
 }

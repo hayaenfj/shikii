@@ -69,6 +69,9 @@ func TestUninstallTakesShikiiOutOfAgysFiles(t *testing.T) {
 	if s, _ := readJSONFile(t, agyMCPPath(b.home))["mcpServers"].(map[string]any); s["other"] == nil || s["shikii"] != nil {
 		t.Errorf("mcp_config.json: %v\n%s", s, out)
 	}
+	if !strings.Contains(out, "Codex, Antigravity (agy) and OpenCode sessions") {
+		t.Errorf("the last line does not name agy's sessions to reopen:\n%s", out)
+	}
 }
 
 // init registers shikii's MCP server for agy, also when the hooks are already there (then init does not run hook install).
@@ -123,6 +126,8 @@ func TestAgyMCPEntryOnAGoneBinaryIsPointedAtThisOne(t *testing.T) {
 		{"bare name", `{"command":"shikii","args":` + string(args) + `}`, true},
 		{"another binary that is there", `{"command":"` + there + `","args":` + string(args) + `}`, false},
 		{"edited", `{"command":"/gone/shikii","args":` + string(args) + `,"env":{"A":"1"}}`, false},
+		{"other args", `{"command":"/gone/shikii","args":["mcp"]}`, false},
+		{"a path that is not absolute", `{"command":"~/bin/shikii","args":` + string(args) + `}`, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			home := agyHome(t, "", `{"mcpServers":{"shikii":`+c.entry+`}}`)

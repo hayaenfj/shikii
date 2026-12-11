@@ -190,7 +190,7 @@ func cmdInit(args []string) error {
 		case did == "added":
 			fmt.Fprintf(stdout, "%s: added shikii (Antigravity agy)\n", filepath.Join("~", ".gemini", "config", "mcp_config.json"))
 		case did == "fixed":
-			fmt.Fprintf(stdout, "%s: pointed shikii at %s (Antigravity agy; its old binary is gone)\n", filepath.Join("~", ".gemini", "config", "mcp_config.json"), mcpCommand())
+			fmt.Fprintf(stdout, "%s: pointed shikii at %s (Antigravity agy; it ran shikii by name or a binary that is gone)\n", filepath.Join("~", ".gemini", "config", "mcp_config.json"), mcpCommand())
 		}
 	}
 
