@@ -336,18 +336,8 @@ const agyStateAge = 7 * 24 * time.Hour
 
 // agyClearOldState removes the state files older than agyStateAge, so they do not pile up one per subagent.
 func agyClearOldState() {
-	dir, err := agyStateDir()
-	if err != nil {
-		return
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return
-	}
-	for _, e := range entries {
-		if info, err := e.Info(); err == nil && info.Mode().IsRegular() && time.Since(info.ModTime()) > agyStateAge {
-			_ = os.Remove(filepath.Join(dir, e.Name()))
-		}
+	if dir, err := agyStateDir(); err == nil {
+		removeFilesOlderThan(dir, agyStateAge)
 	}
 }
 

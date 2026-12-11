@@ -433,14 +433,17 @@ func keepPlace(w gitWalk, place gitPlace, seen placeSnapshot) {
 const placeKeptFor = 7 * 24 * time.Hour
 
 // forgetOldPlaces removes the files of kept answers that were last written more than placeKeptFor ago (best effort).
-func forgetOldPlaces(dir string) {
+func forgetOldPlaces(dir string) { removeFilesOlderThan(dir, placeKeptFor) }
+
+// removeFilesOlderThan removes the regular files directly in dir last written more than age ago (best effort).
+func removeFilesOlderThan(dir string, age time.Duration) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return
 	}
 	for _, e := range entries {
-		if info, err := e.Info(); err == nil && info.Mode().IsRegular() && time.Since(info.ModTime()) > placeKeptFor {
-			os.Remove(filepath.Join(dir, e.Name()))
+		if info, err := e.Info(); err == nil && info.Mode().IsRegular() && time.Since(info.ModTime()) > age {
+			_ = os.Remove(filepath.Join(dir, e.Name()))
 		}
 	}
 }
