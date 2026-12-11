@@ -469,6 +469,9 @@ func editHooksTo(path string, install bool, hookEvents []hookEvent, write bool) 
 	}
 	if err == nil && strings.TrimSpace(string(b)) != "" { // an empty file is the same as {}
 		read, _, err := readJSONSettings(b, "hooks")
+		if err != nil && !install && json.Valid(b) && !bytes.HasPrefix(bytes.TrimSpace(b), []byte("{")) {
+			return false, nil // JSON that is no object (an array, a string, a number) holds no hooks of shikii's to take out
+		}
 		if err != nil {
 			return false, fmt.Errorf("%s: %w (fix it by hand; shikii does not overwrite this file)", path, err)
 		}
