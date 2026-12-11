@@ -81,12 +81,18 @@ func editAgyHooks(path string, install, write bool) (bool, error) {
 		path = real
 	}
 	cfg, _, err := readAgyJSON(path, "shikii")
+	if jc := (*jsoncSettings)(nil); !install && errors.As(err, &jc) && jc.section == nil {
+		return false, nil // a file with comments and no "shikii" key: nothing of shikii's to take out
+	}
 	if err != nil {
 		return false, err
 	}
 	cur, has := cfg["shikii"]
 	if install {
 		want := agyHookEntry(shikiiBinaryPath())
+		if m, ok := cur.(map[string]any); ok && m["enabled"] != nil {
+			want["enabled"] = m["enabled"] // agy's switch for a named hook: the person's to set, and update runs install
+		}
 		if has && sameJSON(cur, want) {
 			return false, nil
 		}
@@ -107,30 +113,37 @@ func editAgyHooks(path string, install, write bool) (bool, error) {
 }
 
 // addAgyServer registers shikii's MCP server in agy's mcp_config.json, shared by every project like Codex's (each tool call names its
-// project). An entry already there is kept.
-func addAgyServer(path string) (bool, error) {
+// project), and says "added" or "fixed". An entry already there is kept, except one still in the form shikii writes whose command is
+// the bare name or a binary that is gone, which is pointed at this binary ("fixed"), as fixCodexServer does for Codex.
+func addAgyServer(path string) (string, error) {
 	if real, err := filepath.EvalSymlinks(path); err == nil {
 		path = real
 	}
 	cfg, section, err := readAgyJSON(path, "mcpServers")
 	if err != nil {
 		if jc := (*jsoncSettings)(nil); errors.As(err, &jc) && jc.section != nil && jc.section["shikii"] != nil {
-			return false, nil
+			return "", nil
 		}
-		return false, err
+		return "", err
 	}
 	if section == nil {
 		section = map[string]any{}
 	}
-	if _, ok := section["shikii"]; ok {
-		return false, nil
+	did := "added"
+	if cur, ok := section["shikii"]; ok {
+		m, _ := cur.(map[string]any)
+		cmd, _ := m["command"].(string)
+		if len(m) != 2 || !sameJSON(m["args"], codexServerArgs) || cmd == mcpCommand() || (cmd != "shikii" && fileExists(cmd)) {
+			return "", nil
+		}
+		did = "fixed"
 	}
 	section["shikii"] = map[string]any{"command": mcpCommand(), "args": codexServerArgs}
 	cfg["mcpServers"] = section
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return false, err
+		return "", err
 	}
-	return true, writePersonJSON(path, cfg)
+	return did, writePersonJSON(path, cfg)
 }
 
 func sameJSON(a, b any) bool {
@@ -178,23 +191,18 @@ func agyHookBinaries(home string) []string {
 // change to the person with the lines to add by hand.
 func installAgy(home string, install bool, tilde func(string) string) error {
 	if !agyInstalled(home) {
-		if install {
-			fmt.Fprintf(stdout, "%s: not found, so no Antigravity (agy) hooks were added (run shikii hook install --yes again after installing agy)\n", tilde(agyConfigDir(home)))
-		}
-		return nil
+		return nil // no agy here: nothing to say (update runs hook install again, and so can the person after installing agy)
 	}
 	hooks := agyHooksPath(home)
+	// A file shikii cannot change (comments, broken, read-only) is the person's, and does not stop the rest: before 0.47.0 shikii did not
+	// read it at all
 	changed, err := editAgyHooks(hooks, install, true)
-	var left *personFileError
-	var jc *jsoncSettings
-	if install && (errors.As(err, &left) || errors.As(err, &jc)) {
+	switch {
+	case err != nil && install:
 		b, _ := json.MarshalIndent(map[string]any{"shikii": agyHookEntry(shikiiBinaryPath())}, "", "  ")
 		fmt.Fprintf(stdout, "%s: shikii did not add its hooks (%v); add this key to the top-level object by hand to use shikii from Antigravity (agy):\n%s\n", tilde(hooks), err, b)
-	} else if err != nil {
-		return fmt.Errorf("%s: %w", tilde(hooks), err)
-	}
-	switch {
 	case err != nil:
+		fmt.Fprintf(stdout, "%s: shikii could not check it for its hooks (%v); if it has the key \"shikii\", remove that key by hand (Antigravity agy)\n", tilde(hooks), err)
 	case changed && install:
 		fmt.Fprintf(stdout, "%s: hooks added under \"shikii\" (Antigravity agy; your other hooks stay). Start a new agy session for them to take effect\n", tilde(hooks))
 	case changed:
@@ -209,8 +217,10 @@ func installAgy(home string, install bool, tilde func(string) string) error {
 	switch did, err := addAgyServer(mcp); {
 	case err != nil:
 		fmt.Fprintf(stdout, "%s: shikii did not add its MCP server (%v); add under \"mcpServers\": \"shikii\": {\"command\": %q, \"args\": [%s]} (Antigravity agy)\n", tilde(mcp), err, mcpCommand(), quotedList(codexServerArgs))
-	case did:
+	case did == "added":
 		fmt.Fprintf(stdout, "%s: added the shikii MCP server (Antigravity agy)\n", tilde(mcp))
+	case did == "fixed":
+		fmt.Fprintf(stdout, "%s: pointed the shikii MCP server at %s (Antigravity agy; its old binary is gone)\n", tilde(mcp), mcpCommand())
 	}
 	return nil
 }

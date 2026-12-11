@@ -187,8 +187,10 @@ func cmdInit(args []string) error {
 		switch did, err := addAgyServer(agyMCPPath(home)); {
 		case err != nil:
 			fmt.Fprintf(stdout, "%s: shikii did not add itself (%v); add under \"mcpServers\": \"shikii\": {\"command\": %q, \"args\": [%s]} (Antigravity agy)\n", filepath.Join("~", ".gemini", "config", "mcp_config.json"), err, mcpCommand(), quotedList(codexServerArgs))
-		case did:
+		case did == "added":
 			fmt.Fprintf(stdout, "%s: added shikii (Antigravity agy)\n", filepath.Join("~", ".gemini", "config", "mcp_config.json"))
+		case did == "fixed":
+			fmt.Fprintf(stdout, "%s: pointed shikii at %s (Antigravity agy; its old binary is gone)\n", filepath.Join("~", ".gemini", "config", "mcp_config.json"), mcpCommand())
 		}
 	}
 

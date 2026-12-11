@@ -196,7 +196,7 @@ func TestAgyEmptyFilesAreEmptyObjects(t *testing.T) {
 	if changed, err := editAgyHooks(hooks, true, true); err != nil || !changed {
 		t.Fatalf("hooks: %v %v", changed, err)
 	}
-	if did, err := addAgyServer(mcp); err != nil || !did {
+	if did, err := addAgyServer(mcp); err != nil || did != "added" {
 		t.Fatalf("mcp: %v %v", did, err)
 	}
 	var cfg struct {
@@ -209,7 +209,7 @@ func TestAgyEmptyFilesAreEmptyObjects(t *testing.T) {
 	if err := json.Unmarshal(b, &cfg); err != nil || cfg.Servers["shikii"].Command == "" || strings.Join(cfg.Servers["shikii"].Args, " ") != strings.Join(codexServerArgs, " ") {
 		t.Fatalf("mcp file: %s", b)
 	}
-	if did, _ := addAgyServer(mcp); did {
+	if did, _ := addAgyServer(mcp); did != "" {
 		t.Fatal("a second add changed the file")
 	}
 }
