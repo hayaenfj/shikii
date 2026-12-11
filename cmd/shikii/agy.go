@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"time"
 )
 
 // Antigravity (the agy CLI, measured on 1.5.28) reads hooks from ~/.gemini/config/hooks.json: a JSON object whose top-level keys are
@@ -288,8 +289,8 @@ func agyRunOwnHook(event string, input []byte) []byte {
 	return out.Bytes()
 }
 
-// agyStateDir keeps what one agy hook leaves for the next of the same conversation: a lesson for the next model call, a Stop that asked
-// to continue, a subagent already started.
+// agyStateDir keeps what one agy hook leaves for the next of the same conversation: a lesson for the next model call, a subagent already
+// started. A session's start removes what is older than agyStateAge.
 func agyStateDir() (string, error) {
 	agent, err := agentHome()
 	if err != nil {
@@ -318,6 +319,26 @@ func agyTake(kind, conv string) string {
 	}
 	_ = os.Remove(p)
 	return string(b)
+}
+
+// agyStateAge is how long a conversation's state file is kept: a subagent continued after a week is taken as newly started.
+const agyStateAge = 7 * 24 * time.Hour
+
+// agyClearOldState removes the state files older than agyStateAge, so they do not pile up one per subagent.
+func agyClearOldState() {
+	dir, err := agyStateDir()
+	if err != nil {
+		return
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if info, err := e.Info(); err == nil && info.Mode().IsRegular() && time.Since(info.ModTime()) > agyStateAge {
+			_ = os.Remove(filepath.Join(dir, e.Name()))
+		}
+	}
 }
 
 func agyPut(kind, conv, text string, appendTo bool) {
@@ -418,12 +439,14 @@ func agyHook(event string, raw []byte) ([]byte, error) {
 		if child != "" {
 			return []byte("{}"), nil
 		}
+		agyClearOldState()
 		return agyInject(inner("session-start", "SessionStart", map[string]any{"source": "startup"}).Specific.Context), nil
 	case "pre-invocation":
 		kept := agyTake("lesson", conv)
-		// The model call a Stop's continue began is no new request. agy 1.5.29 numbers it 1, so the
-		// state file is taken before the number is looked at, or it would swallow the next request.
-		if agyTake("continue", conv) != "" || in.InvocationNum != 0 {
+		// A later model call of the turn is no new request, and that includes the call a Stop's continue begins: it stays in the turn,
+		// and agy (1.5.29, as its documents say) numbers it 1 or more. So no state file marks a continue, and none can be left to swallow
+		// the next request when the continuation never comes.
+		if in.InvocationNum != 0 {
 			return agyInject(kept), nil
 		}
 		if child != "" {
@@ -442,7 +465,6 @@ func agyHook(event string, raw []byte) ([]byte, error) {
 		}
 		o := inner("stop", "Stop", map[string]any{"stop_hook_active": in.ContinuationActive, "last_assistant_message": agyLastReply(in.TranscriptPath)})
 		if o.Decision == "block" && o.Reason != "" {
-			agyPut("continue", conv, "1", false)
 			b, _ := json.Marshal(map[string]any{"decision": "continue", "reason": o.Reason})
 			return b, nil
 		}
