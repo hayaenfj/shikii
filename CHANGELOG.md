@@ -12,6 +12,10 @@ shikii now works with agy, the command line of Antigravity, as it does with Clau
 - In agy, lessons reach the model before each request, the guards stop commands and file writes that break a rule, the end of each request is recorded, and subagents get the rules, as in the other agents.
 - `shikii update` rewrites the agy hooks too, and `shikii uninstall` removes only shikii's key and MCP entry from agy's settings.
 
+### Fixes
+
+- Built with Go 1.27.5, which includes the fixes for vulnerabilities in the standard library (GO-2026-7038, GO-2026-7049, GO-2026-7051 and GO-2026-7052).
+
 ### Limits in agy
 
 - agy has no place for a message that only you see, so shikii's short notices to you do not appear in agy. What shikii tells the model still arrives.
