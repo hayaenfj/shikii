@@ -204,6 +204,12 @@ func finishUpdate(ctx context.Context, exe string) error {
 			installed = true
 		}
 	}
+	// agy's hooks.json too (agy.go): a machine with only agy's hooks gets them rewritten as well
+	for _, bin := range agyHookBinaries(home) {
+		if actual, _ := filepath.EvalSymlinks(bin); actual == exe {
+			installed = true
+		}
+	}
 	if installed {
 		cmd := exec.CommandContext(ctx, exe, "hook", "install", "--yes")
 		cmd.Stdout, cmd.Stderr = stdout, stdout // pass the new binary's deletion targets and failure reasons through to the update output (audit R2: they used to be discarded)

@@ -67,7 +67,7 @@ const (
 // with one of them is the agent that runs the session. It is a list of what is allowed, not of what is passed over: an ancestor that is
 // not on it is passed over whatever it is, and when none is on it the hook notes no process. A runtime such as node or bun is not on it, as
 // it cannot be told from a go-between that only lives as long as the hook.
-var agentNames = map[string]bool{"claude": true, "codex": true, "opencode": true}
+var agentNames = map[string]bool{"claude": true, "codex": true, "opencode": true, "agy": true} // agy: Antigravity's CLI (agy.go)
 
 // claudeVersionFile is the path of a file of Claude Code's versions (~/.local/share/claude/versions/2.1.330). ~/.local/bin/claude is a
 // link to it: started by the link, the process is named claude, and started by the path of the file, its name is the version. Both are

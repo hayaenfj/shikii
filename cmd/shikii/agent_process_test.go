@@ -130,6 +130,12 @@ func TestTheAgentProcessIsTheFirstAncestorWithTheNameOfAKnownAgent(t *testing.T)
 		{"a path is not part of the name", agentFamily("/Users/me/.local/bin/claude"), &agentProcess{PID: 200, Start: started, Host: host, Name: "claude"}},
 		{"codex", agentFamily("/Users/me/.codex/packages/app-server-daemon/releases/0.171.0/bin/codex"), &agentProcess{PID: 200, Start: started, Host: host, Name: "codex"}},
 		{"opencode", agentFamily("opencode"), &agentProcess{PID: 200, Start: started, Host: host, Name: "opencode"}},
+		{"Antigravity's agy run from inside Claude Code: agy, the nearer", map[int]processRow{
+			500: {Parent: 400, Start: "s500", Name: "/bin/zsh"},
+			400: {Parent: 300, Start: "s400", Name: "/Users/me/.local/bin/agy"},
+			300: {Parent: 200, Start: "s300", Name: "timeout"},
+			200: {Parent: 1, Start: started, Name: "claude"},
+		}, &agentProcess{PID: 400, Start: "s400", Host: host, Name: "agy"}},
 		{"python3 between the hook and the agent", between("python3", "-bash", "/usr/bin/env"), &agentProcess{PID: 200, Start: started, Host: host, Name: "claude"}},
 		{"a script that wraps the hook", between("logger.sh", "sudo", "gtimeout"), &agentProcess{PID: 200, Start: started, Host: host, Name: "claude"}},
 		{"a shell that is not one shikii has heard of", between("nu", "xonsh", "pwsh"), &agentProcess{PID: 200, Start: started, Host: host, Name: "claude"}},

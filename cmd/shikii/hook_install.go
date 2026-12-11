@@ -238,7 +238,10 @@ func hookInstall(args []string, install bool) error {
 			fmt.Fprintf(stdout, "%d. %s: add %d hooks (%s) running `%s hook <event>` (%s; the binary's own path, so the agent's PATH does not matter); shikii hooks from an older version or an older path are removed; a backup of the file as it was goes to %s.bak-shikii (once, only if it existed). Other hooks are kept; a second install adds nothing.%s\n", i+2, tilde(filepath.Join(home, t.rel)), len(evs), hookEventNames(evs), tilde(func() string { bin, _ := hookBinary(evs[0].cmd); return bin }()), t.who, filepath.Base(t.rel), t.note)
 		}
 		fmt.Fprintf(stdout, "%d. %s\n", len(hookTargets)+2, opencodePluginPreview(home, shikiiBinaryPath(), true))
-		fmt.Fprintf(stdout, "   The hooks measure the agent's own thinking before a turn (will this request change files? should it agree on an approach first?) and after it (were the changes within what was asked? was the request completed?). Model-based advice waits for calibration; past exchanges from the same project can be quoted before similar requests without labeling them as truths. They never stop a tool, except that a guard the person enabled refuses a command right before it runs. Claude Code, Codex and OpenCode 2.x.\n")
+		if agyInstalled(home) {
+			fmt.Fprintf(stdout, "   %s: put shikii's hooks under the key \"shikii\" (Antigravity agy: SessionStart, PreInvocation, Stop, PreToolUse running `%s hook agy <event>`; other keys stay), and register the shikii MCP server in %s if it is not there\n", tilde(agyHooksPath(home)), tilde(shikiiBinaryPath()), tilde(agyMCPPath(home)))
+		}
+		fmt.Fprintf(stdout, "   The hooks measure the agent's own thinking before a turn (will this request change files? should it agree on an approach first?) and after it (were the changes within what was asked? was the request completed?). Model-based advice waits for calibration; past exchanges from the same project can be quoted before similar requests without labeling them as truths. They never stop a tool, except that a guard the person enabled refuses a command right before it runs. Claude Code, Codex, Antigravity (agy) and OpenCode 2.x.\n")
 		fmt.Fprintf(stdout, "   Recommended model: TypeSafe Jev. With TYPESAFE_API_KEY in the environment the hooks send there and start no local model. Without a key, the local model (%s) is started in the background by the hooks when it is not running (install starts it now if llama-server is on PATH). The answer page is one per project: the first request's hook starts it on a free port, records it in ~/.shikii/agent/pages/, and opens it in the browser\n", hookLocalURL)
 		// shown before it is added: Codex will no longer ask before each call of shikii's MCP tools (codex_tools_allowed.go). The
 		// preview decides as the install below does: on the registration as fixCodexServer leaves it (a command that is gone is
@@ -259,6 +262,9 @@ func hookInstall(args []string, install bool) error {
 			fmt.Fprintf(stdout, "%d. %s: remove the handlers whose command is `… shikii hook <event>` (other hooks stay)\n", i+1, tilde(filepath.Join(home, t.rel)))
 		}
 		fmt.Fprintf(stdout, "%d. %s\n", len(hookTargets)+1, opencodePluginPreview(home, "", false))
+		if agyInstalled(home) {
+			fmt.Fprintf(stdout, "   %s: remove the key \"shikii\" (Antigravity agy; other hooks stay)\n", tilde(agyHooksPath(home)))
+		}
 		fmt.Fprintf(stdout, "   %s and each project's .shikii/ are kept\n", tilde(agent))
 	}
 	if install {
@@ -390,6 +396,9 @@ func hookInstall(args []string, install bool) error {
 		}
 	}
 	if err := hookInstallOpencodePlugin(home, install); err != nil {
+		return err
+	}
+	if err := installAgy(home, install, tilde); err != nil {
 		return err
 	}
 	if install {

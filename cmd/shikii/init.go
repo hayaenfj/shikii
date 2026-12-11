@@ -182,6 +182,15 @@ func cmdInit(args []string) error {
 	if err := allowCodexTools(codex); err != nil {
 		return err
 	}
+	// Antigravity (agy) reads one shared mcp_config.json, as Codex reads its config.toml: the same registration (agy.go)
+	if agyInstalled(home) {
+		switch did, err := addAgyServer(agyMCPPath(home)); {
+		case err != nil:
+			fmt.Fprintf(stdout, "%s: shikii did not add itself (%v); add under \"mcpServers\": \"shikii\": {\"command\": %q, \"args\": [%s]} (Antigravity agy)\n", filepath.Join("~", ".gemini", "config", "mcp_config.json"), err, mcpCommand(), quotedList(codexServerArgs))
+		case did:
+			fmt.Fprintf(stdout, "%s: added shikii (Antigravity agy)\n", filepath.Join("~", ".gemini", "config", "mcp_config.json"))
+		}
+	}
 
 	// skill: put it back (old files are deleted too), where Claude Code reads it and where Codex and other agents read skills (~/.agents/skills, 0.9.2:
 	// without the AGENTS.md section, Codex without hooks found the habits only there)

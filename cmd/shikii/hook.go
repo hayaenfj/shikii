@@ -65,7 +65,7 @@ func agentHome() (string, error) {
 }
 
 func cmdHook(args []string) error {
-	const usage = "usage: shikii hook install [--yes] | uninstall [--yes] | user-prompt-submit | stop | subagent-start | subagent-stop | session-start | agent-task | tool-lesson | plan query | plan submit | variants submit\n  install/uninstall: Claude Code and Codex hooks, and a plugin for OpenCode 2.x, that measure the agent's own thinking before and after each turn (shown first; --yes does it)\n  the event hooks, plan query/submit and variants submit are run by the agent and read JSON on stdin; not for typing by hand\n"
+	const usage = "usage: shikii hook install [--yes] | uninstall [--yes] | user-prompt-submit | stop | subagent-start | subagent-stop | session-start | agent-task | tool-lesson | plan query | plan submit | variants submit\n  install/uninstall: Claude Code, Codex and Antigravity (agy) hooks, and a plugin for OpenCode 2.x, that measure the agent's own thinking before and after each turn (shown first; --yes does it)\n  the event hooks, plan query/submit and variants submit are run by the agent and read JSON on stdin; not for typing by hand\n"
 	if len(args) == 0 {
 		return errors.New(strings.TrimSpace(usage))
 	}
@@ -98,6 +98,15 @@ func cmdHook(args []string) error {
 			hookLog(err.Error())
 		}
 		return nil
+	case "agy":
+		// Antigravity's hooks.json (agy.go). Never stops agy: exit 0, the reason goes to hook.log
+		if len(args) != 2 {
+			return errors.New("usage: shikii hook agy session-start | pre-invocation | stop | tool-lesson (run by Antigravity's hooks.json)")
+		}
+		if err := runAgyHook(args[1]); err != nil {
+			hookLog(err.Error())
+		}
+		return nil
 	case "pre-tool-use":
 		// an event an older version left in settings. Do nothing, silently (the next `shikii hook install --yes` removes it)
 		return nil
@@ -108,7 +117,7 @@ func cmdHook(args []string) error {
 // isHookEventEntry reports whether name is an event the agent runs (it reads the hook's JSON on standard input).
 func isHookEventEntry(name string) bool {
 	switch name {
-	case "user-prompt-submit", "stop", "subagent-start", "subagent-stop", "agent-task", "tool-lesson", "session-start":
+	case "user-prompt-submit", "stop", "subagent-start", "subagent-stop", "agent-task", "tool-lesson", "session-start", "agy":
 		return true
 	}
 	return false

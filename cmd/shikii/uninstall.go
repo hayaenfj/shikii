@@ -17,6 +17,7 @@ import (
 // shikii uninstall (0.9.3) takes out what shikii put into the agents' settings and stops its pages, and keeps everything else:
 //   - shikii's hooks in ~/.claude/settings.json and ~/.codex/hooks.json (other hooks and the files stay)
 //   - [mcp_servers.shikii] in ~/.codex/config.toml (only that table and its lines; the file and every other line stay)
+//   - the "shikii" key of Antigravity's ~/.gemini/config/hooks.json and the shikii entry of its mcp_config.json (agy.go)
 //   - OpenCode's plugin folder opencode/plugins/shikii under $XDG_CONFIG_HOME or ~/.config (its two files, only when the folder is shikii's)
 //   - the shikii entry in each registered project's .mcp.json (mcpServers) and opencode.json (mcp)
 //   - the skill folders ~/.claude/skills/shikii and ~/.agents/skills/shikii (only when they are shikii's skill, not a link)
@@ -127,6 +128,31 @@ func cmdUninstall(args []string) error {
 			_, err := removeCodexServer(codex, true)
 			return err
 		}})
+	}
+	// 2b) Antigravity (agy): the "shikii" key of its hooks.json and the shikii entry of its mcp_config.json (agy.go)
+	if hooks := agyHooksPath(home); fileExists(hooks) {
+		switch changed, err := editAgyHooks(hooks, false, false); {
+		case err != nil:
+			failed = append(failed, fmt.Sprintf("%s: %v", tilde(hooks), err))
+		case changed:
+			steps = append(steps, uninstallStep{fmt.Sprintf("%s: the \"shikii\" hooks (Antigravity agy; other hooks and the file stay)", tilde(hooks)), func() error {
+				_, err := editAgyHooks(hooks, false, true)
+				return err
+			}})
+		}
+	}
+	if mcp := agyMCPPath(home); fileExists(mcp) {
+		if b, err := os.ReadFile(mcp); err == nil && len(strings.TrimSpace(string(b))) > 0 {
+			switch found, err := removeJSONEntry(mcp, "mcpServers", "shikii", false); {
+			case err != nil:
+				failed = append(failed, fmt.Sprintf("%s: %v", tilde(mcp), err))
+			case found:
+				steps = append(steps, uninstallStep{fmt.Sprintf("%s: the shikii entry in mcpServers (Antigravity agy; other entries and the file stay)", tilde(mcp)), func() error {
+					_, err := removeJSONEntry(mcp, "mcpServers", "shikii", true)
+					return err
+				}})
+			}
+		}
 	}
 	// 3) each registered project's MCP entries (the same files init writes), also in a registered project whose .shikii/ the person removed:
 	// init wrote the entries there too (audit 0.9.3 uninstall)

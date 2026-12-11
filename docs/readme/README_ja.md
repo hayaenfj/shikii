@@ -6,12 +6,12 @@
 
 AIエージェントに仕事を任せると、同じ説明や訂正を何度も繰り返すことになりがちです。shikiiは、あなたが言ったこと、決めたこと、確かめたことを、プロジェクトの`.shikii/`に残します。そして次の仕事の前に、それをエージェントに届けます。仕事が終わる時には、届いた知識が役に立ったかどうかと、新しく分かったことを、エージェントに記録させます。機械で確かめられる決まりは、検査にします。エージェントは、その検査に通るまで仕事を終えられません。
 
-育つのはモデルではなく、プロジェクトのほうです。そのため、モデルを替えても知識は残ります。同じプロジェクトにつないだClaude Code・Codex・OpenCodeは、同じ知識を分け合います。
+育つのはモデルではなく、プロジェクトのほうです。そのため、モデルを替えても知識は残ります。同じプロジェクトにつないだClaude Code・Codex・Antigravity(agy)・OpenCodeは、同じ知識を分け合います。
 
 **一度言えば覚え、二度は言わせない。任せられる範囲も広がっていく。**
 
 [![Go](https://img.shields.io/badge/Go-1.27-00ADD8?style=flat-square)](../../go.mod)
-[![Tests](https://img.shields.io/badge/tests-3462%20go%20tests%20%2B%20CI-00ADD8?style=flat-square)](../../.github/workflows/test.yml)
+[![Tests](https://img.shields.io/badge/tests-3470%20go%20tests%20%2B%20CI-00ADD8?style=flat-square)](../../.github/workflows/test.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue?style=flat-square)](../../LICENSE)
 [![Status](https://img.shields.io/badge/status-prototype-orange?style=flat-square)](../decision-ops-framework.ja.md)
 [![Version](https://img.shields.io/badge/version-0.46.9-00ADD8?style=flat-square)](../../CHANGELOG_ja.md)
@@ -84,7 +84,7 @@ AIエージェントに仕事を任せると、同じ説明や訂正を何度も
 
 | やりたいこと | 必要なもの |
 |---|---|
-| 普段の会話から学び、訂正を検査にする | Claude Code、Codex、OpenCode 2.xのどれか。shikii。利用するプロジェクトでの`shikii --init`。教訓はサブエージェントにも届く |
+| 普段の会話から学び、訂正を検査にする | Claude Code、Codex、Antigravity(agy)、OpenCode 2.xのどれか。shikii。利用するプロジェクトでの`shikii --init`。教訓はサブエージェントにも届く |
 | 既製の問いに答えさせる | 推奨: TypeSafeのJev（環境変数`TYPESAFE_API_KEY`を置く。ダウンロードするものは無い）。APIキーを置けない時: llama.cpp（`llama-server`）とTernary-Bonsai-27Bを、`shikii up`で起動する構成（ダウンロードは約7.6GB、動作中のメモリは約10GB） |
 | 業務の判定に別のモデルを使う | 下の表にある、System One形式の接続先 |
 | インストールする | macOSかLinux（amd64かarm64）、sh、curl、tar、awk、shasumかsha256sum（どちらのOSにも初めからある）。Goは不要 |
@@ -170,6 +170,8 @@ Goを上げた後や、実行ファイルを移した後にhookが働かなく�
 
 **OpenCodeについて。** OpenCode 2.xには、hookの設定ファイルがありません。そのため、`shikii hook install --yes`(と、この機械で最初の`shikii --init`)が、小さなプラグインを`~/.config/opencode/plugins/shikii/`に置きます(`$XDG_CONFIG_HOME`が絶対パスの時は、その下の`opencode/`に置きます)。このプラグインは、Claude CodeやCodexと同じhookを動かします。そのため、依頼の前にshikiiの教訓がモデルに届きます。また、必要な記録が残っていなければ、作業の終わりに続きを促します。この終了時の確認は、OpenCodeの試験段階のhook(OpenCode 2.3.0)を使い、作業が終わる前に動きます。そのため、TUIでも`opencode run`でも動きます。そのhookを動かさないOpenCodeでは、作業が終わった後にしか確認できません。自前のサーバーで動く`opencode run`(`--standalone`、または常駐のサービスが動いていない時)は、その時にはもう終わっています。同じ名前のあなたのフォルダがあれば、上書きせず、リンクもたどらず、そのことを表示して残します。`OPENCODE_CONFIG_DIR`を設定して起動したOpenCodeは、そのフォルダの`plugins/`からしかプラグインを読みません。そのため、shikiiのプラグインは読まれません。shikiiはそのフォルダには書き込まず、`shikii doctor`がそのことを知らせます。OpenCode 1.xはこのフォルダを読まず、これまでどおりMCPの設定とskillだけを使います。shikiiのプラグインは、コマンドの前に動くhookを持ちません。そのため、コマンドを止める検査は、OpenCodeでは動きません(終了時の確認は動きます)。また、shikiiのプラグインは、あなたに文を見せません。そのため、Claude CodeやCodexで表示するshikiiの文(止める検査の説明、答えを待っている数、自動の続きを止めた知らせ)は、OpenCodeには出ません。インストールした後は、OpenCodeを開き直してください。
 
+**Antigravity(agy)について。** `~/.gemini/config/`がある時、`shikii hook install --yes`(と、この機械で最初の`shikii --init`)は、`~/.gemini/config/hooks.json`のキー`"shikii"`にshikiiのhookを足し、`~/.gemini/config/mcp_config.json`にshikiiのMCPサーバーが無ければ登録します。ほかのキーとサーバーは残ります。skillは、agyが`~/.agents/skills/shikii`から読みます。hookは`shikii hook agy <イベント>`を動かします。依頼の前に教訓がモデルに届き、コマンドやファイルについての教訓は、その道具の直後のモデルの呼び出しで届きます(agyの道具の前のhookは、文を足せないためです)。止める検査はコマンドを動く前に止め、必要な記録が無ければターンの終わりに続きを頼み、サブエージェントにも決まりが届きます。agyには、あなたにだけ見せる文の置き場がありません。そのため、Claude CodeとCodexであなたに見せる文は、agyには出ません。インストールの前にagyを入れ、終わったら新しいagyのセッションを始めてください。
+
 **`OPENCODE_CONFIG_DIR`を使うOpenCodeについて。** この変数を設定して起動したOpenCodeに、shikiiのプラグインを読ませる方法です。そのフォルダの`plugins/`へ、shikiiのフォルダへのリンクを自分で置きます。コマンドは次のとおりです: `mkdir -p "$OPENCODE_CONFIG_DIR/plugins" && ln -s ~/.config/opencode/plugins/shikii "$OPENCODE_CONFIG_DIR/plugins/shikii"`(`shikii doctor`が、あなたのパスを入れたこのコマンドを示します)。このリンクはあなたが置いたものなので、`shikii uninstall`は消しません。アンインストールした後は、自分で消してください。
 
 ### 4. 前のメモリーをshikiiに移す(任意)
@@ -193,7 +195,7 @@ Claude CodeやCodexのメモリーに、このプロジェクトのことがす�
 shikii update
 ```
 
-`shikii update`は、最新の安定バージョンを取得し、ハッシュを確かめてから、shikiiとreadoutを置き換えます。置き換えたshikiiを、shikiiのhookかOpenCodeのプラグインのどれか1つが動かしていた場合、updateは続けて`shikii hook install --yes`を自分で実行します。これで、3つのエージェント全部(Claude Code・Codex・OpenCode)のshikiiのhookが書き直されます。手で外したhookも元に戻ります。新しいバージョンがエージェントの設定に加える変更も、表示しながら反映します。この段階で失敗した時はupdateがそう知らせるので、`shikii hook install --yes`を実行してください。hookを使わない場合は、代わりに、初期化済みのプロジェクトで`shikii --init`を実行し直します。この時、データは残り、hookは無効のままです。
+`shikii update`は、最新の安定バージョンを取得し、ハッシュを確かめてから、shikiiとreadoutを置き換えます。置き換えたshikiiを、shikiiのhookかOpenCodeのプラグインのどれか1つが動かしていた場合、updateは続けて`shikii hook install --yes`を自分で実行します。これで、すべてのエージェント(Claude Code・Codex・OpenCode、入っていればAntigravity)のshikiiのhookが書き直されます。手で外したhookも元に戻ります。新しいバージョンがエージェントの設定に加える変更も、表示しながら反映します。この段階で失敗した時はupdateがそう知らせるので、`shikii hook install --yes`を実行してください。hookを使わない場合は、代わりに、初期化済みのプロジェクトで`shikii --init`を実行し直します。この時、データは残り、hookは無効のままです。
 
 同じプロジェクトに書き込む機械やプロセスがほかにもあれば、全部のshikiiを同じバージョンにしてください。0.44.1からは、エージェントが行を削った記事に、比べる元になる記事のバージョンの記録が付きます。0.44.0以前のshikiiは、この記事を読めません。そのため、アップデートするまで、wikiへの保存(`shikii wiki ingest`・`shikii reflect submit`・`shikii wiki patch`)を全部受け付けません。記事そのものは壊れません。アップデートの後は、エージェントのセッションを開き直し、画面とMCPを再起動します。0.7.0以降からのアップデートでは、既存の記録は残ります。ただし、**0.6.0以前からのアップデートでは記録が消えます**(下の注意を見てください)。新しいバージョンで記事の書き方の方針が変わった時は、既存の記事を原資料と照らして見直す作業(記憶の更新)が、作業の区切りごとに少しずつエージェントへ届きます。この見直しでは、原資料はそのまま残します。詳しくは[記憶と学習](../memory-and-learning.ja.md)を参照してください。
 
@@ -230,7 +232,7 @@ shikii uninstall        # 外す物の一覧を出すだけで、何も変えな
 shikii uninstall --yes  # 外す
 ```
 
-shikiiがエージェントにインストールしたものを外します。外すのは、`~/.claude/settings.json`と`~/.codex/hooks.json`にあるshikiiのhook、OpenCodeのプラグインのフォルダ`~/.config/opencode/plugins/shikii`(shikiiが置いたものだけで、ほかのプラグインは残ります)、`~/.codex/config.toml`の`[mcp_servers.shikii]`、初期化した各プロジェクトの`.mcp.json`と`opencode.json`にあるshikiiの項目、`~/.claude/skills/shikii`と`~/.agents/skills/shikii`にあるエージェントの作法です。プロジェクトの答え合わせの画面も止めます。ほかのhook・MCP・設定、ファイルそのもの、`AGENTS.md`と`CLAUDE.md`は残ります。データも残ります。各プロジェクトの`.shikii/`と`~/.shikii/agent`は消しません(止めた画面の記録だけは消します)。もう一度インストールすれば、その続きから使えます。実行ファイルは消しません。代わりに最後に、そのパスを入れた`rm`のコマンドを表示します。外した後は、開いているClaude Code・Codex・OpenCodeのセッションを開き直してください。
+shikiiがエージェントにインストールしたものを外します。外すのは、`~/.claude/settings.json`と`~/.codex/hooks.json`にあるshikiiのhook、OpenCodeのプラグインのフォルダ`~/.config/opencode/plugins/shikii`(shikiiが置いたものだけで、ほかのプラグインは残ります)、`~/.codex/config.toml`の`[mcp_servers.shikii]`、Antigravityの`~/.gemini/config/hooks.json`のキー`"shikii"`と`~/.gemini/config/mcp_config.json`のshikiiの項目、初期化した各プロジェクトの`.mcp.json`と`opencode.json`にあるshikiiの項目、`~/.claude/skills/shikii`と`~/.agents/skills/shikii`にあるエージェントの作法です。プロジェクトの答え合わせの画面も止めます。ほかのhook・MCP・設定、ファイルそのもの、`AGENTS.md`と`CLAUDE.md`は残ります。データも残ります。各プロジェクトの`.shikii/`と`~/.shikii/agent`は消しません(止めた画面の記録だけは消します)。もう一度インストールすれば、その続きから使えます。実行ファイルは消しません。代わりに最後に、そのパスを入れた`rm`のコマンドを表示します。外した後は、開いているClaude Code・Codex・Antigravity・OpenCodeのセッションを開き直してください。
 
 ## 仕組み
 
@@ -285,7 +287,7 @@ hookをインストールすると、shikiiは次の時に動きます。ここ�
 - **1日に1回までの見直し。** 前回から24時間以上たち、その間に終わった依頼が5件以上になると、セッションの始めにエージェントが記憶を見直します(`shikii nap`)。元のファイルが変わった記事を読み直します。また、あなたが最近伝えた訂正のうち、wikiにまだ無いものを書き足します。拾えた数は、`shikii status`で見られます。
 - **やり残しと分からなかったことを引き継ぐ。** 作業の記録にある「残っていること」は、次の作業の始めに届きます。wikiで見つからなかった語は、覚えておきます。同じ語でまた見つからない時は、その話が書いてある前の作業の記録を案内します。
 - **経験を手順に育てる。** 前に使った手順は、その時の条件・失敗・直し方と一緒に読み、今回の条件と比べます。前に成功したからといって、今回も成功するとは見なしません。読む量や調査の進め方も、実際の結果から選び直します。
-- **エージェントの間で分け合う。** 同じプロジェクトにつないだClaude Code・Codex・OpenCodeは、同じwikiを使います。あるエージェントの発見をほかのエージェントに届け、別の条件で確かめて、同じ知識に戻します。
+- **エージェントの間で分け合う。** 同じプロジェクトにつないだClaude Code・Codex・Antigravity(agy)・OpenCodeは、同じwikiを使います。あるエージェントの発見をほかのエージェントに届け、別の条件で確かめて、同じ知識に戻します。
 - **バージョンが上がった時の見直し。** 記事の書き方の方針が変わると、作業の区切りごとに、既存の記事を少しずつ原資料と照らして見直します。
 
 別の道具であるchitenと組み合わせると、chitenが報告した知識の実際の使われ方と、手順の結果も、同じ記録に入ります(任意)。詳しくは、[メモリーとの違い](../memory-and-learning.ja.md)と[ガイド](../guide.ja.md)にあります。
