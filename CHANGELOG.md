@@ -8,7 +8,7 @@ shikii now works with agy, the command line of Antigravity, as it does with Clau
 
 ### Changes
 
-- When `~/.gemini/config/` exists, `shikii hook install --yes` adds shikii's hooks under the key `"shikii"` of `~/.gemini/config/hooks.json` and registers shikii's MCP server in `~/.gemini/config/mcp_config.json`. Your other keys and servers stay, and so does `"enabled": false` on the key `"shikii"`. A registration that runs a removed shikii binary is pointed at the current one.
+- When `~/.gemini/config/` exists, `shikii hook install --yes` adds shikii's hooks under the key `"shikii"` of `~/.gemini/config/hooks.json` and registers shikii's MCP server in `~/.gemini/config/mcp_config.json`. Your other keys and servers stay, and so does `"enabled": false` on the key `"shikii"`. A registration that runs shikii by name or a removed shikii binary is pointed at the current one.
 - In agy, lessons reach the model before each request, the guards stop commands that break a rule, the end of each request is recorded, and subagents get the rules, as in the other agents.
 - `shikii update` rewrites the agy hooks too, and `shikii uninstall` removes only shikii's key and MCP entry from agy's settings.
 
