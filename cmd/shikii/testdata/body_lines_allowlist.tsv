@@ -100,7 +100,7 @@ skills/shikii/references/experience.md#a16d1689b901dd12	not-resend	consult reads
 skills/shikii/references/experience.md#766111d25f682f29	not-resend	consult returns bodies within a byte budget and body_excerpts; reading	At most three topic candidates and six articles in all are returned, thr
 skills/shikii/references/experience.md#10775071aa3ee85d	not-resend	counterexample candidates come from body passages; reading	Consult reserves an independent search lane for up to two `counterexampl
 skills/shikii/references/guards.md#e02e5e7cb67ad868	not-resend	the table row of the commit-body guard kind (a commit message)	| `commit-body` | every commit made in the turn (from the HEAD at the re
-skills/shikii/references/guards.md#65acfe3b97e9108e	not-resend	how the commit-body guard behaves when a commit is rewritten; a commit message	A `forbidden-commands` guard runs right before you run a command in Clau
+skills/shikii/references/guards.md#878daf2a16bc91d7	not-resend	how the commit-body guard behaves when a commit is rewritten; a commit message	A `forbidden-commands` guard runs right before you run a command in Clau
 skills/shikii/references/guards.md#1580323b2787ccbb	not-resend	an example correction about writing the verification in the commit body (message)	When the person corrects you with a rule that can be checked mechanicall
 skills/shikii/references/guards.md#819ba6f3012ebc6f	not-resend	tells to amend the commit body (message) after a guard stops	Read the reason, fix the work (add the missing file, remove the word, am
 skills/shikii/references/handoff.md#e5536718ae4484a3	not-resend	tells not to paste a whole report into a lesson body; the opposite of a resend	A lesson can cite a work record: capture an observation whose `reference
