@@ -11,7 +11,7 @@ AIエージェントに仕事を任せると、同じ説明や訂正を何度も
 **一度言えば覚え、二度は言わせない。任せられる範囲も広がっていく。**
 
 [![Go](https://img.shields.io/badge/Go-1.27-00ADD8?style=flat-square)](../../go.mod)
-[![Tests](https://img.shields.io/badge/tests-3470%20go%20tests%20%2B%20CI-00ADD8?style=flat-square)](../../.github/workflows/test.yml)
+[![Tests](https://img.shields.io/badge/tests-3484%20go%20tests%20%2B%20CI-00ADD8?style=flat-square)](../../.github/workflows/test.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue?style=flat-square)](../../LICENSE)
 [![Status](https://img.shields.io/badge/status-prototype-orange?style=flat-square)](../decision-ops-framework.ja.md)
 [![Version](https://img.shields.io/badge/version-0.47.0-00ADD8?style=flat-square)](../../CHANGELOG_ja.md)
@@ -171,7 +171,7 @@ Goを上げた後や、実行ファイルを移した後にhookが働かなく�
 
 **OpenCodeについて。** OpenCode 2.xには、hookの設定ファイルがありません。そのため、`shikii hook install --yes`(と、この機械で最初の`shikii --init`)が、小さなプラグインを`~/.config/opencode/plugins/shikii/`に置きます(`$XDG_CONFIG_HOME`が絶対パスの時は、その下の`opencode/`に置きます)。このプラグインは、Claude CodeやCodexと同じhookを動かします。そのため、依頼の前にshikiiの教訓がモデルに届きます。また、必要な記録が残っていなければ、作業の終わりに続きを促します。この終了時の確認は、OpenCodeの試験段階のhook(OpenCode 2.3.0)を使い、作業が終わる前に動きます。そのため、TUIでも`opencode run`でも動きます。そのhookを動かさないOpenCodeでは、作業が終わった後にしか確認できません。自前のサーバーで動く`opencode run`(`--standalone`、または常駐のサービスが動いていない時)は、その時にはもう終わっています。同じ名前のあなたのフォルダがあれば、上書きせず、リンクもたどらず、そのことを表示して残します。`OPENCODE_CONFIG_DIR`を設定して起動したOpenCodeは、そのフォルダの`plugins/`からしかプラグインを読みません。そのため、shikiiのプラグインは読まれません。shikiiはそのフォルダには書き込まず、`shikii doctor`がそのことを知らせます。OpenCode 1.xはこのフォルダを読まず、これまでどおりMCPの設定とskillだけを使います。shikiiのプラグインは、コマンドの前に動くhookを持ちません。そのため、コマンドを止める検査は、OpenCodeでは動きません(終了時の確認は動きます)。また、shikiiのプラグインは、あなたに文を見せません。そのため、Claude CodeやCodexで表示するshikiiの文(止める検査の説明、答えを待っている数、自動の続きを止めた知らせ)は、OpenCodeには出ません。インストールした後は、OpenCodeを開き直してください。
 
-**Antigravity(agy)について。** `~/.gemini/config/`がある時、`shikii hook install --yes`(と、この機械で最初の`shikii --init`)は、`~/.gemini/config/hooks.json`のキー`"shikii"`にshikiiのhookを足し、`~/.gemini/config/mcp_config.json`にshikiiのMCPサーバーが無ければ登録します。ほかのキーとサーバーは残ります。skillは、agyが`~/.agents/skills/shikii`から読みます。hookは`shikii hook agy <イベント>`を動かします。依頼の前に教訓がモデルに届き、コマンドやファイルについての教訓は、その道具の直後のモデルの呼び出しで届きます(agyの道具の前のhookは、文を足せないためです)。止める検査は、コマンドが動く前に止め、必要な記録が無ければターンの終わりに続きを頼み、サブエージェントにも決まりが届きます。agyのコマンドラインには、あなたにだけ見せる文の置き場がありません。そのため、Claude CodeとCodexであなたに見せる文は、agyには出ません。インストールの前にagyを入れ、終わったら新しいagyのセッションを始めてください。
+**Antigravity(agy)について。** `~/.gemini/config/`がある時、`shikii hook install --yes`(と、この機械で最初の`shikii --init`)は、`~/.gemini/config/hooks.json`のキー`"shikii"`にshikiiのhookを足し、`~/.gemini/config/mcp_config.json`にshikiiのMCPサーバーが無ければ登録します(消えたshikiiの実行ファイルを指す登録は、今の実行ファイルに向け直します)。ほかのキーとサーバーは残ります。hookを止めるためにキー`"shikii"`に書いた`"enabled": false`も残ります。skillは、agyが`~/.agents/skills/shikii`から読みます。hookは`shikii hook agy <イベント>`を動かします。依頼の前に教訓がモデルに届き、コマンドやファイルについての教訓は、その道具の直後のモデルの呼び出しで届きます(agyの道具の前のhookは、文を足せないためです)。止める検査は、コマンドが動く前に止め、必要な記録が無ければターンの終わりに続きを頼み、サブエージェントにも決まりが届きます。agyのコマンドラインには、あなたにだけ見せる文の置き場がありません。そのため、Claude CodeとCodexであなたに見せる文は、agyには出ません。インストールの前にagyを入れ、終わったら新しいagyのセッションを始めてください。
 
 **`OPENCODE_CONFIG_DIR`を使うOpenCodeについて。** この変数を設定して起動したOpenCodeに、shikiiのプラグインを読ませる方法です。そのフォルダの`plugins/`へ、shikiiのフォルダへのリンクを自分で置きます。コマンドは次のとおりです: `mkdir -p "$OPENCODE_CONFIG_DIR/plugins" && ln -s ~/.config/opencode/plugins/shikii "$OPENCODE_CONFIG_DIR/plugins/shikii"`(`shikii doctor`が、あなたのパスを入れたこのコマンドを示します)。このリンクはあなたが置いたものなので、`shikii uninstall`は消しません。アンインストールした後は、自分で消してください。
 

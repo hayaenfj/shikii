@@ -8,7 +8,7 @@ AntigravityのコマンドラインのagyでもshikiiをClaude Code・Codex・Op
 
 ### 主な変更
 
-- `~/.gemini/config/`がある時、`shikii hook install --yes`が`~/.gemini/config/hooks.json`のキー`"shikii"`にshikiiのhookを足し、`~/.gemini/config/mcp_config.json`にshikiiのMCPサーバーを登録するようになりました。ほかのキーとサーバーはそのまま残ります。
+- `~/.gemini/config/`がある時、`shikii hook install --yes`が`~/.gemini/config/hooks.json`のキー`"shikii"`にshikiiのhookを足し、`~/.gemini/config/mcp_config.json`にshikiiのMCPサーバーを登録するようになりました。ほかのキーとサーバーはそのまま残ります。キー`"shikii"`に書いた`"enabled": false`も残ります。消えたshikiiの実行ファイルを指す登録は、今の実行ファイルに向け直します。
 - agyでも、依頼の前に教訓がモデルに届き、決まりに反するコマンドを止める検査が働くようになりました。依頼の終わりの記録と、サブエージェントへの決まりも、ほかのエージェントと同じように働きます。
 - `shikii update`がagyのhookも書き直し、`shikii uninstall`がagyの設定からshikiiのキーとMCPの項目だけを外すようになりました。
 
