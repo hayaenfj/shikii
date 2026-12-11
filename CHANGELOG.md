@@ -15,6 +15,7 @@ shikii now works with agy, the command line of Antigravity, as it does with Clau
 ### Fixes
 
 - Built with Go 1.27.5, which includes the fixes for vulnerabilities in the standard library (GO-2026-7038, GO-2026-7049, GO-2026-7051 and GO-2026-7052).
+- When an agent's settings file is JSON but not an object (for example `[1,2]`), `shikii uninstall` no longer reports that it could not remove shikii from it: such a file holds no shikii hooks.
 
 ### Limits
 
