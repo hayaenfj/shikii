@@ -2,6 +2,21 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
+## 0.47.0 — shikii now works with Antigravity (agy)
+
+shikii now works with agy, the command line of Antigravity, as it does with Claude Code, Codex and OpenCode. To start, run `shikii update` (or `shikii hook install --yes` after installing this version) and start a new agy session.
+
+### New
+
+- When `~/.gemini/config/` exists, `shikii hook install --yes` adds shikii's hooks under the key `"shikii"` of `~/.gemini/config/hooks.json` and registers shikii's MCP server in `~/.gemini/config/mcp_config.json`. Your other keys and servers stay.
+- In agy, lessons reach the model before each request, the guards stop commands and file writes that break a rule, the end of each request is recorded, and subagents get the rules, as in the other agents.
+- `shikii update` rewrites the agy hooks too, and `shikii uninstall` removes only shikii's key and MCP entry from agy's settings.
+
+### Limits in agy
+
+- agy has no place for a message that only you see, so shikii's short notices to you do not appear in agy. What shikii tells the model still arrives.
+- agy cannot add text to the model before a tool runs, so a lesson about a command or a file reaches the model with that tool's result, at the next model call.
+
 ## 0.46.9 — The refusal of a too small `max_bytes` now says which size fits
 
 When the task and the articles to read do not fit in the `max_bytes` of a task preparation, the refusal now names the size that fits, and through MCP a preparation that is only a little short now goes through. Apart from starting a new session after the update, there is nothing for you to do.

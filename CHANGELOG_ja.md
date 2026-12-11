@@ -2,6 +2,21 @@
 
 [English](CHANGELOG.md) · **日本語**
 
+## 0.47.0 — Antigravity(agy)で使えるようになりました
+
+AntigravityのコマンドラインのagyでもshikiiをClaude Code・Codex・OpenCodeと同じように使えるようになりました。使い始めるには、`shikii update`(またはこのバージョンを入れてから`shikii hook install --yes`)を実行し、agyの新しいセッションを始めてください。
+
+### 主な変更
+
+- `~/.gemini/config/`がある時、`shikii hook install --yes`が`~/.gemini/config/hooks.json`のキー`"shikii"`にshikiiのhookを足し、`~/.gemini/config/mcp_config.json`にshikiiのMCPサーバーを登録するようになりました。ほかのキーとサーバーはそのまま残ります。
+- agyでも、依頼の前に教訓がモデルに届き、決まりに反するコマンドやファイルの書き込みを止める検査が働き、依頼の終わりが記録され、サブエージェントに決まりが届くようになりました。
+- `shikii update`がagyのhookも書き直し、`shikii uninstall`がagyの設定からshikiiのキーとMCPの項目だけを外すようになりました。
+
+### agyでの制限
+
+- agyにはあなたにだけ見せる文の置き場が無いため、shikiiからあなたへの短い通知はagyには出ません。shikiiがモデルに伝える文は届きます。
+- agyでは道具が動く前にモデルへ文を足せないため、コマンドやファイルについての教訓は、その道具の結果と一緒に、次のモデルの呼び出しで届きます。
+
 ## 0.46.9 — `max_bytes`が小さくて断られた時に、通る大きさを示すようにしました
 
 課題と読む記事が`max_bytes`に収まらず、作業の準備が断られた時、断りの文に、通る大きさを書くようにしました。MCP経由では、`max_bytes`が少し足りないだけの準備を通すようにしました。アップデートのあとに新しいセッションを始める以外に、することはありません。
