@@ -3,6 +3,8 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -58,5 +60,37 @@ func TestAgyOldStateFilesAreClearedAtSessionStart(t *testing.T) {
 	agyRun(t, "session-start", map[string]any{"conversationId": "c1"})
 	if fileExists(old) || !fileExists(fresh) {
 		t.Fatalf("old stays %v, fresh stays %v", fileExists(old), fileExists(fresh))
+	}
+}
+
+// agyLastReply reads only a regular file, and only its end: a FIFO does not hold the hook, and a long transcript's last reply is found
+// in its last agyTranscriptTail bytes.
+func TestAgyLastReplyReadsTheEndOfARegularFileOnly(t *testing.T) {
+	dir := t.TempDir()
+	fifo := filepath.Join(dir, "fifo")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Skip(err)
+	}
+	done := make(chan string, 1)
+	go func() { done <- agyLastReply(fifo) }()
+	select {
+	case got := <-done:
+		if got != "" {
+			t.Fatalf("fifo gave %q", got)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("a FIFO held agyLastReply")
+	}
+	long := filepath.Join(dir, "long.jsonl")
+	head := `{"type":"PLANNER_RESPONSE","content":"old"}` + "\n"
+	filler := strings.Repeat(`{"type":"GENERIC","content":"x"}`+"\n", agyTranscriptTail/30)
+	writeFileT(t, long, head+filler+`{"type":"PLANNER_RESPONSE","content":"last"}`+"\n")
+	if got := agyLastReply(long); got != "last" {
+		t.Fatalf("long transcript gave %q", got)
+	}
+	big := filepath.Join(dir, "big.jsonl")
+	writeFileT(t, big, head+filler+filler)
+	if got := agyLastReply(big); got != "" {
+		t.Fatalf("a reply before the last %d bytes was read: %q", agyTranscriptTail, got)
 	}
 }

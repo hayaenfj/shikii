@@ -251,7 +251,8 @@ const agyTranscriptTail = 4 << 20
 // a model reply is a PLANNER_RESPONSE step with content). agy's Stop carries no reply, so this is where the reply of the
 // request, and a subagent's evaluation lines, are read from. It returns "" when the file cannot be read.
 func agyLastReply(path string) string {
-	if path == "" {
+	// opening a FIFO would wait for a writer, so look before opening (the Stat after Open checks the file it opened)
+	if st, err := os.Stat(path); path == "" || err != nil || !st.Mode().IsRegular() {
 		return ""
 	}
 	f, err := os.Open(path)
