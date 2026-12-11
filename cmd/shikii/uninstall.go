@@ -271,7 +271,7 @@ func cmdUninstall(args []string) error {
 		fmt.Fprintln(stdout, "(shown only; pass --yes to do it)")
 		return nil
 	}
-	fmt.Fprintln(stdout, "Next: reopen any open Claude Code, Codex and OpenCode sessions (and their MCP) so they stop using shikii.")
+	fmt.Fprintln(stdout, "Next: reopen any open Claude Code, Codex, Antigravity (agy) and OpenCode sessions (and their MCP) so they stop using shikii.")
 	if len(failed) > 0 {
 		return errors.New("uninstall: some parts could not be removed (see above)")
 	}

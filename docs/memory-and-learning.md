@@ -33,7 +33,7 @@ shikii handles it like this:
 | Correct | Lets you see and delete what it remembers | Stops delivering or corrects articles, based on reviews of whether they helped |
 | Review | Codex's local memory builds memories in the background once a conversation has been idle for a while, and consolidates them | At most once a day, rereads articles whose underlying files changed and what you said recently, and adds the corrections that were missed. It counts how many a review caught and shows the number |
 | Delegate | Answers with the remembered context in mind | Compares the AI's decisions with real answers to decide what the AI may decide alone |
-| Share | Each app has its own storage and settings | Claude Code, Codex and OpenCode connected to the same project use the same knowledge |
+| Share | Each app has its own storage and settings | Claude Code, Codex, Antigravity (agy) and OpenCode connected to the same project use the same knowledge |
 
 ## The two loops inside shikii
 
@@ -648,6 +648,6 @@ What this does not show: whether agents now retry less. That has to be read from
 
 0.47.0 does not change what shikii hands over or how it remembers. It adds a fourth agent. agy, the command line of Antigravity, runs hooks from `~/.gemini/config/hooks.json`, but its events and its JSON differ from Claude Code's: a request starts at the first model call of a turn (`PreInvocation` with `invocationNum` 0), the text for the model goes in `injectSteps`, and the end of a request is a `Stop` that can ask agy to continue. `shikii hook agy <event>` turns agy's JSON into the form the existing hooks read and turns their answer back, so the same lessons, guards and records reach agy without a second implementation.
 
-Two things do not carry over, because agy has no place for them. A notice that only you see has no place in agy's command line: a step meant for the screen alone did not appear in the terminal, and the only step that did is shown as an error and makes a non-interactive run fail. So shikii does not show these notices in agy. And a hook before a tool cannot add text for the model, so a lesson about a command or a file waits for the next model call, which comes with the tool's result. That is also when a model in Claude Code reads such a lesson, so what the model sees is nearly the same.
+Two things do not carry over, because agy has no place for them. A notice that only you see has no place in agy's command line: a step meant for the screen alone did not appear in the terminal, and the only text that did is shown as an error and makes a non-interactive run (`agy -p`) fail. So shikii does not show these notices in agy. And a hook before a tool cannot add text for the model, so a lesson about a command or a file waits for the next model call, which comes with the tool's result. That is also when a model in Claude Code reads such a lesson, so what the model sees is nearly the same.
 
 What this does not show: how often lessons change the work in agy. That has to be read from the records after people use it.
