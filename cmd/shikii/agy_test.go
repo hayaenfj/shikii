@@ -121,7 +121,8 @@ func TestAgyStopContinuesAndTheContinuationIsNoRequest(t *testing.T) {
 	if out["decision"] != "continue" || out["reason"] != "record the work" {
 		t.Fatalf("got %v", out)
 	}
-	agyRun(t, "pre-invocation", map[string]any{"conversationId": "c1", "rootConversationId": "c1", "invocationNum": 0, "lastUserInput": "fix it"})
+	// agy 1.5.29 numbers the model call a continue begins 1, not 0.
+	agyRun(t, "pre-invocation", map[string]any{"conversationId": "c1", "rootConversationId": "c1", "invocationNum": 1, "lastUserInput": "fix it"})
 	for _, c := range *calls {
 		if c.event == "user-prompt-submit" {
 			t.Fatalf("the continuation was taken as a new request")
@@ -129,6 +130,10 @@ func TestAgyStopContinuesAndTheContinuationIsNoRequest(t *testing.T) {
 	}
 	if agyRun(t, "stop", map[string]any{"conversationId": "c1", "terminationReason": "USER_CANCELED"}); len(*calls) != 1 {
 		t.Fatalf("a canceled turn was judged")
+	}
+	agyRun(t, "pre-invocation", map[string]any{"conversationId": "c1", "rootConversationId": "c1", "invocationNum": 0, "lastUserInput": "second"})
+	if c := *calls; len(c) != 2 || c[1].event != "user-prompt-submit" || c[1].in["prompt"] != "second" {
+		t.Fatalf("the next request after a continue was not taken: %+v", c)
 	}
 }
 

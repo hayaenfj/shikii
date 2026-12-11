@@ -421,10 +421,9 @@ func agyHook(event string, raw []byte) ([]byte, error) {
 		return agyInject(inner("session-start", "SessionStart", map[string]any{"source": "startup"}).Specific.Context), nil
 	case "pre-invocation":
 		kept := agyTake("lesson", conv)
-		if in.InvocationNum != 0 {
-			return agyInject(kept), nil
-		}
-		if agyTake("continue", conv) != "" { // the model call a Stop's continue began: not a new request
+		// The model call a Stop's continue began is no new request. agy 1.5.29 numbers it 1, so the
+		// state file is taken before the number is looked at, or it would swallow the next request.
+		if agyTake("continue", conv) != "" || in.InvocationNum != 0 {
 			return agyInject(kept), nil
 		}
 		if child != "" {
