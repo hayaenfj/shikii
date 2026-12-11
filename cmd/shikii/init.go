@@ -375,8 +375,9 @@ func readJSONSettings(b []byte, key string) (map[string]any, map[string]any, err
 	if err := dec.Decode(&cfg); err != nil {
 		// OpenCode reads JSONC (comments and trailing commas; hujson reads the same, after a hand-made reader broke twice in audits). A rewrite would drop the comments, so the file is the person's to
 		// change (0.9.9); a file that is broken anyway is broken settings (audit of 0.9.9, finding 2)
-		if json.Valid(b) { // JSON, but an array, a string, a number or true: no comments, just no object
-			return nil, nil, errors.New("check the JSON (broken settings are not overwritten): the settings are not an object")
+		if json.Valid(b) { // JSON, but an array, a string, a number or true: no comments, just no object. Left to the person as before
+			// (0.46.9 called it JSONC): init and hook install say what to add by hand and go on with the other files
+			return nil, nil, &jsoncSettings{personFileError{errors.New("the settings are not an object, so shikii left the file as written")}, nil}
 		}
 		if plain, err := hujson.Standardize(append([]byte(nil), b...)); err == nil && json.Valid(plain) {
 			jc := &jsoncSettings{personFileError{errors.New("it has comments (JSONC), which a rewrite would drop, so shikii left it as written")}, nil}
