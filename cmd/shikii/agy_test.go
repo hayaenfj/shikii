@@ -244,3 +244,28 @@ func TestUpdateRewritesAgyHooksOnAMachineWithOnlyAgy(t *testing.T) {
 		})
 	}
 }
+
+// agy's Stop carries no reply, but its transcriptPath does: the last model reply with text is the reply of the request, for the parent and for a subagent (whose evaluation lines are read from it).
+func TestAgyStopReadsTheLastReplyFromTheTranscript(t *testing.T) {
+	calls := stubAgyInner(t, nil)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "transcript.jsonl")
+	lines := `{"step_index":0,"type":"USER_INPUT","content":"<USER_REQUEST>do it</USER_REQUEST>"}
+{"step_index":1,"type":"PLANNER_RESPONSE","content":"first","tool_calls":[{"name":"run_command"}]}
+{"step_index":2,"type":"GENERIC","content":"Command output: hi"}
+{"step_index":3,"type":"PLANNER_RESPONSE","content":"done\nshikii: lesson:a:b helpful - used it"}
+{"step_index":4,"type":"PLANNER_RESPONSE","tool_calls":[{"name":"x"}]}
+not json
+`
+	if err := os.WriteFile(path, []byte(lines), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	want := "done\nshikii: lesson:a:b helpful - used it"
+	agyRun(t, "stop", map[string]any{"conversationId": "c1", "terminationReason": "NO_TOOL_CALL", "transcriptPath": path})
+	agyRun(t, "stop", map[string]any{"conversationId": "k", "rootConversationId": "c1", "terminationReason": "NO_TOOL_CALL", "transcriptPath": path})
+	agyRun(t, "stop", map[string]any{"conversationId": "c2", "terminationReason": "NO_TOOL_CALL", "transcriptPath": filepath.Join(dir, "missing.jsonl")})
+	c := *calls
+	if len(c) != 3 || c[0].event != "stop" || c[0].in["last_assistant_message"] != want || c[1].event != "subagent-stop" || c[1].in["last_assistant_message"] != want || c[2].in["last_assistant_message"] != "" {
+		t.Fatalf("calls %+v", c)
+	}
+}

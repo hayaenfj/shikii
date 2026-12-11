@@ -226,10 +226,52 @@ type agyInput struct {
 	InvocationNum      int      `json:"invocationNum"`
 	ContinuationActive bool     `json:"continuationActive"`
 	TerminationReason  string   `json:"terminationReason"`
+	TranscriptPath     string   `json:"transcriptPath"`
 	ToolCall           struct {
 		Name string         `json:"name"`
 		Args map[string]any `json:"args"`
 	} `json:"toolCall"`
+}
+
+// agyTranscriptTail bounds how much of the end of agy's transcript agyLastReply reads.
+const agyTranscriptTail = 4 << 20
+
+// agyLastReply returns the text of the last model reply in agy's transcript (transcriptPath: one JSON step per line,
+// a model reply is a PLANNER_RESPONSE step with content). agy's Stop carries no reply, so this is where the reply of the
+// request, and a subagent's evaluation lines, are read from. It returns "" when the file cannot be read.
+func agyLastReply(path string) string {
+	if path == "" {
+		return ""
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return ""
+	}
+	if info.Size() > agyTranscriptTail {
+		if _, err := f.Seek(info.Size()-agyTranscriptTail, io.SeekStart); err != nil {
+			return ""
+		}
+	}
+	b, err := io.ReadAll(io.LimitReader(f, agyTranscriptTail))
+	if err != nil {
+		return ""
+	}
+	last := ""
+	for _, line := range bytes.Split(b, []byte("\n")) {
+		var step struct {
+			Type    string `json:"type"`
+			Content string `json:"content"`
+		}
+		if json.Unmarshal(line, &step) == nil && step.Type == "PLANNER_RESPONSE" && strings.TrimSpace(step.Content) != "" {
+			last = step.Content
+		}
+	}
+	return last
 }
 
 // agyRunInner runs one of shikii's own hooks with the given JSON on standard input and returns what it printed. Tests swap it.
@@ -396,10 +438,10 @@ func agyHook(event string, raw []byte) ([]byte, error) {
 			return []byte("{}"), nil
 		}
 		if child != "" {
-			inner("subagent-stop", "SubagentStop", map[string]any{"last_assistant_message": ""})
+			inner("subagent-stop", "SubagentStop", map[string]any{"last_assistant_message": agyLastReply(in.TranscriptPath)})
 			return []byte("{}"), nil
 		}
-		o := inner("stop", "Stop", map[string]any{"stop_hook_active": in.ContinuationActive, "last_assistant_message": ""})
+		o := inner("stop", "Stop", map[string]any{"stop_hook_active": in.ContinuationActive, "last_assistant_message": agyLastReply(in.TranscriptPath)})
 		if o.Decision == "block" && o.Reason != "" {
 			agyPut("continue", conv, "1", false)
 			b, _ := json.Marshal(map[string]any{"decision": "continue", "reason": o.Reason})
