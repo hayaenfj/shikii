@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hayaenfj/shikii/internal/notebook"
 	"github.com/hayaenfj/shikii/internal/store"
 )
 
@@ -122,5 +123,43 @@ func TestASubagentSilenceIsPerDoor(t *testing.T) {
 	ctx := feedbackContext(t, subagentToolHook(t, scope, "a", "sub-new", "git commit -m y && gh release create v0.12.0 --draft"))
 	if !strings.Contains(ctx, key) {
 		t.Fatalf("the lesson names gh release, which no subagent found unused: it arrives through that door:\n%s", ctx)
+	}
+}
+
+// The count of each audience goes with the lesson, not with one revision of it: an edit that leaves the title, the lesson and
+// applies_to alone makes a new revision and the subagents are still not given it, and an edit of the condition starts the count
+// again (as for the pooled count, TestSilenceAtADoorSurvivesAnEditThatLeavesTheConditionAlone).
+func TestASubagentSilenceSurvivesABodyEditAndARepairedConditionLiftsIt(t *testing.T) {
+	st, scope, template, key := audienceFixture(t)
+	seedAudience(t, st, scope, template, key, false, "helpful", 1, 0)
+	seedAudience(t, st, scope, template, key, true, "unused", 20, 100)
+	if out := subagentToolHook(t, scope, "a", "sub-before", "git commit -m y"); out != "" {
+		t.Fatalf("precondition: silent to subagents at git commit:\n%s", out)
+	}
+	book := notebook.Book{Root: st.Dir, Scope: scope}
+	id := strings.Split(key, ":")[1]
+	current, err := book.Query("lesson:" + id)
+	if err != nil || len(current.Lessons) != 1 {
+		t.Fatalf("premise: the lesson is readable: %v", err)
+	}
+	p := current.Lessons[0]
+	sources := []string{}
+	for _, s := range p.Sources {
+		sources = append(sources, s.ID)
+	}
+	body := "A note added later; the condition is the same."
+	revised, err := book.Ingest(notebook.Draft{ID: p.ID, Title: p.Title, Lesson: p.Lesson, AppliesTo: p.AppliesTo, Kind: p.Kind, Scene: p.Scene, Body: &body, Sources: sources})
+	if err != nil || revised.Page.Revision == p.Revision {
+		t.Fatalf("premise: the body edit makes a new revision: %v", err)
+	}
+	if out := subagentToolHook(t, scope, "a", "sub-edited", "git commit -m y"); out != "" {
+		t.Fatalf("a body edit does not start the count again: still silent to subagents at git commit:\n%s", out)
+	}
+	repaired, err := book.Ingest(notebook.Draft{ID: p.ID, Title: p.Title, Lesson: p.Lesson, AppliesTo: "right before git commit in shikii", Kind: p.Kind, Scene: p.Scene, Body: &body, Sources: sources})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ctx := feedbackContext(t, subagentToolHook(t, scope, "a", "sub-repaired", "git commit -m y")); !strings.Contains(ctx, "lesson:"+id+":"+repaired.Page.Revision) {
+		t.Fatalf("a repaired condition gets a new start for subagents:\n%s", ctx)
 	}
 }

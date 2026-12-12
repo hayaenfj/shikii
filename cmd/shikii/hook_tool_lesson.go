@@ -720,7 +720,7 @@ func silenced(e store.PairEffect) bool { return e.Unused >= memorySilenceUnused 
 // audience (the conversation's own agent, or the subagents), keep a lesson silent there for that audience. The pooled count above
 // cannot silence a lesson that the conversation found helpful once, however often the subagents of its audits found it unused: in the
 // recorded effects one lesson at git log was assessed 352 times, 270 by subagents with no "helpful", and 7 times helpful by the
-// conversation. Replaying the 2,955 recorded assessments of tool calls in time order, 20 silences 299 unused ones and not one helpful
+// conversation. Replaying the 2,955 recorded assessments in time order, 20 silences 299 unused ones and not one helpful
 // one; a line of 8 to 15 would have lost one helpful one (gh release), and a line of 5 or fewer 34 or more.
 const memorySilenceUnusedAudience = 20
 

@@ -84,3 +84,19 @@ func TestWorkPrepareKeepsCorrectionsAndStatisticsWhileAnythingIsPending(t *testi
 		t.Fatalf("nothing is left out while something is pending:\n%v", context)
 	}
 }
+
+// The corrections that are left out are not measured against the preparation budget: with nothing pending, corrections too large to
+// carry do not make the preparation refuse, as they do when a conversation is pending (the refusal names shikii reflect query).
+func TestWorkPrepareWithNothingPendingIsNotRefusedForCorrectionsItLeavesOut(t *testing.T) {
+	huge := []string{strings.Repeat("x", workSourceBudget)}
+	if _, err := preparedReflectionContext(reflectView{Sources: []reflectSource{{}}, Corrections: huge}); err == nil {
+		t.Fatal("premise: with a conversation pending, the same corrections exceed the preparation budget and the preparation is refused")
+	}
+	context, err := preparedReflectionContext(reflectView{Corrections: huge})
+	if err != nil {
+		t.Fatalf("nothing is pending: the corrections are left out, so they cannot exceed the budget: %v", err)
+	}
+	if _, ok := context["human_corrections"]; ok {
+		t.Fatalf("nothing is pending: the corrections are not in the context:\n%v", context)
+	}
+}
