@@ -1,6 +1,6 @@
 # tune same-issue-rag on qwen3-4b-q8+state-last (2026-10-18)
 
-spec: [same-issue-rag](../specs/same-issue-rag.md) · model page: [qwen3-4b-q8](../models/qwen3-4b-q8.md) · type: [noul](../types/noul.md) · truths: 32 · hash before: 75af9097a1d9c00d
+spec: [same-issue-rag](../specs/same-issue-rag.md) · model page: qwen3-4b-q8 · type: [noul](../types/noul.md) · truths: 32 · hash before: 75af9097a1d9c00d
 
 | candidate | top-1 | brier | prec@act | rec@act | what changes |
 |---|---|---|---|---|---|

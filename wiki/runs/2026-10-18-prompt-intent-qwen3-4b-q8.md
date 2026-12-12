@@ -1,6 +1,6 @@
 # tune prompt-intent on qwen3-4b-q8+state-last (2026-10-18)
 
-spec: [prompt-intent](../specs/prompt-intent.md) · model page: [qwen3-4b-q8](../models/qwen3-4b-q8.md) · type: [choice](../types/choice.md) · truths: 62 · hash before: df1367887c4970a7
+spec: [prompt-intent](../specs/prompt-intent.md) · model page: qwen3-4b-q8 · type: [choice](../types/choice.md) · truths: 62 · hash before: df1367887c4970a7
 
 | candidate | top-1 | brier | prec@act | rec@act | what changes |
 |---|---|---|---|---|---|

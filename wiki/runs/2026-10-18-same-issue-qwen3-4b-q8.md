@@ -1,6 +1,6 @@
 # tune same-issue on qwen3-4b-q8+state-last (2026-10-18)
 
-spec: [same-issue](../specs/same-issue.md) · model page: [qwen3-4b-q8](../models/qwen3-4b-q8.md) · type: [noul](../types/noul.md) · truths: 32 · hash before: 39e5d9072ae0c8c2
+spec: [same-issue](../specs/same-issue.md) · model page: qwen3-4b-q8 · type: [noul](../types/noul.md) · truths: 32 · hash before: 39e5d9072ae0c8c2
 
 | candidate | top-1 | brier | prec@act | rec@act | what changes |
 |---|---|---|---|---|---|

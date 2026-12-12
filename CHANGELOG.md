@@ -8,8 +8,8 @@ A lesson shown right before a command no longer keeps coming back to subagents t
 
 ### Fixes
 
-- A lesson shown right before a command is no longer shown to subagents again once they have received it 20 times without ever using it. The agent in your conversation is counted separately and keeps receiving it. Before, the two were counted together, so a few uses in your conversation kept a lesson that subagents ignored coming back at every command.
-- When no conversation is waiting to be reviewed, a task preparation (`work prepare`) now leaves out the examples of your corrections and the delivery statistics, and says that it left them out. `shikii reflect query` still returns them.
+- A lesson shown right before a command is no longer shown to subagents again once they have received it for the same command 20 times without ever using it, while the agent in your conversation is counted separately and keeps receiving it. Before, the two were counted together, so a few uses in your conversation kept a lesson that subagents ignored coming back at every command.
+- When no conversation is waiting to be reviewed, a task preparation (`work prepare`) now leaves out the examples of your corrections to the AI's scoring and the delivery statistics, and says that it left them out. `shikii reflect query` still returns them.
 
 ## 0.47.0 — shikii now works with Antigravity (agy)
 

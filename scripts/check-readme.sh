@@ -86,6 +86,16 @@ for f in README.md docs/readme/README_ja.md; do
   done < <(grep -o 'receipt: .*' "$f" || true)
 done
 
+# 6b. The version badge and the `@v<version>` example of every README are the version of version.go (a release that forgot one of them
+# passed every other check)
+ver=$(sed -n 's/^const Version = "\(.*\)"$/\1/p' version.go)
+if [ -z "$ver" ]; then err "version.go: no const Version = \"x.y.z\" line"; fi
+for f in README.md docs/readme/README_*.md; do
+  grep -q "badge/version-${ver}-" "$f" || err "$f: the version badge is not ${ver} (version.go)"
+  grep -q "@v${ver}\b" "$f" || err "$f: the \`@v\` example is not v${ver} (version.go)"
+  if grep -oE '@v[0-9]+\.[0-9]+\.[0-9]+' "$f" | grep -qv "^@v${ver}\$"; then err "$f: a \`@v\` example names another version than ${ver}: $(grep -oE '@v[0-9]+\.[0-9]+\.[0-9]+' "$f" | sort -u | tr '\n' ' ')"; fi
+done
+
 # 7. The four README figures can be regenerated from the same script. Compare without rewriting the SVGs in the working tree.
 if command -v python3 >/dev/null; then
   assets=(shikii-conversation.svg shikii-conversation-ja.svg shikii-architecture.svg shikii-architecture-en.svg)

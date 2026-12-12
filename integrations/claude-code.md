@@ -156,7 +156,7 @@ PreToolUse(Edit…) ─ shikii hook tool-lesson ─────── right befo
                                                      delivery), and a lesson once per request whatever its revision (0.30.7). Recorded under its own ID with the turn
                                                      as parent, with the door it came through (the command phrase or file name), and assessed in the reflection. A
                                                      lesson the reflection found unused twice and never helpful through one door is not delivered through that door
-                                                     again (another door is tried, and so is a revision that changes the title, lesson or applies_to; 0.30.7); among
+                                                     again (another door is tried, and so is a revision that changes the title, lesson or applies_to; 0.30.7); counted apart for the conversation's own agent and the subagents, a lesson that one of them found unused 20 times and never helpful through one door is not delivered to that one through that door again (0.47.1); among
                                                      pages naming the target equally, one found helpful before comes first (0.12). Claude Code, and Codex for its shell and apply_patch
 SubagentStart ──── shikii hook subagent-start ───── the "いつも" (always) rules and how to report go into the subagent's context, never lessons chosen by its task (the parent's state is left untouched, and the delivery is recorded under its own ID)
                                                      (limit: the child side gets no call id, so saved items are matched by kind, time and order. If you refuse the Agent tool and

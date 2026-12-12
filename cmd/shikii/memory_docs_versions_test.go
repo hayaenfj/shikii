@@ -37,7 +37,7 @@ func hasVersionRow(doc, version string) bool {
 func TestTheMemoryDocumentsHaveARowForTheCurrentVersion(t *testing.T) {
 	for _, file := range []string{"../../docs/memory-and-learning.md", "../../docs/memory-and-learning.ja.md"} {
 		if !hasVersionRow(string(mustRead(t, file)), shikii.Version) {
-			t.Errorf("%s has no row of its version table for %s: add the row, and the section at the end", file, shikii.Version)
+			t.Errorf("%s has no row of its version table for %s: add the row (and the section at the end, which this check does not read)", file, shikii.Version)
 		}
 	}
 }

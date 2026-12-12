@@ -1,6 +1,6 @@
 # tune prompt-intent-rag on qwen3-4b-q8+state-last (2026-10-18)
 
-spec: [prompt-intent-rag](../specs/prompt-intent-rag.md) · model page: [qwen3-4b-q8](../models/qwen3-4b-q8.md) · type: [choice](../types/choice.md) · truths: 62 · hash before: 59b354c3ce2d673f
+spec: [prompt-intent-rag](../specs/prompt-intent-rag.md) · model page: qwen3-4b-q8 · type: [choice](../types/choice.md) · truths: 62 · hash before: 59b354c3ce2d673f
 
 | candidate | top-1 | brier | prec@act | rec@act | what changes |
 |---|---|---|---|---|---|
