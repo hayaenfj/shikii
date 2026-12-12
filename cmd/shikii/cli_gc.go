@@ -19,7 +19,7 @@ import (
 func cmdGC(args []string) error {
 	fs := flag.NewFlagSet("gc", flag.ContinueOnError)
 	storeDir := bindStore(fs)
-	olderThan := fs.String("older-than", "30d", "delete unlabeled records older than this (e.g. 30d, 12h, 1w; 0 means any age)")
+	olderThan := fs.String("older-than", gcDefaultAge, "delete unlabeled records older than this (e.g. 30d, 12h, 1w; 0 means any age)")
 	apply := fs.Bool("apply", false, "actually delete; without it, only count")
 	paths, err := parseMixed(fs, args)
 	if err != nil {
