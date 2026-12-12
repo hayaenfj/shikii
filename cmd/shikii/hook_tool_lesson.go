@@ -509,10 +509,7 @@ func hookToolLesson(agent string, in *hookInput, snapshot *hookSession) (out hoo
 		return hookOut{}, nil
 	}
 	// what the reflection said about earlier deliveries of these pages through the same door (0.12): read only when a page names the target
-	effects, err := memoryEffects(agent, snapshot.Scope)
-	if err != nil {
-		return hookOut{}, err
-	}
+	effects, audienceEffects := memoryEffectsFor(agent, snapshot.Scope, in.AgentID != "")
 	var ranked []toolCandidate
 	for _, p := range live {
 		c := scores[p.ID]
@@ -520,10 +517,12 @@ func hookToolLesson(agent string, in *hookInput, snapshot *hookSession) (out hoo
 		// the door is the first one the page names that is not silent (unused twice and never helpful): a lesson silent at git commit
 		// still comes through gh release when one command line runs both (audit A of 0.12); silent at every door, it is left out
 		for _, door := range namedDoors(p, target) {
-			if e := doorEffect(agent, snapshot.Scope, effects, p, door); !silenced(e) {
-				c.phrase, c.helpful = door, e.Helpful
-				break
+			e := doorEffect(agent, snapshot.Scope, effects, p, door)
+			if silenced(e) || silencedForAudience(doorEffect(agent, snapshot.Scope, audienceEffects, p, door)) {
+				continue
 			}
+			c.phrase, c.helpful = door, e.Helpful
+			break
 		}
 		if c.phrase == "" {
 			attempt.Set(p.ID, "feedback_silenced", "")
@@ -717,10 +716,30 @@ const memorySilenceUnused = 2
 // silenced reports whether the reflection's assessments through this door keep the lesson silent there.
 func silenced(e store.PairEffect) bool { return e.Unused >= memorySilenceUnused && e.Helpful == 0 }
 
+// memorySilenceUnusedAudience is how many "unused" assessments through one door, with no "helpful" among those made for the same
+// audience (the conversation's own agent, or the subagents), keep a lesson silent there for that audience. The pooled count above
+// cannot silence a lesson that the conversation found helpful once, however often the subagents of its audits found it unused: in the
+// recorded effects one lesson at git log was assessed 352 times, 270 by subagents with no "helpful", and 7 times helpful by the
+// conversation. Replaying the 2,955 recorded assessments of tool calls in time order, 20 silences 299 unused ones and not one helpful
+// one; a line of 8 to 15 would have lost one helpful one (gh release), and a line of 5 or fewer 34 or more.
+const memorySilenceUnusedAudience = 20
+
+// silencedForAudience reports whether the assessments made for the audience this delivery is for keep the lesson silent through this
+// door (memorySilenceUnusedAudience). Like silenced it is lifted by repairing the lesson's condition, which starts the count again.
+func silencedForAudience(e store.PairEffect) bool {
+	return e.Unused >= memorySilenceUnusedAudience && e.Helpful == 0
+}
+
 // memoryEffects reads the assessed deliveries of this project (helpful / unused per lesson revision and door) from the assessment
 // files; it never fails (a file that cannot be read is skipped), so a broken assessment never silences the delivery.
 func memoryEffects(agent, scope string) (map[string]store.PairEffect, error) {
 	return (store.Store{Dir: agent}).PairEffects(scope), nil
+}
+
+// memoryEffectsFor reads the same assessments, and the ones made for the audience of this call (subagent true: the subagents; false:
+// the conversation's own agent). It never fails either.
+func memoryEffectsFor(agent, scope string, subagent bool) (all, audience map[string]store.PairEffect) {
+	return (store.Store{Dir: agent}).PairEffectsFor(scope, subagent)
 }
 
 // namedDoors are the doors a page matches the target through, in the command's order: the file's base name for an edit, or every

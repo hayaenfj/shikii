@@ -21,18 +21,33 @@ func PairKey(quoteKey, phrase string) string { return quoteKey + "\t" + phrase }
 // "unknown" ones teach nothing; "harmful" counts as unused. A file that cannot be read is skipped: a broken assessment never silences or
 // unsilences anything by itself.
 func (s Store) PairEffects(scope string) map[string]PairEffect {
-	out := map[string]PairEffect{}
+	all, _ := s.PairEffectsFor(scope, false)
+	return all
+}
+
+// PairEffectsFor counts the same assessments as PairEffects and, from the same files, the ones made for one audience: with
+// subagent true the assessments of lessons delivered to subagents (the subagent assessed it, so Agent is set), with false the
+// ones of lessons delivered to the conversation's own agent. A lesson can be useless to the subagents of an audit and still help
+// the conversation that merges a branch, which the pooled count in all cannot say.
+func (s Store) PairEffectsFor(scope string, subagent bool) (all, audience map[string]PairEffect) {
+	all, audience = map[string]PairEffect{}, map[string]PairEffect{}
 	s.eachAssessment(scope, func(a MemoryAssessment) {
 		if a.Phrase == "" || !strings.HasPrefix(a.Key, "lesson:") {
 			return
 		}
 		k := PairKey(a.Key, a.Phrase)
-		pe := out[k]
-		if pe.add(a.Result) {
-			out[k] = pe
+		pe := all[k]
+		if !pe.add(a.Result) {
+			return
+		}
+		all[k] = pe
+		if (a.Agent != "") == subagent {
+			ae := audience[k]
+			ae.add(a.Result)
+			audience[k] = ae
 		}
 	})
-	return out
+	return all, audience
 }
 
 // add counts one assessment: helpful, or unused (harmful counts as unused). Unknown and anything else is not counted.

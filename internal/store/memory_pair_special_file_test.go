@@ -38,8 +38,9 @@ func TestTheEffectReadersSkipAFileThatIsNotAnOrdinaryFile(t *testing.T) {
 	}
 
 	for name, read := range map[string]func(){
-		"PairEffects":   func() { st.PairEffects(scope) },
-		"AnswerEffects": func() { st.AnswerEffects(scope) },
+		"PairEffects":    func() { st.PairEffects(scope) },
+		"PairEffectsFor": func() { st.PairEffectsFor(scope, true) },
+		"AnswerEffects":  func() { st.AnswerEffects(scope) },
 	} {
 		done := make(chan struct{})
 		go func() { read(); close(done) }()
