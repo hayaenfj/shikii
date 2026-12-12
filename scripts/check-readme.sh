@@ -3,7 +3,7 @@
 #  1. Every README_<lang>.md in the language switcher on the first line exists, and every version in docs/readme/ is in the switcher
 #  2. The first line of each language version has the same switcher (its own language in bold, the others as links)
 #  3. Relative links (files) in README.md, each language version, docs/ docs/examples/ integrations/ exist
-#  4. The tests badge count equals the measured count  5. The Go version does not contradict go.mod  6. The receipt example has the real format  7. The figures equal the output of the generator scripts
+#  4. The tests badge count equals the measured count  5. The Go version does not contradict go.mod  6. The receipt example has the real format, and the version badge and the `@v` example are version.go's  7. The figures equal the output of the generator scripts
 set -eu
 cd "$(dirname "$0")/.."
 fail=0
@@ -90,10 +90,11 @@ done
 # passed every other check)
 ver=$(sed -n 's/^const Version = "\(.*\)"$/\1/p' version.go)
 if [ -z "$ver" ]; then err "version.go: no const Version = \"x.y.z\" line"; fi
+atv() { grep -oE '@v[0-9]+\.[0-9]+\.[0-9]+[0-9.]*' "$1" | sed 's/\.*$//' || true; } # the @v<version> examples of a README
 for f in README.md docs/readme/README_*.md; do
-  grep -q "badge/version-${ver}-" "$f" || err "$f: the version badge is not ${ver} (version.go)"
-  grep -q "@v${ver}\b" "$f" || err "$f: the \`@v\` example is not v${ver} (version.go)"
-  if grep -oE '@v[0-9]+\.[0-9]+\.[0-9]+' "$f" | grep -qv "^@v${ver}\$"; then err "$f: a \`@v\` example names another version than ${ver}: $(grep -oE '@v[0-9]+\.[0-9]+\.[0-9]+' "$f" | sort -u | tr '\n' ' ')"; fi
+  grep -qF "badge/version-${ver}-" "$f" || err "$f: the version badge is not ${ver} (version.go)"
+  atv "$f" | grep -qxF "@v${ver}" || err "$f: the \`@v\` example is not v${ver} (version.go)"
+  if atv "$f" | grep -qvxF "@v${ver}"; then err "$f: a \`@v\` example names another version than ${ver}: $(atv "$f" | sort -u | tr '\n' ' ')"; fi
 done
 
 # 7. The four README figures can be regenerated from the same script. Compare without rewriting the SVGs in the working tree.

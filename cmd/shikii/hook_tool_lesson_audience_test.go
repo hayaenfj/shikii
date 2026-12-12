@@ -126,16 +126,10 @@ func TestASubagentSilenceIsPerDoor(t *testing.T) {
 	}
 }
 
-// The count of each audience goes with the lesson, not with one revision of it: an edit that leaves the title, the lesson and
-// applies_to alone makes a new revision and the subagents are still not given it, and an edit of the condition starts the count
-// again (as for the pooled count, TestSilenceAtADoorSurvivesAnEditThatLeavesTheConditionAlone).
-func TestASubagentSilenceSurvivesABodyEditAndARepairedConditionLiftsIt(t *testing.T) {
-	st, scope, template, key := audienceFixture(t)
-	seedAudience(t, st, scope, template, key, false, "helpful", 1, 0)
-	seedAudience(t, st, scope, template, key, true, "unused", 20, 100)
-	if out := subagentToolHook(t, scope, "a", "sub-before", "git commit -m y"); out != "" {
-		t.Fatalf("precondition: silent to subagents at git commit:\n%s", out)
-	}
+// reviseLesson saves a new revision of the lesson key names, with a body added and the condition (applies_to) left alone, or changed
+// when appliesTo is not empty, and returns its key.
+func reviseLesson(t *testing.T, st store.Store, scope, key, appliesTo string) string {
+	t.Helper()
 	book := notebook.Book{Root: st.Dir, Scope: scope}
 	id := strings.Split(key, ":")[1]
 	current, err := book.Query("lesson:" + id)
@@ -147,19 +141,47 @@ func TestASubagentSilenceSurvivesABodyEditAndARepairedConditionLiftsIt(t *testin
 	for _, s := range p.Sources {
 		sources = append(sources, s.ID)
 	}
-	body := "A note added later; the condition is the same."
-	revised, err := book.Ingest(notebook.Draft{ID: p.ID, Title: p.Title, Lesson: p.Lesson, AppliesTo: p.AppliesTo, Kind: p.Kind, Scene: p.Scene, Body: &body, Sources: sources})
-	if err != nil || revised.Page.Revision == p.Revision {
-		t.Fatalf("premise: the body edit makes a new revision: %v", err)
+	if appliesTo == "" {
+		appliesTo = p.AppliesTo
 	}
+	body := "A note added later; the condition is the same."
+	revised, err := book.Ingest(notebook.Draft{ID: p.ID, Title: p.Title, Lesson: p.Lesson, AppliesTo: appliesTo, Kind: p.Kind, Scene: p.Scene, Body: &body, Sources: sources})
+	if err != nil || revised.Page.Revision == p.Revision {
+		t.Fatalf("premise: the edit makes a new revision: %v", err)
+	}
+	return "lesson:" + id + ":" + revised.Page.Revision
+}
+
+// The count of each audience goes with the lesson, not with one revision of it: an edit that leaves the title, the lesson and
+// applies_to alone makes a new revision and the subagents are still not given it, and an edit of the condition starts the count
+// again (as for the pooled count, TestSilenceAtADoorSurvivesAnEditThatLeavesTheConditionAlone).
+func TestASubagentSilenceSurvivesABodyEditAndARepairedConditionLiftsIt(t *testing.T) {
+	st, scope, template, key := audienceFixture(t)
+	seedAudience(t, st, scope, template, key, false, "helpful", 1, 0)
+	seedAudience(t, st, scope, template, key, true, "unused", 20, 100)
+	if out := subagentToolHook(t, scope, "a", "sub-before", "git commit -m y"); out != "" {
+		t.Fatalf("precondition: silent to subagents at git commit:\n%s", out)
+	}
+	reviseLesson(t, st, scope, key, "")
 	if out := subagentToolHook(t, scope, "a", "sub-edited", "git commit -m y"); out != "" {
 		t.Fatalf("a body edit does not start the count again: still silent to subagents at git commit:\n%s", out)
 	}
-	repaired, err := book.Ingest(notebook.Draft{ID: p.ID, Title: p.Title, Lesson: p.Lesson, AppliesTo: "right before git commit in shikii", Kind: p.Kind, Scene: p.Scene, Body: &body, Sources: sources})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ctx := feedbackContext(t, subagentToolHook(t, scope, "a", "sub-repaired", "git commit -m y")); !strings.Contains(ctx, "lesson:"+id+":"+repaired.Page.Revision) {
+	repaired := reviseLesson(t, st, scope, key, "right before git commit in shikii")
+	if ctx := feedbackContext(t, subagentToolHook(t, scope, "a", "sub-repaired", "git commit -m y")); !strings.Contains(ctx, repaired) {
 		t.Fatalf("a repaired condition gets a new start for subagents:\n%s", ctx)
+	}
+}
+
+// The same for the conversation's own agent: its silence at a door goes with the lesson through a body edit.
+func TestAConversationAgentSilenceSurvivesABodyEdit(t *testing.T) {
+	st, scope, template, key := audienceFixture(t)
+	seedAudience(t, st, scope, template, key, true, "helpful", 1, 0)
+	seedAudience(t, st, scope, template, key, false, "unused", 20, 100)
+	if out := toolHook(t, scope, "b", toolPrompt, "Bash", map[string]any{"command": "git commit -m y"}); out != "" {
+		t.Fatalf("precondition: silent to the conversation's agent at git commit:\n%s", out)
+	}
+	reviseLesson(t, st, scope, key, "")
+	if out := toolHook(t, scope, "c", toolPrompt, "Bash", map[string]any{"command": "git commit -m y"}); out != "" {
+		t.Fatalf("a body edit does not start the count again: still silent to the conversation's agent:\n%s", out)
 	}
 }
