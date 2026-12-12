@@ -2,6 +2,15 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
+## 0.47.1 — Lessons that subagents ignore stop coming back, and a shorter task preparation
+
+A lesson shown right before a command no longer keeps coming back to subagents that never use it, and the task preparation is shorter when no conversation is waiting. Apart from starting a new session after the update, there is nothing for you to do.
+
+### Fixes
+
+- A lesson shown right before a command is no longer shown to subagents again once they have received it 20 times without ever using it. The agent in your conversation is counted separately and keeps receiving it. Before, the two were counted together, so a few uses in your conversation kept a lesson that subagents ignored coming back at every command.
+- When no conversation is waiting to be reviewed, a task preparation (`work prepare`) now leaves out the examples of your corrections and the delivery statistics, and says that it left them out. `shikii reflect query` still returns them.
+
 ## 0.47.0 — shikii now works with Antigravity (agy)
 
 shikii now works with agy, the command line of Antigravity, as it does with Claude Code, Codex and OpenCode. To start, run `shikii update` (or `shikii hook install --yes` after installing this version) and start a new agy session.
