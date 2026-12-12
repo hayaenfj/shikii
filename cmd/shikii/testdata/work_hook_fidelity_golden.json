@@ -1,6 +1,6 @@
 {
  "cli@24805": {
-  "hash": "eb224382d433abf8",
+  "hash": "f0b99fba9c770e14",
   "summary": [
    "agent_supplied_task=5",
    "attention=179",
@@ -23,7 +23,7 @@
    "reading=1669",
    "reasoning=172",
    "receipt=9",
-   "reflection_context=362",
+   "reflection_context=271",
    "task=24806",
    "task_context=328",
    "knowledge[0]: body_included,id,learning_context,orientation,query,rationale,recheck,ref,revision,text",
@@ -31,7 +31,7 @@
   ]
  },
  "cli@25200": {
-  "hash": "7d4f95934c2a0a67",
+  "hash": "45aa0c5c6645f0b6",
   "summary": [
    "agent_supplied_task=5",
    "attention=179",
@@ -54,7 +54,7 @@
    "reading=1669",
    "reasoning=172",
    "receipt=9",
-   "reflection_context=362",
+   "reflection_context=271",
    "task=25201",
    "task_context=328",
    "knowledge[0]: body_included,id,learning_context,orientation,query,rationale,recheck,ref,revision,text",
@@ -62,7 +62,7 @@
   ]
  },
  "cli@25624": {
-  "hash": "46e6cea0d9c0fcde",
+  "hash": "4028af55dee4206c",
   "summary": [
    "agent_supplied_task=5",
    "attention=179",
@@ -85,7 +85,7 @@
    "reading=1669",
    "reasoning=172",
    "receipt=9",
-   "reflection_context=362",
+   "reflection_context=271",
    "task=25626",
    "task_context=328",
    "knowledge[0]: body_included,id,learning_context,orientation,query,rationale,recheck,ref,revision,text",

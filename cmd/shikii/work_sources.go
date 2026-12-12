@@ -75,6 +75,30 @@ func prepareWorkSource(book notebook.Book, id string) preparedWorkSource {
 // into the prepared source/observation/maintenance interface are omitted here.
 // This preserves future reflection context instead of silently projecting it out.
 func preparedReflectionContext(view reflectView, brief ...bool) (map[string]any, error) {
+	// With no conversation waiting to be scored or sorted, the person's corrections of the AI's scores (returned "to the next scorer")
+	// and the delivery statistics have no use in this request: they are about 3.3 KB of the 10 KB a prepared reply may hold, and the
+	// request that follows carries them again as soon as this one's conversation is pending. A conversation pending for the wiki alone
+	// keeps them (TestWorkPrepareCorrectionWithoutPendingScores), as does one to score. shikii reflect query returns them either way.
+	idle := len(view.Sources) == 0 && view.MorePending == 0
+	if idle {
+		view.Corrections = nil // not measured against the budget below: they are left out
+	}
+	context, err := preparedPendingContext(view, brief...)
+	if err != nil || !idle {
+		return context, err
+	}
+	delete(context, "human_corrections")
+	delete(context, "memory_effect")
+	context["omitted"] = []any{"human_corrections", "memory_effect"}
+	note := "No conversation is pending, so the person's corrections of the AI's scores (human_corrections) and the delivery statistics (memory_effect) are left out here; shikii reflect query returns them."
+	if prev, _ := context["next_action"].(string); prev != "" {
+		note = prev + " " + note
+	}
+	context["next_action"] = note
+	return context, nil
+}
+
+func preparedPendingContext(view reflectView, brief ...bool) (map[string]any, error) {
 	view.Sources, view.Observations, view.Maintenance = nil, nil, nil
 	view.HowToSubmit = ""
 	// Brief delivery replaces lessons with references anyway. Do that before

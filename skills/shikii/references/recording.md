@@ -564,6 +564,8 @@ start is still required after reading. The same depth-only shape works with a
 receipt to adjust the next read. Other reasoning fields belong to record. Brief
 supporting reflection articles are exact revision references instead of repeated
 whole bodies; human corrections and pending original material are retained.
+With no conversation pending, `human_corrections` and `memory_effect` are left out of
+`reflection_context` and named in its `omitted`; `reflect query` returns them.
 Prepare returns
 `attention` with the effective depth, its reasons and exact-excerpt budgets:
 600/2400, 1200/8000 or 2400/16000 bytes per article/total respectively. A broad

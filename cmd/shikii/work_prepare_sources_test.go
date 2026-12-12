@@ -180,7 +180,8 @@ func TestWorkPrepareSourceShortageRemainsExplicit(t *testing.T) {
 }
 
 func TestWorkPrepareSupportingContextRetainsCorrectionsWithinBudget(t *testing.T) {
-	view := reflectView{Corrections: []any{map[string]any{"human_truth": "no", "ai_truth": "yes", "ai_reason": "RETAIN_CORRECTION_CONTEXT"}}}
+	// a conversation is pending (the corrections go with it; with none pending they are left out, work_prepare_idle_test.go)
+	view := reflectView{Sources: []reflectSource{{}}, Corrections: []any{map[string]any{"human_truth": "no", "ai_truth": "yes", "ai_reason": "RETAIN_CORRECTION_CONTEXT"}}}
 	for i := 0; i < 20; i++ {
 		view.Lessons = append(view.Lessons, notebook.Page{ID: fmt.Sprintf("%016x", i+1), Revision: fmt.Sprintf("%016x", i+101), Title: "Related source-backed procedure", Lesson: "Check before applying.", Body: strings.Repeat("<", 16000), Kind: "howto", Scene: "checking"})
 	}

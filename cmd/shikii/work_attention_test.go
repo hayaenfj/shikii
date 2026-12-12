@@ -52,7 +52,8 @@ func TestWorkAttentionBoundsExcerptsAndRecoversFullRevision(t *testing.T) {
 }
 
 func TestWorkAttentionBriefReflectionKeepsHumanEvidence(t *testing.T) {
-	view := reflectView{Lessons: []notebook.Page{{ID: "1111111111111111", Revision: "2222222222222222", Title: "Synthetic supporting article", Lesson: "Check the owner condition.", Body: strings.Repeat("Earlier checked conditions.\n", 400)}}, Corrections: []any{map[string]any{"human_truth": "yes", "source_material": map[string]any{"reply": "Synthetic explicit human answer."}}}}
+	// a conversation is pending (the corrections go with it; with none pending they are left out, work_prepare_idle_test.go)
+	view := reflectView{Sources: []reflectSource{{}}, Lessons: []notebook.Page{{ID: "1111111111111111", Revision: "2222222222222222", Title: "Synthetic supporting article", Lesson: "Check the owner condition.", Body: strings.Repeat("Earlier checked conditions.\n", 400)}}, Corrections: []any{map[string]any{"human_truth": "yes", "source_material": map[string]any{"reply": "Synthetic explicit human answer."}}}}
 	full, err := preparedReflectionContext(view)
 	if err != nil {
 		t.Fatal(err)
