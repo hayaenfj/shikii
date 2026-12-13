@@ -125,6 +125,9 @@ func (r *assessmentReader) list() {
 	}
 	listed := make(map[string]struct{}, len(names))
 	for _, name := range names {
+		if name == pairIndexName || strings.HasPrefix(name, pairIndexName+".") {
+			continue // the index PairEffectsFor keeps beside the assessments, and one being written: no assessment has such a name
+		}
 		if !assessmentName(name) {
 			root.Close() // a name a disk may read as another: memoryAssessment asks the disk, for each quote
 			return

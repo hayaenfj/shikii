@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -10,7 +11,7 @@ import (
 )
 
 // A tool call counts the assessments per (lesson, door). Reading every assessment file for that grows with the project's history
-// (measured on this project in December 2026: 4,927 files, 125-155 ms at every tool call that a lesson names). The counted fields are
+// (measured on this project in December 2026: 4,927 files, 125-160 ms at every tool call that a lesson names). The counted fields are
 // kept beside the files in one index, checked against each file's size and modification time: only a new or changed file is read.
 func TestPairEffectsReadOnlyNewOrChangedAssessments(t *testing.T) {
 	s := Store{Dir: t.TempDir()}
@@ -82,19 +83,33 @@ func TestPairEffectsReadOnlyNewOrChangedAssessments(t *testing.T) {
 	if n := reads(func() { all, _ = s.PairEffectsFor(scope, false) }); n != 3 || !reflect.DeepEqual(all, wantAll) {
 		t.Fatalf("with a broken index every file is read: %d reads, all %v", n, all)
 	}
-	// an index of another format is not believed either, even when its sizes and times match the files
+	// an index of another format, or a larger one than shikii writes, is not believed either, even when everything it says about
+	// the files matches them
 	info, err := os.Stat(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	lie, _ := json.Marshal(map[string]any{"format": pairIndexFormat + 1, "files": map[string]pairIndexEntry{
-		filepath.Base(b): {Size: info.Size(), Mod: info.ModTime().UnixNano(), Key: "lesson:aaaaaaaaaaaaaaaa:1111111111111111", Phrase: "git commit", Result: "unused"},
-	}})
-	if err := os.WriteFile(index, lie, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if n := reads(func() { all, _ = s.PairEffectsFor(scope, false) }); n != 3 || !reflect.DeepEqual(all, wantAll) {
-		t.Fatalf("with an index of another format every file is read: %d reads, all %v", n, all)
+	inode, ctime, _ := fileChange(info)
+	lying := map[string]pairIndexEntry{filepath.Base(b): {Size: info.Size(), Mod: info.ModTime().UnixNano(), Inode: inode, Changed: ctime,
+		Key: "lesson:aaaaaaaaaaaaaaaa:1111111111111111", Phrase: "git commit", Result: "unused"}}
+	believed := map[string]PairEffect{commit: {Unused: 1}, test: wantAll[test]}
+	for name, c := range map[string]struct {
+		format int
+		pad    int
+		want   map[string]PairEffect
+	}{
+		"control: the same entry in a good index is believed": {pairIndexFormat, 0, believed},
+		"another format": {pairIndexFormat + 1, 0, wantAll},
+		"too large":      {pairIndexFormat, pairIndexMax, wantAll},
+	} {
+		lie, _ := json.Marshal(map[string]any{"format": c.format, "files": lying})
+		lie = append(lie, bytes.Repeat([]byte(" "), c.pad)...)
+		if err := os.WriteFile(index, lie, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if all, _ = s.PairEffectsFor(scope, false); !reflect.DeepEqual(all, c.want) {
+			t.Fatalf("%s: all %v, want %v", name, all, c.want)
+		}
 	}
 	// a file changed a moment ago is read every time until it is old enough to trust its time
 	save("d5", "lesson:bbbbbbbbbbbbbbbb:2222222222222222", "go test", "helpful", "")

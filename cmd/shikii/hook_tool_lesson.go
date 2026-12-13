@@ -560,18 +560,21 @@ func hookToolLesson(agent string, in *hookInput, snapshot *hookSession) (out hoo
 			attempt.Set(c.page.ID, "recently_delivered", "")
 			continue
 		}
-		// the same request, target and lesson is the same question: its answer is reused, not asked again at every tool call
+		if asked == lessonAppliesMaxAsks {
+			attempt.Set(c.page.ID, "model_limit", "")
+			continue
+		}
+		asked++
+		// a trusted no is kept for the request: the same request, target and lesson is the same question, and a lesson that was not
+		// delivered leaves nothing else behind, so every later tool call of the request asked it again. A kept no takes one of the
+		// call's seats like a question, so the candidates reached are the ones reached without it. Any other answer is not kept:
+		// the lesson is delivered, which the session remembers, and a delivery to a subagent gets its own decision as before
 		vkey := lessonVerdictKey(snapshot.Request, target.label, c.page)
-		trace, skip, known := knownLessonVerdict(snapshot, vkey)
-		if !known {
-			if asked == lessonAppliesMaxAsks {
-				attempt.Set(c.page.ID, "model_limit", "")
-				continue
-			}
-			asked++
+		trace, skip := keptLessonNo(snapshot, vkey)
+		if !skip {
 			trace, skip = lessonApplies(agent, snapshot.Scope, snapshot.Request, target.label, c.page)
-			if trace != "" {
-				verdicts = append(verdicts, lessonVerdict{TurnID: snapshot.TurnID, Key: vkey, Trace: trace, Skip: skip})
+			if skip {
+				verdicts = append(verdicts, lessonVerdict{TurnID: snapshot.TurnID, Key: vkey, Trace: trace})
 			}
 		}
 		if skip {
@@ -619,14 +622,13 @@ func hookToolLesson(agent string, in *hookInput, snapshot *hookSession) (out hoo
 	return hookOut{Context: context}, nil
 }
 
-// lessonVerdict is an answer of lesson-applies kept for the request it was given in: the question's inputs are the request, the
-// target and the lesson, so the same three within one request need no second call to the model. Only an answer with a trace is kept
-// (a model that is down, or a stopped question left unasked, is tried again at the next tool call).
+// lessonVerdict is a trusted no of lesson-applies, kept for the request it was given in: the question's inputs are the request, the
+// target and the lesson, so the same three within one request need no second call to the model. Only a no that skipped the lesson
+// is kept (it always has a trace); a model that is down, a stopped question left unasked and every other answer are asked as before.
 type lessonVerdict struct {
 	TurnID string `json:"turn_id"`
 	Key    string `json:"key"`
 	Trace  string `json:"trace"`
-	Skip   bool   `json:"skip,omitempty"`
 }
 
 // lessonVerdictsMax bounds the answers kept for one request (the newest stay). Fixed rule, no option.
@@ -637,21 +639,23 @@ func lessonVerdictKey(request, target string, p notebook.Page) string {
 	return p.ID + ":" + p.Revision + ":" + hex.EncodeToString(sum[:8])
 }
 
-func knownLessonVerdict(s *hookSession, key string) (trace string, skip, ok bool) {
+// keptLessonNo returns the trace of the no kept for this question in the running request.
+func keptLessonNo(s *hookSession, key string) (trace string, ok bool) {
 	for _, v := range s.LessonVerdicts {
 		if v.TurnID == s.TurnID && v.Key == key {
-			return v.Trace, v.Skip, true
+			return v.Trace, true
 		}
 	}
-	return "", false, false
+	return "", false
 }
 
-// keepLessonVerdicts adds this call's answers to the session and drops the ones of earlier requests.
+// keepLessonVerdicts adds this call's answers to the session, once per question (two tool calls at the same moment can both have
+// asked), and drops the ones of earlier requests.
 func keepLessonVerdicts(s *hookSession, add []lessonVerdict) {
-	kept := []lessonVerdict{}
+	kept, seen := []lessonVerdict{}, map[string]bool{}
 	for _, v := range append(s.LessonVerdicts, add...) {
-		if v.TurnID == s.TurnID {
-			kept = append(kept, v)
+		if v.TurnID == s.TurnID && !seen[v.Key] {
+			kept, seen[v.Key] = append(kept, v), true
 		}
 	}
 	if len(kept) > lessonVerdictsMax {

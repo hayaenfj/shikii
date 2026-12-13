@@ -50,18 +50,24 @@ func (s Store) PairEffectsFor(scope string, subagent bool) (all, audience map[st
 		if err != nil || !info.Mode().IsRegular() {
 			continue // gone meanwhile, or not an ordinary file (readAssessmentFile would refuse it too)
 		}
+		inode, ctime, stable := fileChange(info)
 		size, mod := info.Size(), info.ModTime().UnixNano()
 		ent, known := old.Files[name]
-		if known && ent.Size == size && ent.Mod == mod {
+		// The status change time alone moves on every change on the usual disks; the size and the modification time are compared too
+		// for a disk that does not keep it (some network and FAT-family mounts report another time in its place)
+		if known && stable && ent.Size == size && ent.Mod == mod && ent.Inode == inode && ent.Changed == ctime {
 			reused++
 			next.Files[name] = ent
 		} else {
-			ent = pairIndexEntry{Size: size, Mod: mod}
-			if a, ok := readAssessmentFile(root, name); ok && a.Phrase != "" && strings.HasPrefix(a.Key, "lesson:") {
+			ent = pairIndexEntry{Size: size, Mod: mod, Inode: inode, Changed: ctime}
+			a, ok, read := readAssessmentFile(root, name)
+			if ok && a.Phrase != "" && strings.HasPrefix(a.Key, "lesson:") {
 				ent.Key, ent.Phrase, ent.Result, ent.Sub = a.Key, a.Phrase, a.Result, a.Agent != ""
 			}
-			// a file written a moment ago can change again within the same time stamp: it is read again until its time can be trusted
-			if age := now.Sub(info.ModTime()); age > pairIndexSettle {
+			// Only what was read to its end is kept: a file that could not be opened now may open later with nothing about it
+			// changed. A file written a moment ago can change again within the same time stamp: it is read again until its time
+			// can be trusted
+			if age := now.Sub(info.ModTime()); read && stable && age > pairIndexSettle {
 				next.Files[name] = ent
 				changed = true
 			}
@@ -87,8 +93,9 @@ func (s Store) PairEffectsFor(scope string, subagent bool) (all, audience map[st
 	return all, audience
 }
 
-// pairIndex keeps, for each assessment file, the fields PairEffectsFor counts, with the size and modification time the file had
-// when they were read. The hook before a tool call counts the assessments every time, and reading each file made that grow with the
+// pairIndex keeps, for each assessment file, the fields PairEffectsFor counts, with the size, the modification time, the inode and
+// the status change time (fileChange) the file had when they were read. A change of mode, a rename and a write with the old size and
+// a restored modification time all move the status change time, so the file is read again. The hook before a tool call counts the assessments every time, and reading each file made that grow with the
 // project's history; with the index only a new or changed file is opened. It is a derived file: a missing, broken, oversized or
 // other-format index is ignored and written again from the files, and it never fails the count.
 type pairIndex struct {
@@ -97,12 +104,14 @@ type pairIndex struct {
 }
 
 type pairIndexEntry struct {
-	Size   int64  `json:"s"`
-	Mod    int64  `json:"m"`
-	Key    string `json:"k,omitempty"` // empty: the file is not a counted assessment (no door, not a lesson, or not readable as one)
-	Phrase string `json:"p,omitempty"`
-	Result string `json:"r,omitempty"`
-	Sub    bool   `json:"a,omitempty"`
+	Size    int64  `json:"s"`
+	Mod     int64  `json:"m"`
+	Inode   uint64 `json:"i"`
+	Changed int64  `json:"c"`
+	Key     string `json:"k,omitempty"` // empty: the file is not a counted assessment (no door, not a lesson, or not readable as one)
+	Phrase  string `json:"p,omitempty"`
+	Result  string `json:"r,omitempty"`
+	Sub     bool   `json:"a,omitempty"`
 }
 
 // Fixed rules (no options).
@@ -119,9 +128,6 @@ func readPairIndex(root *os.Root) pairIndex {
 		return empty
 	}
 	defer f.Close()
-	if info, err := f.Stat(); err != nil || !info.Mode().IsRegular() {
-		return empty
-	}
 	data, err := io.ReadAll(io.LimitReader(f, pairIndexMax+1))
 	var idx pairIndex
 	if err != nil || len(data) > pairIndexMax || json.Unmarshal(data, &idx) != nil || idx.Format != pairIndexFormat || idx.Files == nil {
@@ -141,15 +147,13 @@ func writePairIndex(root *os.Root, idx pairIndex) {
 	if err != nil {
 		return
 	}
+	defer func() { _ = root.Remove(tmp) }() // gone already once renamed; otherwise nothing of a failed write stays
 	_, err = f.Write(data)
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
 	if err == nil {
-		err = root.Rename(tmp, pairIndexName)
-	}
-	if err != nil {
-		_ = root.Remove(tmp)
+		_ = root.Rename(tmp, pairIndexName)
 	}
 }
 
@@ -181,7 +185,7 @@ func (s Store) eachAssessment(scope string, fn func(MemoryAssessment)) {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
 			continue
 		}
-		if a, ok := readAssessmentFile(root, e.Name()); ok {
+		if a, ok, _ := readAssessmentFile(root, e.Name()); ok {
 			fn(a)
 		}
 	}
@@ -212,25 +216,29 @@ func (s Store) assessmentFolder(scope string) (*os.Root, []os.DirEntry, bool) {
 // assessmentReads counts the assessment files opened by the loops in this file (tests look at it).
 var assessmentReads atomic.Int64
 
-// readAssessmentFile reads one assessment the way eachAssessment describes; false when it cannot be read as one.
-func readAssessmentFile(root *os.Root, name string) (MemoryAssessment, bool) {
-	var a MemoryAssessment
+// readAssessmentFile reads one assessment the way eachAssessment describes. ok is false when it cannot be read as one; read says
+// whether the file was read to its end (true for a file that is too large or is not an assessment: its content decides that, and the
+// same content gives the same answer), false when it could not be opened or read (which can differ the next time).
+func readAssessmentFile(root *os.Root, name string) (a MemoryAssessment, ok, read bool) {
 	assessmentReads.Add(1)
 	f, err := rootfile.OpenNoFollow(root, name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		return a, false
+		return a, false, false
 	}
 	info, err := f.Stat()
 	if err != nil || !info.Mode().IsRegular() {
 		f.Close()
-		return a, false
+		return a, false, false
 	}
 	data, err := io.ReadAll(io.LimitReader(f, (32<<10)+1))
 	f.Close()
-	if err != nil || len(data) > 32<<10 || json.Unmarshal(data, &a) != nil {
-		return a, false
+	if err != nil {
+		return a, false, false
 	}
-	return a, true
+	if len(data) > 32<<10 || json.Unmarshal(data, &a) != nil {
+		return MemoryAssessment{}, false, true
+	}
+	return a, true, true
 }
 
 // AnswerEffects are what the reflection said about the person's past answers quoted before requests (quote keys
