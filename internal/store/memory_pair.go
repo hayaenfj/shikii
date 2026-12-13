@@ -2,10 +2,12 @@ package store
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -31,23 +33,124 @@ func (s Store) PairEffects(scope string) map[string]PairEffect {
 // the conversation that merges a branch, which the pooled count in all cannot say.
 func (s Store) PairEffectsFor(scope string, subagent bool) (all, audience map[string]PairEffect) {
 	all, audience = map[string]PairEffect{}, map[string]PairEffect{}
-	s.eachAssessment(scope, func(a MemoryAssessment) {
-		if a.Phrase == "" || !strings.HasPrefix(a.Key, "lesson:") {
-			return
+	root, entries, ok := s.assessmentFolder(scope)
+	if !ok {
+		return all, audience
+	}
+	defer root.Close()
+	old := readPairIndex(root)
+	next := pairIndex{Format: pairIndexFormat, Files: map[string]pairIndexEntry{}}
+	reused, changed, now := 0, false, time.Now()
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !strings.HasSuffix(name, ".json") {
+			continue
 		}
-		k := PairKey(a.Key, a.Phrase)
+		info, err := e.Info()
+		if err != nil || !info.Mode().IsRegular() {
+			continue // gone meanwhile, or not an ordinary file (readAssessmentFile would refuse it too)
+		}
+		size, mod := info.Size(), info.ModTime().UnixNano()
+		ent, known := old.Files[name]
+		if known && ent.Size == size && ent.Mod == mod {
+			reused++
+			next.Files[name] = ent
+		} else {
+			ent = pairIndexEntry{Size: size, Mod: mod}
+			if a, ok := readAssessmentFile(root, name); ok && a.Phrase != "" && strings.HasPrefix(a.Key, "lesson:") {
+				ent.Key, ent.Phrase, ent.Result, ent.Sub = a.Key, a.Phrase, a.Result, a.Agent != ""
+			}
+			// a file written a moment ago can change again within the same time stamp: it is read again until its time can be trusted
+			if age := now.Sub(info.ModTime()); age > pairIndexSettle {
+				next.Files[name] = ent
+				changed = true
+			}
+		}
+		if ent.Key == "" {
+			continue
+		}
+		k := PairKey(ent.Key, ent.Phrase)
 		pe := all[k]
-		if !pe.add(a.Result) {
-			return
+		if !pe.add(ent.Result) {
+			continue
 		}
 		all[k] = pe
-		if (a.Agent != "") == subagent {
+		if ent.Sub == subagent {
 			ae := audience[k]
-			ae.add(a.Result)
+			ae.add(ent.Result)
 			audience[k] = ae
 		}
-	})
+	}
+	if changed || reused != len(old.Files) {
+		writePairIndex(root, next)
+	}
 	return all, audience
+}
+
+// pairIndex keeps, for each assessment file, the fields PairEffectsFor counts, with the size and modification time the file had
+// when they were read. The hook before a tool call counts the assessments every time, and reading each file made that grow with the
+// project's history; with the index only a new or changed file is opened. It is a derived file: a missing, broken, oversized or
+// other-format index is ignored and written again from the files, and it never fails the count.
+type pairIndex struct {
+	Format int                       `json:"format"`
+	Files  map[string]pairIndexEntry `json:"files"`
+}
+
+type pairIndexEntry struct {
+	Size   int64  `json:"s"`
+	Mod    int64  `json:"m"`
+	Key    string `json:"k,omitempty"` // empty: the file is not a counted assessment (no door, not a lesson, or not readable as one)
+	Phrase string `json:"p,omitempty"`
+	Result string `json:"r,omitempty"`
+	Sub    bool   `json:"a,omitempty"`
+}
+
+// Fixed rules (no options).
+const (
+	pairIndexFormat = 1
+	pairIndexMax    = 16 << 20        // a larger index is not read
+	pairIndexSettle = 2 * time.Second // a file is indexed once its modification time is this old
+)
+
+func readPairIndex(root *os.Root) pairIndex {
+	empty := pairIndex{Files: map[string]pairIndexEntry{}}
+	f, err := rootfile.OpenNoFollow(root, pairIndexName, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return empty
+	}
+	defer f.Close()
+	if info, err := f.Stat(); err != nil || !info.Mode().IsRegular() {
+		return empty
+	}
+	data, err := io.ReadAll(io.LimitReader(f, pairIndexMax+1))
+	var idx pairIndex
+	if err != nil || len(data) > pairIndexMax || json.Unmarshal(data, &idx) != nil || idx.Format != pairIndexFormat || idx.Files == nil {
+		return empty
+	}
+	return idx
+}
+
+// writePairIndex replaces the index with a new file (a reader sees the old one or the new one, never half of one). Failing is fine.
+func writePairIndex(root *os.Root, idx pairIndex) {
+	data, err := json.Marshal(idx)
+	if err != nil || len(data) > pairIndexMax {
+		return
+	}
+	tmp := fmt.Sprintf("%s.%d.%d", pairIndexName, os.Getpid(), time.Now().UnixNano())
+	f, err := rootfile.OpenNoFollow(root, tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return
+	}
+	_, err = f.Write(data)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = root.Rename(tmp, pairIndexName)
+	}
+	if err != nil {
+		_ = root.Remove(tmp)
+	}
 }
 
 // add counts one assessment: helpful, or unused (harmful counts as unused). Unknown and anything else is not counted.
@@ -63,49 +166,71 @@ func (e *PairEffect) add(result string) bool {
 	return true
 }
 
+// pairIndexName is the file beside the assessments that keeps their counted fields (see pairIndex).
+const pairIndexName = ".pair-index"
+
 // eachAssessment calls fn for every assessment of this project that can be read. It never fails: a file that cannot be read or
 // is too large is skipped, so a broken assessment never changes what is delivered.
 func (s Store) eachAssessment(scope string, fn func(MemoryAssessment)) {
-	// Read the way MemoryAssessments reads the same folder: from a Root (no link on the way), a name that is a link is not followed, and
-	// the file is opened without waiting (a named pipe would wait for a writer for ever) and read only if it is an ordinary file, at most 32 KiB
-	root, _, err := s.parentRoot(filepath.Join(s.recordPath("memory-reviews", "", scope), "entry"), false)
-	if err != nil {
+	root, entries, ok := s.assessmentFolder(scope)
+	if !ok {
 		return
 	}
 	defer root.Close()
-	folder, err := rootfile.OpenNoFollow(root, ".", os.O_RDONLY, 0)
-	if err != nil {
-		return
-	}
-	entries, err := folder.ReadDir(-1)
-	folder.Close()
-	if err != nil {
-		return
-	}
 	for _, e := range entries {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
 			continue
 		}
-		f, err := rootfile.OpenNoFollow(root, e.Name(), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-		if err != nil {
-			continue
+		if a, ok := readAssessmentFile(root, e.Name()); ok {
+			fn(a)
 		}
-		info, err := f.Stat()
-		if err != nil || !info.Mode().IsRegular() {
-			f.Close()
-			continue
-		}
-		data, err := io.ReadAll(io.LimitReader(f, (32<<10)+1))
-		f.Close()
-		if err != nil || len(data) > 32<<10 {
-			continue
-		}
-		var a MemoryAssessment
-		if json.Unmarshal(data, &a) != nil {
-			continue
-		}
-		fn(a)
 	}
+}
+
+// assessmentFolder opens the project's assessment folder and lists it. It reads the way MemoryAssessments reads the same folder: from
+// a Root (no link on the way); a name that is a link is not followed, and each file is opened without waiting (a named pipe would wait
+// for a writer for ever) and read only if it is an ordinary file, at most 32 KiB (readAssessmentFile). The caller closes the Root.
+func (s Store) assessmentFolder(scope string) (*os.Root, []os.DirEntry, bool) {
+	root, _, err := s.parentRoot(filepath.Join(s.recordPath("memory-reviews", "", scope), "entry"), false)
+	if err != nil {
+		return nil, nil, false
+	}
+	folder, err := rootfile.OpenNoFollow(root, ".", os.O_RDONLY, 0)
+	if err != nil {
+		root.Close()
+		return nil, nil, false
+	}
+	entries, err := folder.ReadDir(-1)
+	folder.Close()
+	if err != nil {
+		root.Close()
+		return nil, nil, false
+	}
+	return root, entries, true
+}
+
+// assessmentReads counts the assessment files opened by the loops in this file (tests look at it).
+var assessmentReads atomic.Int64
+
+// readAssessmentFile reads one assessment the way eachAssessment describes; false when it cannot be read as one.
+func readAssessmentFile(root *os.Root, name string) (MemoryAssessment, bool) {
+	var a MemoryAssessment
+	assessmentReads.Add(1)
+	f, err := rootfile.OpenNoFollow(root, name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return a, false
+	}
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		f.Close()
+		return a, false
+	}
+	data, err := io.ReadAll(io.LimitReader(f, (32<<10)+1))
+	f.Close()
+	if err != nil || len(data) > 32<<10 || json.Unmarshal(data, &a) != nil {
+		return a, false
+	}
+	return a, true
 }
 
 // AnswerEffects are what the reflection said about the person's past answers quoted before requests (quote keys
