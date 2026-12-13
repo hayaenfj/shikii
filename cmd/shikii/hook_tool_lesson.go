@@ -551,6 +551,7 @@ func hookToolLesson(agent string, in *hookInput, snapshot *hookSession) (out hoo
 	inRequest := lessonsDeliveredSince(snapshot.Memories, snapshot.HeadAt, in.AgentID)
 	var chosen *toolCandidate
 	var quote memoryQuote
+	var verdicts []lessonVerdict
 	asked := 0
 	for i := range ranked {
 		c := ranked[i]
@@ -559,12 +560,20 @@ func hookToolLesson(agent string, in *hookInput, snapshot *hookSession) (out hoo
 			attempt.Set(c.page.ID, "recently_delivered", "")
 			continue
 		}
-		if asked == lessonAppliesMaxAsks {
-			attempt.Set(c.page.ID, "model_limit", "")
-			continue
+		// the same request, target and lesson is the same question: its answer is reused, not asked again at every tool call
+		vkey := lessonVerdictKey(snapshot.Request, target.label, c.page)
+		trace, skip, known := knownLessonVerdict(snapshot, vkey)
+		if !known {
+			if asked == lessonAppliesMaxAsks {
+				attempt.Set(c.page.ID, "model_limit", "")
+				continue
+			}
+			asked++
+			trace, skip = lessonApplies(agent, snapshot.Scope, snapshot.Request, target.label, c.page)
+			if trace != "" {
+				verdicts = append(verdicts, lessonVerdict{TurnID: snapshot.TurnID, Key: vkey, Trace: trace, Skip: skip})
+			}
 		}
-		asked++
-		trace, skip := lessonApplies(agent, snapshot.Scope, snapshot.Request, target.label, c.page)
 		if skip {
 			attempt.Set(c.page.ID, "model_rejected", trace)
 			continue
@@ -574,12 +583,16 @@ func hookToolLesson(agent string, in *hookInput, snapshot *hookSession) (out hoo
 		break
 	}
 	if chosen == nil {
+		if len(verdicts) > 0 {
+			_ = updateSession(agent, in.SessionID, func(s *hookSession) { keepLessonVerdicts(s, verdicts) })
+		}
 		return hookOut{}, nil
 	}
 	attempt.Set(chosen.page.ID, "session_changed", quote.Trace)
 	var context string
 	var deliveryErr error
 	err = updateSession(agent, in.SessionID, func(s *hookSession) {
+		keepLessonVerdicts(s, verdicts)
 		if s.TurnID != snapshot.TurnID {
 			return // a new request arrived meanwhile: this tool call belongs to it, and the next one gets its lesson
 		}
@@ -604,6 +617,50 @@ func hookToolLesson(agent string, in *hookInput, snapshot *hookSession) (out hoo
 	}
 	attempt.Set(chosen.page.ID, "delivered", quote.Trace)
 	return hookOut{Context: context}, nil
+}
+
+// lessonVerdict is an answer of lesson-applies kept for the request it was given in: the question's inputs are the request, the
+// target and the lesson, so the same three within one request need no second call to the model. Only an answer with a trace is kept
+// (a model that is down, or a stopped question left unasked, is tried again at the next tool call).
+type lessonVerdict struct {
+	TurnID string `json:"turn_id"`
+	Key    string `json:"key"`
+	Trace  string `json:"trace"`
+	Skip   bool   `json:"skip,omitempty"`
+}
+
+// lessonVerdictsMax bounds the answers kept for one request (the newest stay). Fixed rule, no option.
+const lessonVerdictsMax = 64
+
+func lessonVerdictKey(request, target string, p notebook.Page) string {
+	sum := sha256.Sum256([]byte(request + "\x00" + target + "\x00" + p.DiscoveryContext()))
+	return p.ID + ":" + p.Revision + ":" + hex.EncodeToString(sum[:8])
+}
+
+func knownLessonVerdict(s *hookSession, key string) (trace string, skip, ok bool) {
+	for _, v := range s.LessonVerdicts {
+		if v.TurnID == s.TurnID && v.Key == key {
+			return v.Trace, v.Skip, true
+		}
+	}
+	return "", false, false
+}
+
+// keepLessonVerdicts adds this call's answers to the session and drops the ones of earlier requests.
+func keepLessonVerdicts(s *hookSession, add []lessonVerdict) {
+	kept := []lessonVerdict{}
+	for _, v := range append(s.LessonVerdicts, add...) {
+		if v.TurnID == s.TurnID {
+			kept = append(kept, v)
+		}
+	}
+	if len(kept) > lessonVerdictsMax {
+		kept = kept[len(kept)-lessonVerdictsMax:]
+	}
+	if len(kept) == 0 {
+		kept = nil
+	}
+	s.LessonVerdicts = kept
 }
 
 // toolCandidate is a page that names the target, with its word score, whether its condition (title or applies_to) names it, the door

@@ -75,7 +75,10 @@ func TestADeliveryCarriesTheLessonAppliesDecisionAndTheAssessmentBecomesItsTruth
 	t.Fatal("the request's delivery was recorded")
 }
 
-func TestATrustedNoFromLessonAppliesSkipsTheLessonAndAFailureFallsBackToWords(t *testing.T) {
+// trustedNoFixture is a project with two lessons (version: named by cmd/shikii/version.go, commit: named by git commit) and a line
+// for lesson-applies on which the fake model's "no" about the commit lesson is trusted and its "yes" about the version lesson delivers.
+func trustedNoFixture(t *testing.T) (st store.Store, scope string, keys map[string]string, edit, commit map[string]any) {
+	t.Helper()
 	repo := gitRepo(t)
 	// the fake decision model: the version lesson applies (0.9), anything else does not (0.1)
 	model := fakeAgentModel(t, func(state string) float64 {
@@ -86,10 +89,10 @@ func TestATrustedNoFromLessonAppliesSkipsTheLessonAndAFailureFallsBackToWords(t 
 	})
 	agent := hookEnv(t, model, repo)
 	t.Chdir(repo)
-	st, scope := store.Store{Dir: agent}, feedbackScope(repo)
+	st, scope = store.Store{Dir: agent}, feedbackScope(repo)
 	source, _ := reviewSeed(t, st, scope, 1)
 	book := notebook.Book{Root: agent, Scope: scope}
-	keys := map[string]string{}
+	keys = map[string]string{}
 	for name, d := range map[string]notebook.Draft{
 		"version": {Title: "Bump the README badges with the version", Lesson: versionLessonText, AppliesTo: "when bumping shikii's version", Kind: "rule", Scene: "when bumping the version"},
 		"commit":  {Title: "Check the exit code before committing", Lesson: commitLessonText, AppliesTo: "when committing in shikii", Kind: "rule", Scene: "when committing"},
@@ -101,8 +104,8 @@ func TestATrustedNoFromLessonAppliesSkipsTheLessonAndAFailureFallsBackToWords(t 
 		}
 		keys[name] = "lesson:" + r.Page.ID + ":" + r.Page.Revision
 	}
-	edit := map[string]any{"file_path": filepath.Join(scope, "cmd", "shikii", "version.go")}
-	commit := map[string]any{"command": "git commit -m x"}
+	edit = map[string]any{"file_path": filepath.Join(scope, "cmd", "shikii", "version.go")}
+	commit = map[string]any{"command": "git commit -m x"}
 	spec := lowerMinN(t, agent, "lesson-applies", 2)
 	for i := 0; i < 2; i++ {
 		s := string(rune('a' + i))
@@ -125,6 +128,12 @@ func TestATrustedNoFromLessonAppliesSkipsTheLessonAndAFailureFallsBackToWords(t 
 		capture(t, func() error { return cmdLabel([]string{"--store", agent, "--source", "ui", r.TraceID, truth}) })
 	}
 	capture(t, func() error { return cmdCalibrate([]string{spec, "--store", agent, "--model", "kev-4b", "--write"}) })
+	return st, scope, keys, edit, commit
+}
+
+func TestATrustedNoFromLessonAppliesSkipsTheLessonAndAFailureFallsBackToWords(t *testing.T) {
+	st, scope, keys, edit, commit := trustedNoFixture(t)
+	_ = st
 	if out := toolHook(t, scope, "after-c", toolPrompt, "Bash", commit); out != "" {
 		t.Fatalf("with a line, a trusted no keeps the lesson from being delivered at that moment:\n%s", out)
 	}
@@ -136,6 +145,57 @@ func TestATrustedNoFromLessonAppliesSkipsTheLessonAndAFailureFallsBackToWords(t 
 	t.Cleanup(func() { hookLocalURL = previous })
 	if ctx := feedbackContext(t, toolHook(t, scope, "down", toolPrompt, "Bash", commit)); !strings.Contains(ctx, keys["commit"]) {
 		t.Fatalf("when the model fails the words decide and the tool is not held up:\n%s", ctx)
+	}
+}
+
+// The answer of lesson-applies is kept for the request: the same request, the same command or file and the same lesson (at the same
+// revision) is the same question, so the hook does not send it to the model again at the next tool call. Measured on this project in
+// December 2026: 373 of 1,454 questions repeated an earlier one word for word, 213 of them right after a trusted no (the lesson was
+// not delivered, so nothing remembered it and every git commit of the request asked again, up to 34 times). A new request asks again.
+func TestLessonAppliesIsAskedOncePerRequestForTheSameTargetAndLesson(t *testing.T) {
+	st, scope, keys, edit, commit := trustedNoFixture(t)
+	asked := func() int {
+		t.Helper()
+		recs, err := st.Records("lesson-applies", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(recs)
+	}
+	before := asked()
+	if out := toolHook(t, scope, "once", toolPrompt, "Bash", commit); out != "" {
+		t.Fatalf("precondition: a trusted no keeps the lesson back:\n%s", out)
+	}
+	if n := asked() - before; n != 1 {
+		t.Fatalf("precondition: the first tool call asks the model once, got %d", n)
+	}
+	for i := 0; i < 3; i++ {
+		if out := toolHook(t, scope, "once", "", "Bash", commit); out != "" {
+			t.Fatalf("the remembered no still keeps the lesson back:\n%s", out)
+		}
+	}
+	if n := asked() - before; n != 1 {
+		t.Fatalf("the same request, command and lesson is asked once, got %d questions for 4 tool calls", n)
+	}
+	// a remembered yes delivers to a subagent of the same request without asking again, and carries the same trace
+	if ctx := feedbackContext(t, toolHook(t, scope, "once", "", "Edit", edit)); !strings.Contains(ctx, keys["version"]) {
+		t.Fatalf("a yes delivers:\n%s", ctx)
+	}
+	trace := lastToolDelivery(t, st, scope).Quotes[0].Trace
+	yes := asked()
+	out := runHook(t, "tool-lesson", map[string]any{"session_id": "once", "agent_id": "sub-1", "cwd": scope, "hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": edit})
+	if ctx := feedbackContext(t, out); !strings.Contains(ctx, keys["version"]) {
+		t.Fatalf("the subagent gets the lesson too:\n%s", ctx)
+	}
+	if got := lastToolDelivery(t, st, scope).Quotes[0].Trace; asked() != yes || got != trace || trace == "" {
+		t.Fatalf("the subagent's delivery reuses the answer: %d new questions, trace %q, want %q", asked()-yes, got, trace)
+	}
+	// a new request is a new question
+	if out := toolHook(t, scope, "once", toolPrompt+" again", "Bash", commit); out != "" {
+		t.Fatalf("a trusted no keeps the lesson back in the next request too:\n%s", out)
+	}
+	if n := asked() - yes; n != 1 {
+		t.Fatalf("a new request asks again, got %d", n)
 	}
 }
 
