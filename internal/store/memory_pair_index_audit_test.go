@@ -14,7 +14,17 @@ import (
 // The audit of 0.47.2 on the index of PairEffectsFor (.pair-index). The count with the index must equal the count from reading every
 // file, whatever happened to a file between two counts, and the index must not change what the other readers of the folder do.
 
+// indexedAssessment writes an assessment whose modification time is an hour old and waits until the index trusts it.
 func indexedAssessment(t *testing.T, s Store, scope, id, key, phrase, result string) string {
+	t.Helper()
+	p := oldAssessment(t, s, scope, id, key, phrase, result)
+	waitForTheIndexToTrust(t)
+	return p
+}
+
+// oldAssessment writes an assessment and sets its modification time an hour back, as a copy that keeps the times does. Its status
+// change time is now: no call can set that.
+func oldAssessment(t *testing.T, s Store, scope, id, key, phrase, result string) string {
 	t.Helper()
 	p := s.memoryAssessmentPath(scope, id, key)
 	raw, _ := json.Marshal(MemoryAssessment{SourceID: id, Key: key, Phrase: phrase, Result: result, At: time.Now().UTC()})
@@ -173,6 +183,56 @@ func TestTheCountIsTheSameInAFolderThatCannotBeWritten(t *testing.T) {
 	defer os.Chmod(filepath.Dir(p), 0o700)
 	got, _ := s.PairEffectsFor("/project", false)
 	if want := countEveryAssessment(s, "/project"); !reflect.DeepEqual(got, want) || len(got) != 1 {
+		t.Fatalf("with the index %v, reading every file %v", got, want)
+	}
+}
+
+// property 4: an open that fails for a reason that leaves the file as it is (too many open files, an input error): nothing about the
+// file changes when it can be opened again, so the index must not have kept "not counted" for it
+func TestTheIndexDoesNotKeepAFileThatFailedToOpen(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	indexedAssessment(t, s, "/project", "d1", indexedLessonKey, "git commit", "unused")
+	open := openAssessment
+	t.Cleanup(func() { openAssessment = open })
+	openAssessment = func(*os.Root, string, int, os.FileMode) (*os.File, error) { return nil, syscall.EMFILE }
+	if got, _ := s.PairEffectsFor("/project", false); len(got) != 0 {
+		t.Fatalf("precondition: nothing can be opened, nothing is counted: %v", got)
+	}
+	openAssessment = open
+	got, _ := s.PairEffectsFor("/project", false)
+	if want := countEveryAssessment(s, "/project"); !reflect.DeepEqual(got, want) || len(got) != 1 {
+		t.Fatalf("with the index %v, reading every file %v", got, want)
+	}
+}
+
+// property 4 (confirmation audit of 0.47.2): a file with an old modification time that was written a moment ago is not kept yet.
+// Linux stamps the status change time in steps of milliseconds, so a second write within the same step, with the size and the
+// modification time kept, left every compared value as it was, and the index went on answering with the first content.
+func TestTheIndexDoesNotKeepAFileChangedAMomentAgo(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	p := oldAssessment(t, s, "/project", "d1", indexedLessonKey, "git commit", "unused")
+	info, err := os.Stat(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.PairEffectsFor("/project", false)
+	before := assessmentReads.Load()
+	s.PairEffectsFor("/project", false)
+	if n := assessmentReads.Load() - before; n != 1 {
+		t.Fatalf("a file whose status changed a moment ago is read again whatever its modification time says: %d reads", n)
+	}
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(strings.Replace(string(raw), `"unused"`, `"unknow"`, 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(p, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.PairEffectsFor("/project", false)
+	if want := countEveryAssessment(s, "/project"); !reflect.DeepEqual(got, want) || len(got) != 0 {
 		t.Fatalf("with the index %v, reading every file %v", got, want)
 	}
 }

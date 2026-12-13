@@ -31,7 +31,7 @@ func TestPairEffectsReadOnlyNewOrChangedAssessments(t *testing.T) {
 		}
 		return p
 	}
-	settle := func(paths ...string) { // an index never trusts a file changed in the last moments: make the files old
+	settle := func(paths ...string) { // an index never trusts a file written or changed in the last moments: let them grow old
 		t.Helper()
 		old := time.Now().Add(-time.Hour)
 		for _, p := range paths {
@@ -39,6 +39,7 @@ func TestPairEffectsReadOnlyNewOrChangedAssessments(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		waitForTheIndexToTrust(t)
 	}
 	reads := func(fn func()) int64 {
 		before := assessmentReads.Load()
@@ -93,14 +94,15 @@ func TestPairEffectsReadOnlyNewOrChangedAssessments(t *testing.T) {
 	lying := map[string]pairIndexEntry{filepath.Base(b): {Size: info.Size(), Mod: info.ModTime().UnixNano(), Inode: inode, Changed: ctime,
 		Key: "lesson:aaaaaaaaaaaaaaaa:1111111111111111", Phrase: "git commit", Result: "unused"}}
 	believed := map[string]PairEffect{commit: {Unused: 1}, test: wantAll[test]}
-	for name, c := range map[string]struct {
+	for _, c := range []struct {
+		name   string
 		format int
 		pad    int
 		want   map[string]PairEffect
 	}{
-		"control: the same entry in a good index is believed": {pairIndexFormat, 0, believed},
-		"another format": {pairIndexFormat + 1, 0, wantAll},
-		"too large":      {pairIndexFormat, pairIndexMax, wantAll},
+		{"control: the same entry in a good index is believed", pairIndexFormat, 0, believed},
+		{"another format", pairIndexFormat + 1, 0, wantAll},
+		{"too large", pairIndexFormat, pairIndexMax, wantAll},
 	} {
 		lie, _ := json.Marshal(map[string]any{"format": c.format, "files": lying})
 		lie = append(lie, bytes.Repeat([]byte(" "), c.pad)...)
@@ -108,10 +110,10 @@ func TestPairEffectsReadOnlyNewOrChangedAssessments(t *testing.T) {
 			t.Fatal(err)
 		}
 		if all, _ = s.PairEffectsFor(scope, false); !reflect.DeepEqual(all, c.want) {
-			t.Fatalf("%s: all %v, want %v", name, all, c.want)
+			t.Fatalf("%s: all %v, want %v", c.name, all, c.want)
 		}
 	}
-	// a file changed a moment ago is read every time until it is old enough to trust its time
+	// a file written a moment ago is read every time until it is old enough to trust its times
 	save("d5", "lesson:bbbbbbbbbbbbbbbb:2222222222222222", "go test", "helpful", "")
 	wantAll[test] = PairEffect{Helpful: 2, Unused: 1}
 	for i := 0; i < 2; i++ {
@@ -119,4 +121,17 @@ func TestPairEffectsReadOnlyNewOrChangedAssessments(t *testing.T) {
 			t.Fatalf("a file just written is read again: %d reads, all %v", n, all)
 		}
 	}
+}
+
+// waitForTheIndexToTrust shortens the time a file must be left alone before the index keeps it (two seconds outside the tests)
+// and waits that long: the status change time of a file cannot be set, so a test can only let it grow old. The shortened time is
+// still far above the step in which Linux stamps it.
+func waitForTheIndexToTrust(t *testing.T) {
+	t.Helper()
+	if pairIndexSettle > 200*time.Millisecond {
+		was := pairIndexSettle
+		pairIndexSettle = 200 * time.Millisecond
+		t.Cleanup(func() { pairIndexSettle = was })
+	}
+	time.Sleep(pairIndexSettle + 50*time.Millisecond)
 }

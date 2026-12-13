@@ -65,9 +65,10 @@ func (s Store) PairEffectsFor(scope string, subagent bool) (all, audience map[st
 				ent.Key, ent.Phrase, ent.Result, ent.Sub = a.Key, a.Phrase, a.Result, a.Agent != ""
 			}
 			// Only what was read to its end is kept: a file that could not be opened now may open later with nothing about it
-			// changed. A file written a moment ago can change again within the same time stamp: it is read again until its time
-			// can be trusted
-			if age := now.Sub(info.ModTime()); read && stable && age > pairIndexSettle {
+			// changed. A file written or changed a moment ago can change again within the same time stamp (Linux stamps the
+			// status change time in steps of milliseconds): it is read again until that time, which every write moves, is old
+			// enough to trust
+			if read && stable && now.Sub(time.Unix(0, ctime)) > pairIndexSettle {
 				next.Files[name] = ent
 				changed = true
 			}
@@ -117,9 +118,12 @@ type pairIndexEntry struct {
 // Fixed rules (no options).
 const (
 	pairIndexFormat = 1
-	pairIndexMax    = 16 << 20        // a larger index is not read
-	pairIndexSettle = 2 * time.Second // a file is indexed once its modification time is this old
+	pairIndexMax    = 16 << 20 // a larger index is not read
 )
+
+// pairIndexSettle: a file is indexed once its status change time is this old. A variable only so
+// that the tests need not wait two seconds for every file they write.
+var pairIndexSettle = 2 * time.Second
 
 func readPairIndex(root *os.Root) pairIndex {
 	empty := pairIndex{Files: map[string]pairIndexEntry{}}
@@ -216,12 +220,15 @@ func (s Store) assessmentFolder(scope string) (*os.Root, []os.DirEntry, bool) {
 // assessmentReads counts the assessment files opened by the loops in this file (tests look at it).
 var assessmentReads atomic.Int64
 
+// openAssessment opens one assessment file. A variable only so that a test can make an open fail without changing the file.
+var openAssessment = rootfile.OpenNoFollow
+
 // readAssessmentFile reads one assessment the way eachAssessment describes. ok is false when it cannot be read as one; read says
 // whether the file was read to its end (true for a file that is too large or is not an assessment: its content decides that, and the
 // same content gives the same answer), false when it could not be opened or read (which can differ the next time).
 func readAssessmentFile(root *os.Root, name string) (a MemoryAssessment, ok, read bool) {
 	assessmentReads.Add(1)
-	f, err := rootfile.OpenNoFollow(root, name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	f, err := openAssessment(root, name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return a, false, false
 	}
