@@ -2,6 +2,16 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
+## 0.47.2 — The check before a command asks the model less and reads fewer files
+
+The check that shikii runs right before a command is lighter: it no longer sends the same question to the decision model twice within one request, and it no longer reads every saved assessment each time. What the agent is told does not change. Apart from starting a new session after the update, there is nothing for you to do.
+
+### Fixes
+
+- Right before a command, shikii asks the decision model whether a lesson applies. Within one request, the same question (the same request, the same command or file, the same lesson) is now asked once and its answer is used again. Before, a lesson for which the model had answered "no" was asked about again at every such command of the request. In the records of the project where shikii is developed, 373 of the 1,454 questions asked in December 2026 repeated an earlier one word for word. A new request asks again, and so does a question the model could not answer. When the same lesson goes to a subagent in the same request, its delivery now refers to the decision already recorded instead of a second record with the same inputs.
+- Counting how often each lesson helped or went unused no longer opens every saved assessment at each command. shikii keeps the counted fields in an index file beside the assessments (`.pair-index` in the project's folder under `.shikii/records/memory-reviews/`) and reads only the assessments that are new or changed. In that project, with 4,927 assessments, the count alone went from 125–160 ms to about 17 ms on a copy of the records, with the same result. The index is written again from the assessments whenever it is missing, broken or of another format; you can delete it at any time.
+- If you build shikii from source: `scripts/go-test.sh` no longer fails when the shell carries a `GOROOT` left by a Go toolchain that has been removed.
+
 ## 0.47.1 — Lessons that subagents ignore stop coming back, and a shorter task preparation
 
 A lesson shown right before a command no longer keeps coming back to subagents that never use it, and the task preparation is shorter when no conversation is waiting. Apart from starting a new session after the update, there is nothing for you to do.

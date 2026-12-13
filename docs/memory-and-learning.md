@@ -154,6 +154,7 @@ This comparison is with the public description of the memory feature as checked 
 | 0.46.9 | No change in how shikii remembers. When the task and the articles to read do not fit in the `max_bytes` of a task preparation, the refusal now names the size that fits. |
 | 0.47.0 | No change in how shikii remembers. shikii now works with Antigravity (agy): the same lessons, guards and records reach agy, except the notices that only you see, and lessons about a tool arrive with its result. |
 | 0.47.1 | No change in how shikii remembers. A lesson shown right before a command is no longer shown again to the agent in the conversation or to subagents once that side has received it 20 times without ever using it (the two are counted apart), and a task preparation leaves out the examples of corrections to the AI's scoring and the delivery statistics when no conversation is waiting. |
+| 0.47.2 | No change in how shikii remembers or in what it hands over. Right before a command, the same question about a lesson is sent to the decision model once per request, and the count of how often each lesson helped reads only the assessments that are new or changed. |
 
 What was thought at each version is under "Looking back at each version" at the end. Details of each change are in the [changelog](../CHANGELOG.md), how to use shikii is in the [guide](guide.md), and how knowledge is handed over through MCP is in [MCP knowledge delivery](mcp-knowledge.md).
 
@@ -662,3 +663,13 @@ Right before a command, shikii hands the agent a lesson whose condition names th
 A task preparation carries the examples of your corrections to the AI's scoring and the delivery statistics so that the agent can score the conversations waiting for review. When nothing is waiting, they have no use, so they are now left out and named as left out. In that project this happens only on the first request of a session, about a fifth of the requests, and the two parts took about 3 KB of a reply that the hook bounds at 10 KB. A rule that also left them out for requests that look like questions was measured and not adopted: of the requests that looked like questions, about three in ten ended up changing files, so the rule would have taken the examples from agents that needed them.
 
 What these numbers do not show: the assessments are what agents wrote about the lessons delivered to them, and a use is a self-report. Whether the work improves has to be read from the records after the update.
+
+### In 0.47.2, the check before a command does the same work once
+
+0.47.2 changes neither how shikii remembers nor what it hands over. It removes work that the check before a command repeated.
+
+Right before a command, shikii asks the decision model whether the lesson it is about to hand over applies at that moment. The question is made of the request, the command or file, and the lesson. In the records of the project where shikii is developed, 373 of the 1,454 questions asked in December 2026 had the same three as an earlier question, and one question was sent 34 times. Most of them (213) followed a "no": a lesson that is not handed over leaves nothing in the session, so the next command of the same request asked again. shikii now keeps the answer for as long as the request runs and asks once. A new request, a changed lesson, or a question the model could not answer is asked again.
+
+To choose among lessons, the same check counts how often each one helped or went unused at that command, from the assessments agents saved. It read every assessment each time, 4,927 files in that project, and the number only grows. It now keeps the counted fields in an index beside the assessments and opens a file only when its size or modification time has changed. An index that is missing, broken or of another format is not believed, and an assessment written within the last two seconds is read every time.
+
+What these numbers do not show: the 17 ms was measured for the count alone, on a copy of that project's records, and the time of the whole check in daily use has not been measured. A repeated question is counted by its inputs, so the 373 include repeats in later requests with the same wording, which are still asked.
