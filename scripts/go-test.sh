@@ -26,6 +26,10 @@ if [ "$(uname -s)" = Darwin ] && [ "$(command -v git)" = /usr/bin/git ] && real=
 fi
 
 # Build first (so that a failure does not leave go test running in the background)
+# The groups run the test binary directly, so it does not get the GOROOT that "go test" hands its tests: a GOROOT left in the shell by
+# an older toolchain (a folder that is gone) made every test that type-checks the sources fail. Use the one the go command uses.
+GOROOT=$(go env GOROOT)
+export GOROOT
 go test -c -o "$tmp/shikii.test" ./cmd/shikii
 others=$(go list ./... | grep -v '/cmd/shikii$')
 (if go test $others > "$tmp/others.log" 2>&1; then echo 0; else echo 1; fi > "$tmp/others.rc") &
