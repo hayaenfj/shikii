@@ -268,18 +268,6 @@ func TestTheHookAsksLessonAppliesForAFewCandidatesOnly(t *testing.T) {
 	if n := len(after) - len(before); n < 1 || n > lessonAppliesMaxAsks {
 		t.Fatalf("one tool call asks lesson-applies at most %d times (asked %d of 6 candidates)", lessonAppliesMaxAsks, n)
 	}
-	// 0.47.2 keeps the answers for the request. A kept answer still takes one of the call's seats: the candidates past the limit are
-	// not reached at the next tool call of the same request either, as before 0.47.2 (audit of 0.47.2: kept answers were free, so
-	// the 4th to 6th lessons were asked at the second call and could be delivered where 0.47.1 delivered nothing).
-	for i := 0; i < 3; i++ {
-		if out := toolHook(t, scope, "cap", "", "Bash", commit); out != "" {
-			t.Fatalf("nothing is delivered at a later call of the same request:\n%s", out)
-		}
-	}
-	later, _ := st.Records("lesson-applies", 0)
-	if n := len(later) - len(after); n != 0 {
-		t.Fatalf("the candidates past the limit are not asked at later calls of the same request: %d more questions", n)
-	}
 }
 
 // Audit B, property 11: the key the query offers for a page whose related page lost its source is the key submit checks.

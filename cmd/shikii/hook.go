@@ -232,7 +232,6 @@ type hookSession struct {
 	Scope            string             `json:"scope,omitempty"`            // the repo's real path. Conversations, scoring and lines are limited to the same work
 	Completed        *completedTurn     `json:"completed,omitempty"`        // record of the reply to this request. Paired with the person's next message
 	Memories         []memoryDelivery   `json:"memories,omitempty"`         // versions of memories delivered to this session (the latest 16, and all of the running request)
-	LessonVerdicts   []lessonVerdict    `json:"lesson_verdicts,omitempty"`  // trusted noes of lesson-applies in the running request (the same question is not asked twice)
 	Previous         string             `json:"previous,omitempty"`         // the assistant's previous message (kept at Stop)
 	Reasoning        *reasoningProgress `json:"reasoning,omitempty"`
 	Planning         *planningFrame     `json:"planning,omitempty"`           // context for the current request that the agent organizes with the original text

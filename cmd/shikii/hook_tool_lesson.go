@@ -551,7 +551,6 @@ func hookToolLesson(agent string, in *hookInput, snapshot *hookSession) (out hoo
 	inRequest := lessonsDeliveredSince(snapshot.Memories, snapshot.HeadAt, in.AgentID)
 	var chosen *toolCandidate
 	var quote memoryQuote
-	var verdicts []lessonVerdict
 	asked := 0
 	for i := range ranked {
 		c := ranked[i]
@@ -565,18 +564,7 @@ func hookToolLesson(agent string, in *hookInput, snapshot *hookSession) (out hoo
 			continue
 		}
 		asked++
-		// a trusted no is kept for the request: the same request, target and lesson is the same question, and a lesson that was not
-		// delivered leaves nothing else behind, so every later tool call of the request asked it again. A kept no takes one of the
-		// call's seats like a question, so the candidates reached are the ones reached without it. Any other answer is not kept:
-		// the lesson is delivered, which the session remembers, and a delivery to a subagent gets its own decision as before
-		vkey := lessonVerdictKey(snapshot.Request, target.label, c.page)
-		trace, skip := keptLessonNo(snapshot, vkey)
-		if !skip {
-			trace, skip = lessonApplies(agent, snapshot.Scope, snapshot.Request, target.label, c.page)
-			if skip {
-				verdicts = append(verdicts, lessonVerdict{TurnID: snapshot.TurnID, Key: vkey, Trace: trace})
-			}
-		}
+		trace, skip := lessonApplies(agent, snapshot.Scope, snapshot.Request, target.label, c.page)
 		if skip {
 			attempt.Set(c.page.ID, "model_rejected", trace)
 			continue
@@ -586,16 +574,12 @@ func hookToolLesson(agent string, in *hookInput, snapshot *hookSession) (out hoo
 		break
 	}
 	if chosen == nil {
-		if len(verdicts) > 0 {
-			_ = updateSession(agent, in.SessionID, func(s *hookSession) { keepLessonVerdicts(s, verdicts) })
-		}
 		return hookOut{}, nil
 	}
 	attempt.Set(chosen.page.ID, "session_changed", quote.Trace)
 	var context string
 	var deliveryErr error
 	err = updateSession(agent, in.SessionID, func(s *hookSession) {
-		keepLessonVerdicts(s, verdicts)
 		if s.TurnID != snapshot.TurnID {
 			return // a new request arrived meanwhile: this tool call belongs to it, and the next one gets its lesson
 		}
@@ -620,51 +604,6 @@ func hookToolLesson(agent string, in *hookInput, snapshot *hookSession) (out hoo
 	}
 	attempt.Set(chosen.page.ID, "delivered", quote.Trace)
 	return hookOut{Context: context}, nil
-}
-
-// lessonVerdict is a trusted no of lesson-applies, kept for the request it was given in: the question's inputs are the request, the
-// target and the lesson, so the same three within one request need no second call to the model. Only a no that skipped the lesson
-// is kept (it always has a trace); a model that is down, a stopped question left unasked and every other answer are asked as before.
-type lessonVerdict struct {
-	TurnID string `json:"turn_id"`
-	Key    string `json:"key"`
-	Trace  string `json:"trace"`
-}
-
-// lessonVerdictsMax bounds the answers kept for one request (the newest stay). Fixed rule, no option.
-const lessonVerdictsMax = 64
-
-func lessonVerdictKey(request, target string, p notebook.Page) string {
-	sum := sha256.Sum256([]byte(request + "\x00" + target + "\x00" + p.DiscoveryContext()))
-	return p.ID + ":" + p.Revision + ":" + hex.EncodeToString(sum[:8])
-}
-
-// keptLessonNo returns the trace of the no kept for this question in the running request.
-func keptLessonNo(s *hookSession, key string) (trace string, ok bool) {
-	for _, v := range s.LessonVerdicts {
-		if v.TurnID == s.TurnID && v.Key == key {
-			return v.Trace, true
-		}
-	}
-	return "", false
-}
-
-// keepLessonVerdicts adds this call's answers to the session, once per question (two tool calls at the same moment can both have
-// asked), and drops the ones of earlier requests.
-func keepLessonVerdicts(s *hookSession, add []lessonVerdict) {
-	kept, seen := []lessonVerdict{}, map[string]bool{}
-	for _, v := range append(s.LessonVerdicts, add...) {
-		if v.TurnID == s.TurnID && !seen[v.Key] {
-			kept, seen[v.Key] = append(kept, v), true
-		}
-	}
-	if len(kept) > lessonVerdictsMax {
-		kept = kept[len(kept)-lessonVerdictsMax:]
-	}
-	if len(kept) == 0 {
-		kept = nil
-	}
-	s.LessonVerdicts = kept
 }
 
 // toolCandidate is a page that names the target, with its word score, whether its condition (title or applies_to) names it, the door

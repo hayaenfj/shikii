@@ -2,14 +2,13 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
-## 0.47.2 — The check before a command asks the model less and reads fewer files
+## 0.47.2 — The check before a command reads fewer files
 
-The check that shikii runs right before a command is lighter: it no longer asks the decision model again about a lesson the model has just ruled out for the same request, and it no longer reads every saved assessment each time. What a lesson says does not change, and which lessons the agent is handed changes in one case only, described below. Apart from starting a new session after the update, there is nothing for you to do.
+The check that shikii runs right before a command is lighter: it no longer reads every saved assessment each time. Which lessons the agent is handed, and what they say, does not change. Apart from starting a new session after the update, there is nothing for you to do.
 
 ### Fixes
 
-- Right before a command, shikii asks the decision model whether a lesson applies, and leaves the lesson out when the model's "no" can be trusted. Within one request, that "no" is now kept: the same question (the same request, the same command or file, the same lesson) is not sent again. Before, nothing remembered a lesson that was left out, so it was asked about again at every such command of the request. In the records of the project where shikii is developed, 212 of the 1,382 questions asked right before a command in December 2026 repeated a question whose last answer was "no". A new request asks again, and so does a changed lesson or another command. An answer that hands the lesson over is not kept. One thing does change: a kept "no" holds until the request ends, so if the model stops answering in the middle of a request, or the line that makes its "no" trusted is drawn again or removed, that lesson stays left out for the rest of the request, where 0.47.1 asked again and handed it over. Tool calls that run at the same moment can still each ask, and up to 64 answers are kept per request.
-- Counting how often each lesson helped or went unused no longer opens every saved assessment at each command that a lesson names. shikii keeps the counted fields in an index file beside the assessments (`.pair-index` in the project's folder under `.shikii/records/memory-reviews/`) and reads only the assessments that are new or changed. In that project, with 4,927 assessments, the count alone went from 125–160 ms to about 17 ms on a copy of the records, with the same result. The index is written again from the assessments whenever it is missing, broken or of another format; you can delete it at any time.
+- Counting how often each lesson helped or went unused no longer opens every saved assessment at each command that a lesson names. shikii keeps the counted fields in an index file beside the assessments (`.pair-index` in the project's folder under `.shikii/records/memory-reviews/`) and reads only the assessments that are new or changed. In that project, with 4,927 assessments, the count alone went from 125–160 ms to about 20 ms on a copy of the records, with the same result. The index is written again from the assessments whenever it is missing, broken or of another format; you can delete it at any time.
 - If you build shikii from source: `scripts/go-test.sh` no longer fails when the shell carries a `GOROOT` left by a Go toolchain that has been removed.
 
 ## 0.47.1 — Lessons that subagents ignore stop coming back, and a shorter task preparation

@@ -1,9 +1,7 @@
 package main
 
 import (
-	"fmt"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -77,10 +75,7 @@ func TestADeliveryCarriesTheLessonAppliesDecisionAndTheAssessmentBecomesItsTruth
 	t.Fatal("the request's delivery was recorded")
 }
 
-// trustedNoFixture is a project with two lessons (version: named by cmd/shikii/version.go, commit: named by git commit) and a line
-// for lesson-applies on which the fake model's "no" about the commit lesson is trusted and its "yes" about the version lesson delivers.
-func trustedNoFixture(t *testing.T) (st store.Store, scope string, keys map[string]string, edit, commit map[string]any) {
-	t.Helper()
+func TestATrustedNoFromLessonAppliesSkipsTheLessonAndAFailureFallsBackToWords(t *testing.T) {
 	repo := gitRepo(t)
 	// the fake decision model: the version lesson applies (0.9), anything else does not (0.1)
 	model := fakeAgentModel(t, func(state string) float64 {
@@ -91,10 +86,10 @@ func trustedNoFixture(t *testing.T) (st store.Store, scope string, keys map[stri
 	})
 	agent := hookEnv(t, model, repo)
 	t.Chdir(repo)
-	st, scope = store.Store{Dir: agent}, feedbackScope(repo)
+	st, scope := store.Store{Dir: agent}, feedbackScope(repo)
 	source, _ := reviewSeed(t, st, scope, 1)
 	book := notebook.Book{Root: agent, Scope: scope}
-	keys = map[string]string{}
+	keys := map[string]string{}
 	for name, d := range map[string]notebook.Draft{
 		"version": {Title: "Bump the README badges with the version", Lesson: versionLessonText, AppliesTo: "when bumping shikii's version", Kind: "rule", Scene: "when bumping the version"},
 		"commit":  {Title: "Check the exit code before committing", Lesson: commitLessonText, AppliesTo: "when committing in shikii", Kind: "rule", Scene: "when committing"},
@@ -106,8 +101,8 @@ func trustedNoFixture(t *testing.T) (st store.Store, scope string, keys map[stri
 		}
 		keys[name] = "lesson:" + r.Page.ID + ":" + r.Page.Revision
 	}
-	edit = map[string]any{"file_path": filepath.Join(scope, "cmd", "shikii", "version.go")}
-	commit = map[string]any{"command": "git commit -m x"}
+	edit := map[string]any{"file_path": filepath.Join(scope, "cmd", "shikii", "version.go")}
+	commit := map[string]any{"command": "git commit -m x"}
 	spec := lowerMinN(t, agent, "lesson-applies", 2)
 	for i := 0; i < 2; i++ {
 		s := string(rune('a' + i))
@@ -130,12 +125,6 @@ func trustedNoFixture(t *testing.T) (st store.Store, scope string, keys map[stri
 		capture(t, func() error { return cmdLabel([]string{"--store", agent, "--source", "ui", r.TraceID, truth}) })
 	}
 	capture(t, func() error { return cmdCalibrate([]string{spec, "--store", agent, "--model", "kev-4b", "--write"}) })
-	return st, scope, keys, edit, commit
-}
-
-func TestATrustedNoFromLessonAppliesSkipsTheLessonAndAFailureFallsBackToWords(t *testing.T) {
-	st, scope, keys, edit, commit := trustedNoFixture(t)
-	_ = st
 	if out := toolHook(t, scope, "after-c", toolPrompt, "Bash", commit); out != "" {
 		t.Fatalf("with a line, a trusted no keeps the lesson from being delivered at that moment:\n%s", out)
 	}
@@ -147,128 +136,6 @@ func TestATrustedNoFromLessonAppliesSkipsTheLessonAndAFailureFallsBackToWords(t 
 	t.Cleanup(func() { hookLocalURL = previous })
 	if ctx := feedbackContext(t, toolHook(t, scope, "down", toolPrompt, "Bash", commit)); !strings.Contains(ctx, keys["commit"]) {
 		t.Fatalf("when the model fails the words decide and the tool is not held up:\n%s", ctx)
-	}
-}
-
-// A trusted no of lesson-applies is kept for the request: the same request, the same command or file and the same lesson (at the same
-// revision) is the same question, so the hook does not send it to the model again at the next tool call. Measured on this project in
-// December 2026: 372 of the 1,382 questions before a tool call repeated an earlier one word for word, 212 of them right after a
-// trusted no (the lesson was not delivered, so nothing remembered it and every git commit of the request asked again, up to 34
-// times). Everything else is asked as before: another request (even with the same words), another command line, a changed lesson,
-// and an answer that delivers (a subagent's delivery keeps its own decision).
-func TestATrustedNoFromLessonAppliesIsAskedOncePerRequestForTheSameTargetAndLesson(t *testing.T) {
-	st, scope, keys, edit, commit := trustedNoFixture(t)
-	asked := func() int {
-		t.Helper()
-		recs, err := st.Records("lesson-applies", 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return len(recs)
-	}
-	// call runs one tool call of the session "once" and returns how many questions it sent to the model.
-	call := func(prompt, agentID, tool string, input map[string]any) (out string, questions int) {
-		t.Helper()
-		before := asked()
-		if prompt != "" {
-			runHook(t, "user-prompt-submit", map[string]any{"session_id": "once", "cwd": scope, "prompt": prompt})
-			before = asked() // the request's own delivery may ask too: only the tool call is counted
-		}
-		in := map[string]any{"session_id": "once", "cwd": scope, "hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": input}
-		if agentID != "" {
-			in["agent_id"] = agentID
-		}
-		out = runHook(t, "tool-lesson", in)
-		assertOnlyContext(t, out)
-		return out, asked() - before
-	}
-	if out, n := call(toolPrompt, "", "Bash", commit); out != "" || n != 1 {
-		t.Fatalf("precondition: the first tool call asks once and a trusted no keeps the lesson back: %d questions\n%s", n, out)
-	}
-	for i := 0; i < 3; i++ {
-		if out, n := call("", "", "Bash", commit); out != "" || n != 0 {
-			t.Fatalf("the same request, command and lesson is asked once: %d more questions at tool call %d\n%s", n, i+2, out)
-		}
-	}
-	if out, n := call("", "sub-1", "Bash", commit); out != "" || n != 0 {
-		t.Fatalf("a subagent of the same request asks the same question, so the kept no answers it: %d questions\n%s", n, out)
-	}
-	// another command line is another question
-	if out, n := call("", "", "Bash", map[string]any{"command": "git status && git commit -m x"}); out != "" || n != 1 {
-		t.Fatalf("another target asks again: %d questions\n%s", n, out)
-	}
-	// an answer that delivers is not kept: the subagent's delivery has its own decision, as before
-	out, n := call("", "", "Edit", edit)
-	if ctx := feedbackContext(t, out); !strings.Contains(ctx, keys["version"]) || n != 1 {
-		t.Fatalf("a yes delivers: %d questions\n%s", n, ctx)
-	}
-	parent := lastToolDelivery(t, st, scope).Quotes[0].Trace
-	out, n = call("", "sub-1", "Edit", edit)
-	if ctx := feedbackContext(t, out); !strings.Contains(ctx, keys["version"]) || n != 1 {
-		t.Fatalf("the subagent gets the lesson by its own question: %d questions\n%s", n, ctx)
-	}
-	if sub := lastToolDelivery(t, st, scope).Quotes[0].Trace; sub == "" || sub == parent {
-		t.Fatalf("each delivery carries its own decision: parent %q, subagent %q", parent, sub)
-	}
-	// a changed lesson is another question
-	book := notebook.Book{Root: st.Dir, Scope: scope}
-	live, err := book.Live()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range live {
-		if "lesson:"+p.ID+":"+p.Revision != keys["commit"] {
-			continue
-		}
-		sources := []string{}
-		for _, src := range p.Sources {
-			sources = append(sources, src.ID)
-		}
-		if _, err := book.Ingest(notebook.Draft{ID: p.ID, Sources: sources, Title: p.Title, Lesson: p.Lesson + " Also after an amend.", AppliesTo: p.AppliesTo, Kind: p.Kind, Scene: p.Scene}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if out, n := call("", "", "Bash", commit); out != "" || n != 1 {
-		t.Fatalf("a new revision of the lesson asks again: %d questions\n%s", n, out)
-	}
-	// a new request asks again, even with the same words
-	if out, n := call(toolPrompt, "", "Bash", commit); out != "" || n != 1 {
-		t.Fatalf("a new request asks again: %d questions\n%s", n, out)
-	}
-}
-
-// The kept answers are bounded and hold each question once: two tool calls at the same moment can both have asked.
-func TestKeptLessonAnswersAreBoundedAndHoldAQuestionOnce(t *testing.T) {
-	few := &hookSession{TurnID: "now", LessonVerdicts: []lessonVerdict{{TurnID: "earlier", Key: "old", Trace: "t0"}, {TurnID: "now", Key: "k0", Trace: "t1"}}}
-	keepLessonVerdicts(few, []lessonVerdict{{TurnID: "now", Key: "k0", Trace: "t2"}, {TurnID: "now", Key: "k1", Trace: "t3"}})
-	if want := []lessonVerdict{{TurnID: "now", Key: "k0", Trace: "t1"}, {TurnID: "now", Key: "k1", Trace: "t3"}}; !reflect.DeepEqual(few.LessonVerdicts, want) {
-		t.Fatalf("the earlier request's answer goes and a question asked twice is kept once (the first answer): %+v", few.LessonVerdicts)
-	}
-	page := notebook.Page{ID: "aaaaaaaaaaaaaaaa", Revision: "1111111111111111"}
-	if lessonVerdictKey("request one", "Bash git commit", page) == lessonVerdictKey("request two", "Bash git commit", page) {
-		t.Fatal("the request's words are part of the question")
-	}
-	s := &hookSession{TurnID: "now", LessonVerdicts: []lessonVerdict{{TurnID: "earlier", Key: "old", Trace: "t0"}, {TurnID: "now", Key: "k0", Trace: "t1"}}}
-	add := []lessonVerdict{{TurnID: "now", Key: "k0", Trace: "t2"}}
-	for i := 1; i <= lessonVerdictsMax+5; i++ {
-		add = append(add, lessonVerdict{TurnID: "now", Key: fmt.Sprintf("k%d", i), Trace: "t"})
-	}
-	keepLessonVerdicts(s, add)
-	if n := len(s.LessonVerdicts); n != lessonVerdictsMax {
-		t.Fatalf("at most %d answers are kept for a request, got %d", lessonVerdictsMax, n)
-	}
-	seen := map[string]bool{}
-	for _, v := range s.LessonVerdicts {
-		if v.TurnID != "now" || seen[v.Key] {
-			t.Fatalf("an answer of an earlier request, or a question twice: %+v", v)
-		}
-		seen[v.Key] = true
-	}
-	if last := s.LessonVerdicts[lessonVerdictsMax-1].Key; last != fmt.Sprintf("k%d", lessonVerdictsMax+5) || seen["k0"] {
-		t.Fatalf("the newest answers stay: last %q, the oldest kept %v", last, seen["k0"])
-	}
-	if trace, ok := keptLessonNo(&hookSession{TurnID: "next", LessonVerdicts: s.LessonVerdicts}, s.LessonVerdicts[0].Key); ok {
-		t.Fatalf("an answer is not used in another request: %q", trace)
 	}
 }
 
