@@ -235,3 +235,56 @@ func TestAStopForOneAnswerIsSaidWithItsReason(t *testing.T) {
 	}
 	t.Fatal("changes-in-scope is on the page")
 }
+
+// A stop kept for one answer ends at the next Stop after a truth with the other answer arrived: it does not wait for the next
+// calibration, which starts only when the truths have grown by hookRecalibrateEvery (at 1 request in 20, hundreds of requests).
+// A stop kept for the AUC is left to calibrate.
+func TestAStopForOneAnswerEndsAtTheNextStopAfterTheOtherAnswer(t *testing.T) {
+	repo := gitRepo(t)
+	hookEnv(t, nil)
+	initAt(t, repo)
+	root := filepath.Join(repo, ".shikii")
+	sp := mustLoad(t, filepath.Join(root, "decisions", "changes-in-scope.yaml"))
+	st := store.Store{Dir: root}
+	oldCal := hookCalibrate
+	hookCalibrate = func(agent, path, storeDir, model string) { t.Error("no calibration is started here") }
+	t.Cleanup(func() { hookCalibrate = oldCal })
+	truth := func(id, answer string) {
+		t.Helper()
+		if err := st.AppendLabel(store.Label{TraceID: id, SpecID: sp.ID, SpecHash: sp.Hash(), Type: "noul", Model: "m1", InputsHash: id, Raw: map[string]float64{"yes": 0.8, "no": 0.2}, Truth: answer, Weight: 1, Source: "ui", At: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keep := func(s stoppedLine) {
+		t.Helper()
+		s.Model, s.SpecHash = "m1", sp.Hash()
+		b, _ := json.Marshal(s)
+		if err := writeStop(root, sp.ID, b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	truth("y1", "yes")
+	truth("y2", "yes")
+	keep(stoppedLine{OneAnswer: true, Pos: 300})
+	if err := hookMaybeCalibrate(root, sp.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := readStopped(root, sp); !ok {
+		t.Fatal("with one answer only the stop stays")
+	}
+	truth("n1", "no")
+	keep(stoppedLine{AUC: 0.5, Low: 0.3, High: 0.6, Pos: 300, Neg: 1})
+	if err := hookMaybeCalibrate(root, sp.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := readStopped(root, sp); !ok {
+		t.Fatal("a stop kept for the AUC is not ended by the other answer")
+	}
+	keep(stoppedLine{OneAnswer: true, Pos: 300})
+	if err := hookMaybeCalibrate(root, sp.ID); err != nil {
+		t.Fatal(err)
+	}
+	if stop, ok := readStopped(root, sp); ok {
+		t.Fatalf("the other answer arrived: the stop for one answer ends at once: %+v", stop)
+	}
+}

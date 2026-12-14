@@ -82,7 +82,7 @@ func hasLine(sp *spec.Spec) bool {
 // noteStopped keeps the stop when a refused calibration of a hook question without any line had enough truths and the probabilities
 // did not tell the answers apart acceptably, whatever else refused it (the precision at act included). Too few truths is not a
 // stop. One side only (no AUC) is a stop for the questions of oneAnswerStops alone, from oneAnswerStopN truths; that stop goes as soon
-// as a calibration sees the other answer, and the rule above then decides alone (so a few truths of the other answer that the
+// as a calibration sees the other answer (and at the Stop after that answer arrived, endOneAnswerStop), and the rule above then decides alone (so a few truths of the other answer that the
 // probabilities rank the wrong way round stop the question for that reason instead).
 func noteStopped(storeDir string, sp *spec.Spec, cal spec.Calibration) error {
 	d := cal.Discrimination

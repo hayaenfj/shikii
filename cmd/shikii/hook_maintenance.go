@@ -28,6 +28,7 @@ func hookMaybeCalibrateWith(agent, specID string, truths *specTruths) error {
 		return nil // no spec (the person removed it): do nothing
 	}
 	st := truths.st
+	endOneAnswerStop(st.Dir, sp, truths)
 	recs, err := truths.records()
 	if err != nil {
 		return err
@@ -70,6 +71,30 @@ func hookMaybeCalibrateWith(agent, specID string, truths *specTruths) error {
 		truths.forget()
 	}
 	return nil
+}
+
+// endOneAnswerStop ends a stop kept for one answer as soon as the truths of the model it was measured on hold the other answer too
+// (counted like calibrate). Waiting for the next calibration would take hookRecalibrateEvery more truths, which a question asked on
+// 1 request in 20 gathers over hundreds of requests. A stop kept for the AUC is calibrate's to end.
+func endOneAnswerStop(storeDir string, sp *spec.Spec, truths *specTruths) {
+	stop, ok := readStopped(storeDir, sp)
+	if !ok || !stop.OneAnswer {
+		return
+	}
+	labels, err := truths.labelsFor(sp.Hash(), stop.Model)
+	if err != nil {
+		return
+	}
+	if all, err := truths.allLabels(); err == nil {
+		labels = store.WithoutUntrustedOutcome(labels, store.OutcomeAgreement(all), sp.Thresholds.Act)
+	}
+	answers := map[string]bool{}
+	for _, l := range store.LatestPerInput(labels) {
+		answers[l.Truth] = true
+	}
+	if len(answers) > 1 {
+		clearStopped(storeDir, sp.ID, sp.Hash())
+	}
 }
 
 // stopSpecChecks runs, for one of the hook's own specs at Stop, the check that may draw its line and then the check that may score
