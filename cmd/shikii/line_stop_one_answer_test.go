@@ -288,3 +288,63 @@ func TestAStopForOneAnswerEndsAtTheNextStopAfterTheOtherAnswer(t *testing.T) {
 		t.Fatalf("the other answer arrived: the stop for one answer ends at once: %+v", stop)
 	}
 }
+
+// The truths that end a stop for one answer are counted like calibrate counts them: the latest truth of an input, the truths of
+// the model the stop was measured on, and no result whose answer a person's checks did not confirm. Counted another way, a Stop
+// would end the stop and the next calibration would keep it again.
+func TestAStopForOneAnswerEndsOnlyOnTruthsCalibrateCounts(t *testing.T) {
+	repo := gitRepo(t)
+	hookEnv(t, nil)
+	initAt(t, repo)
+	root := filepath.Join(repo, ".shikii")
+	sp := mustLoad(t, filepath.Join(root, "decisions", "changes-in-scope.yaml"))
+	st := store.Store{Dir: root}
+	oldCal := hookCalibrate
+	hookCalibrate = func(agent, path, storeDir, model string) {}
+	t.Cleanup(func() { hookCalibrate = oldCal })
+	at := time.Now().Add(-time.Hour)
+	truth := func(model, input, answer, source string) {
+		t.Helper()
+		at = at.Add(time.Second)
+		if err := st.AppendLabel(store.Label{TraceID: input, SpecID: sp.ID, SpecHash: sp.Hash(), Type: "noul", Model: model, InputsHash: input, Raw: map[string]float64{"yes": 0.8, "no": 0.2}, Truth: answer, Weight: 1, Source: source, At: at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b, _ := json.Marshal(stoppedLine{Model: "m1", SpecHash: sp.Hash(), OneAnswer: true, Pos: 300})
+	if err := writeStop(root, sp.ID, b); err != nil {
+		t.Fatal(err)
+	}
+	stays := func(why string) {
+		t.Helper()
+		if err := hookMaybeCalibrate(root, sp.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := readStopped(root, sp); !ok {
+			t.Fatalf("%s: the stop stays", why)
+		}
+	}
+	truth("m1", "a", "yes", "ui")
+	truth("m1", "b", "no", "ui")
+	truth("m1", "b", "yes", "ui")
+	stays("a no that a person corrected to yes on the same input is one answer")
+	truth("m2", "c", "no", "ui")
+	stays("a truth of another model than the one the stop was measured on")
+	for _, in := range []string{"o1", "o2", "o3", "o4"} {
+		truth("m1", in, "no", "outcome")
+	}
+	for _, in := range []string{"o1", "o2", "o3"} { // the person checked three of the results' "no" and none agreed
+		truth("m1", in, "yes", "ui")
+	}
+	_, all, err := st.Counts(sp.ID)
+	if err != nil || !store.OutcomeAgreement(all).Untrusted("no", sp.Thresholds.Act) {
+		t.Fatalf("precondition: the results' no is not trusted: %v", err)
+	}
+	stays("a result's no that the person's checks did not confirm")
+	truth("m1", "d", "no", "ui")
+	if err := hookMaybeCalibrate(root, sp.ID); err != nil {
+		t.Fatal(err)
+	}
+	if stop, ok := readStopped(root, sp); ok {
+		t.Fatalf("a usable truth with the other answer ends the stop: %+v", stop)
+	}
+}
