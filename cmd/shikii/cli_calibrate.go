@@ -254,6 +254,9 @@ func calibrateRung(sp *spec.Spec, o calibrateOpts) (spec.Calibration, bool, erro
 	} else if sp.Type == spec.Noul { // one answer only: no AUC, the counts alone (noteStopped tells the two apart by the empty side)
 		one := calib.Discrimination{}
 		for _, l := range labels {
+			if !store.HumanSource(l.Source) {
+				continue // counted like min_n and the count that stops the question: a person's and results' truths
+			}
 			if l.Truth == "yes" {
 				one.Pos++
 			} else {

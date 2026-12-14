@@ -192,8 +192,8 @@ func lineSummaryFor(agent string, internal bool) string {
 			if s.Stop.OneAnswer {
 				n := s.Stop.Pos + s.Stop.Neg
 				lines = append(lines, bi(
-					fmt.Sprintf("shikii: %q is stopped: all %d truths have the same answer, so no line can be drawn, and the other answer is too rare for asking every time to bring one. The AI is asked it on 1 request in %d only. Nothing for you to do; it is asked every time again when the other answer arrives, or when another model answers that one request.", enName, n, stoppedEvery),
-					fmt.Sprintf("shikii: 問い「%s」を止めました。正解%d件の答えが全部同じで、AIがひとりで決めてよい境目を決められないためです。もう片方の答えはごくまれなので、毎回聞いても境目は決まりません。これからは、依頼%d回に1回だけAIに聞きます。あなたがすることはありません。もう片方の答えが付いた時か、その1回に別のモデルが答えた時に、また毎回聞きます。", name, n, stoppedEvery), loc))
+					fmt.Sprintf("shikii: %q is stopped: all %d truths have the same answer, so no line can be drawn, and the other answer is too rare for asking every time to bring one. The AI is asked it on 1 request in %d only. Nothing for you to do; when the other answer arrives, or another model answers that one request, this stop ends and it is asked every time again unless the answers then cannot be told apart.", enName, n, stoppedEvery),
+					fmt.Sprintf("shikii: 問い「%s」を止めました。正解%d件の答えが全部同じで、AIがひとりで決めてよい境目を決められないためです。もう片方の答えはごくまれなので、毎回聞いても境目は決まりません。これからは、依頼%d回に1回だけAIに聞きます。あなたがすることはありません。もう片方の答えが付いた時か、その1回に別のモデルが答えた時に、この止めは終わります。その後は、答えを見分けられない場合を除いて、また毎回聞きます。", name, n, stoppedEvery), loc))
 				break
 			}
 			lines = append(lines, bi(

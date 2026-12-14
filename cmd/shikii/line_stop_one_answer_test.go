@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -62,13 +63,88 @@ func TestCalibrateStopsChangesInScopeWhenEveryTruthHasTheSameAnswer(t *testing.T
 		t.Fatalf("the status line gives the reason of this stop: %q", note)
 	}
 
-	other := t.TempDir()
-	plan := writeHookNoulSpecAs(t, other, "needs-plan")
-	if _, err := calibrateRows(t, plan, filepath.Join(other, "store"), sameAnswerRows(oneAnswerStopN)); err == nil {
+	// "no" alone is one answer too, and the status line counts it
+	only := t.TempDir()
+	noPath := writeHookNoulSpecAs(t, only, "changes-in-scope")
+	rows := sameAnswerRows(oneAnswerStopN)
+	for _, r := range rows {
+		r["truth"] = "no"
+	}
+	if _, err := calibrateRows(t, noPath, filepath.Join(only, "store"), rows); err == nil {
 		t.Fatal("no line from one answer")
 	}
-	if stop, ok := readStopped(filepath.Join(other, "store"), mustLoad(t, plan)); ok {
-		t.Fatalf("a question outside the list is not stopped for one answer: %+v", stop)
+	if stop, ok := readStopped(filepath.Join(only, "store"), mustLoad(t, noPath)); !ok || !strings.Contains(stop.stopNote(), fmt.Sprintf("all %d truths have the same answer", oneAnswerStopN)) {
+		t.Fatalf("truths that all say no are counted in the status line: %+v ok=%v", stop, ok)
+	}
+
+	// every other question the hooks ask is left alone: the list is the only way in
+	for _, id := range slices.Concat(hookSpecs, deliverySpecs) {
+		if id == "changes-in-scope" {
+			continue
+		}
+		other := t.TempDir()
+		q := writeHookNoulSpecAs(t, other, id)
+		if _, err := calibrateRows(t, q, filepath.Join(other, "store"), sameAnswerRows(oneAnswerStopN)); err == nil {
+			t.Fatal("no line from one answer")
+		}
+		if stop, ok := readStopped(filepath.Join(other, "store"), mustLoad(t, q)); ok {
+			t.Fatalf("%s is not stopped for one answer: %+v", id, stop)
+		}
+	}
+}
+
+// The count that stops the question is the truths a person or a result gave: truths a machine agreed on do not fill it, and the
+// status line says the same count.
+func TestTheCountForAStopOfOneAnswerLeavesMachineTruthsOut(t *testing.T) {
+	dir := t.TempDir()
+	path := writeHookNoulSpecAs(t, dir, "changes-in-scope")
+	storeDir := filepath.Join(dir, "store")
+	sp := mustLoad(t, path)
+	st := store.Store{Dir: storeDir}
+	machine := func(n int) {
+		t.Helper()
+		for i := 0; i < n; i++ {
+			l := store.Label{TraceID: fmt.Sprintf("m%015d", i), SpecID: sp.ID, SpecHash: sp.Hash(), Type: "noul", Model: "m", InputsHash: fmt.Sprintf("machine-%d", i), Raw: map[string]float64{"yes": 0.8, "no": 0.2}, Truth: "yes", Weight: 1, Source: "agreed", At: time.Now()}
+			if store.HumanSource(l.Source) {
+				t.Fatal("precondition: an agreed truth is a machine's")
+			}
+			if err := st.AppendLabel(l); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	machine(20)
+	if _, err := calibrateRows(t, path, storeDir, sameAnswerRows(oneAnswerStopN-1), "m"); err == nil {
+		t.Fatal("no line from one answer")
+	}
+	if stop, ok := readStopped(storeDir, sp); ok {
+		t.Fatalf("%d truths of a person or a result and 20 of a machine are not a stop: %+v", oneAnswerStopN-1, stop)
+	}
+	if _, err := calibrateRows(t, path, storeDir, sameAnswerRows(oneAnswerStopN), "m"); err == nil {
+		t.Fatal("no line from one answer")
+	}
+	stop, ok := readStopped(storeDir, sp)
+	if !ok || !stop.OneAnswer || !strings.Contains(stop.stopNote(), fmt.Sprintf("all %d truths have the same answer", oneAnswerStopN)) {
+		t.Fatalf("the status line says the count of a person's and results' truths: %+v ok=%v %q", stop, ok, stop.stopNote())
+	}
+}
+
+// When the other answer arrives and the probabilities rank it the wrong way round, the stop for one answer goes and the usual stop
+// (the answers cannot be told apart) takes its place: the question stays at 1 request in 20, for that other reason.
+func TestAfterAStopForOneAnswerTheUsualStopStillApplies(t *testing.T) {
+	dir := t.TempDir()
+	path := writeHookNoulSpecAs(t, dir, "changes-in-scope")
+	storeDir := filepath.Join(dir, "store")
+	if _, err := calibrateRows(t, path, storeDir, sameAnswerRows(oneAnswerStopN)); err == nil {
+		t.Fatal("no line from one answer")
+	}
+	rows := append(sameAnswerRows(oneAnswerStopN), map[string]any{"inputs": map[string]string{"a": "the other answer"}, "truth": "no", "raw": 0.9})
+	if _, err := calibrateRows(t, path, storeDir, rows); err == nil {
+		t.Fatal("no line for these truths")
+	}
+	stop, ok := readStopped(storeDir, mustLoad(t, path))
+	if !ok || stop.OneAnswer || stop.Neg != 1 || !strings.Contains(stop.stopNote(), "do not tell the answers apart") {
+		t.Fatalf("the usual stop, with its own reason: %+v ok=%v", stop, ok)
 	}
 }
 
@@ -121,8 +197,22 @@ func TestAStopForOneAnswerIsSaidWithItsReason(t *testing.T) {
 	if err := writeStop(root, "changes-in-scope", stop); err != nil {
 		t.Fatal(err)
 	}
-	if line := internalLineSummary(root); !strings.Contains(line, "all 300 truths have the same answer") || strings.Contains(line, "could not tell the answers apart") {
+	home, _ := os.UserHomeDir()
+	if err := os.MkdirAll(filepath.Join(home, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".claude", "settings.json"), []byte(`{"language":"japanese"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if hookLang() != "ja" {
+		t.Fatal("precondition: the notices are in Japanese too")
+	}
+	line := internalLineSummary(root)
+	if !strings.Contains(line, "all 300 truths have the same answer") || strings.Contains(line, "could not tell the answers apart") {
 		t.Fatalf("the Stop notice gives the reason of this stop: %q", line)
+	}
+	if !strings.Contains(line, "正解300件の答えが全部同じ") || strings.Contains(line, "見分けられなかった") {
+		t.Fatalf("the Japanese notice gives the reason of this stop: %q", line)
 	}
 	rec := httptest.NewRecorder()
 	newServer(serveOpts{storeDir: root, specsDir: filepath.Join(root, "decisions"), projectScope: repo}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/status", nil))

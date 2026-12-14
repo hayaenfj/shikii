@@ -22,6 +22,7 @@
 4 cmd/shikii/legacy/needs-plan-0.34.1-dev.yaml
 16 cmd/shikii/line_state.go
 13 cmd/shikii/line_state_test.go
+1 cmd/shikii/line_stop_one_answer_test.go
 1 cmd/shikii/memory.go
 26 cmd/shikii/memory_test.go
 2 cmd/shikii/new_test.go

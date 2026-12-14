@@ -28,7 +28,7 @@ import (
 //
 // stoppedEvery: what the remaining asks are for is to notice a new model (the first answer from another model removes the stop) and
 // to let truths still come in. On the project where shikii is developed, changes-in-scope was asked about 15 times a day in December
-// 2026: at 1 in 20 a new model is noticed after 14 requests at the median (within a day) and after 58 requests in 95% of cases (within
+// 2026: at 1 in 20 a new model is noticed after 14 requests at the median (within a day) and after 59 requests in 95% of cases (within
 // four days), and 95% of the asks are gone. 1 in 10 would keep twice the asks to halve a delay already short; 1 in 50 would save 3
 // more points and stretch the 95% delay to about ten days. It is also the rate at which a person is shown what the AI decided alone.
 //
@@ -82,7 +82,8 @@ func hasLine(sp *spec.Spec) bool {
 // noteStopped keeps the stop when a refused calibration of a hook question without any line had enough truths and the probabilities
 // did not tell the answers apart acceptably, whatever else refused it (the precision at act included). Too few truths is not a
 // stop. One side only (no AUC) is a stop for the questions of oneAnswerStops alone, from oneAnswerStopN truths; that stop goes as soon
-// as a calibration sees the other answer.
+// as a calibration sees the other answer, and the rule above then decides alone (so a few truths of the other answer that the
+// probabilities rank the wrong way round stop the question for that reason instead).
 func noteStopped(storeDir string, sp *spec.Spec, cal spec.Calibration) error {
 	d := cal.Discrimination
 	if storeDir == "" || !stoppable(sp.ID) || hasLine(sp) || d == nil || cal.NHuman < sp.Eval.MinN {
@@ -167,7 +168,7 @@ func resumeOnNewModel(agent, specID, model string) {
 // stopNote is the status line for a stopped question.
 func (s stoppedLine) stopNote() string {
 	if s.OneAnswer {
-		return fmt.Sprintf("  stopped: all %d truths have the same answer, so no line can be drawn; asked on 1 request in %d, where the other answer or a new model is noticed.", s.Pos+s.Neg, stoppedEvery)
+		return fmt.Sprintf("  stopped: all %d truths have the same answer, so no line can be drawn; asked on 1 request in %d, where the other answer or a new model is noticed.", s.Pos+s.Neg, stoppedEvery) // Pos+Neg: one of them is 0
 	}
 	return fmt.Sprintf("  stopped: the probabilities do not tell the answers apart (AUC %.2f, 95%% %.2f-%.2f, on %d yes or right / %d no or wrong); asked on 1 request in %d, where a new model is noticed. Change the wording or the model to try again", s.AUC, s.Low, s.High, s.Pos, s.Neg, stoppedEvery)
 }
