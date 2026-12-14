@@ -2,26 +2,31 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
-## 0.47.3 — The question asked after the work is asked less once all its truths agree
+## 0.47.3 — A question whose answer is always the same is asked less often
 
-After a request that changed files, shikii asks the decision model whether the changes were within what was asked. Once 300 truths for that question all have the same answer, shikii asks it on 1 request in 20 only. Nothing for you to do: shikii tells you once, at the end of a turn, when this happens.
+After each request that changed files, shikii asks the decision model whether the changes were within what was asked. When the answer to this question is always the same, shikii now asks it less often. Apart from updating, there is nothing for you to do.
 
 ### Changes
 
-- A line (the point from which the AI may decide alone) needs truths with both answers. In the project where shikii is developed, the question was asked 1,016 times and its 831 usable truths all said "yes" (truths from results that a person's checks did not confirm are not counted: there, the 52 results that said "no"), so no line could be drawn and every request that changed files still paid for one more question to the model. When none of 300 truths has the other answer, that answer comes less than once in 100 requests (the 95% upper bound of a rate never seen in n cases is 3/n), and the truths a line needs would take thousands of requests whether the question is asked every time or not. From that count, the question is now stopped the way a question that cannot tell the answers apart already is: asked on 1 request in 20.
-- Why 1 in 20: what the remaining questions are for is to notice a new model and to let truths still come in. In that project the question came up about 15 times a day, so at 1 in 20 another model is noticed after 14 requests at the median (within a day) and after 59 requests in 95% of cases (within four days), and 95% of the questions are gone. 1 in 10 would keep twice the questions to halve a delay that is already short; 1 in 50 would save 3 more points and stretch that delay to about ten days. It is also the rate shikii already uses for a stopped question and for showing you what the AI decided alone.
-- What goes with it: on a request where the question is not asked, the agent is not asked to score it in its reflection either, and what happened to the changed files afterwards is not recorded as a truth for that request.
-- When a usable truth with the other answer arrives, or another model answers one of the requests on which it is still asked, this stop ends. The question is then asked on every request again until one of the two stops applies again: the answers cannot be told apart (the rule that was already there), or 300 truths with one answer are found again. The stop ends at the end of the next request after that truth arrived. Only this question is stopped for having one answer; the other questions are asked as before.
-- `shikii status` says `stopped: all … truths have the same answer`, and the page says the same in its own words.
+- The question "were the changes within what was asked" is now asked on 1 request in 20 once it has 300 truths that all have the same answer. With one answer only, shikii cannot find the point from which the AI may decide alone, so asking every time only added a call to the decision model.
+- As soon as one truth with the other answer arrives, the question is asked on every request again, from the end of the next request. It is also asked every time again when the decision model is replaced by another one. If the same condition is met later, shikii asks less often again.
+- When shikii starts asking less often, it tells you once at the end of the work. `shikii status` and the page show the reason too.
 
-## 0.47.2 — The check before a command reads fewer files
+### Limits
 
-The check that shikii runs right before a command is lighter: it no longer reads every saved assessment each time. Which lessons the agent is handed, and what they say, does not change. Apart from starting a new session after the update, there is nothing for you to do.
+- On a request where the question is not asked, the agent does not score it, and no truth is recorded for it.
+- 1 request in 20 was chosen so that a change of decision model is noticed within a few days while 95% of the questions are saved. The details are in the 0.47.3 section of `docs/memory-and-learning.md`.
+- Only this question is asked less often. The other questions are asked as before.
+
+## 0.47.2 — The check before a command is faster
+
+The check that shikii runs right before a command is faster. Which lessons the agent is handed, and what they say, does not change. Apart from updating, there is nothing for you to do.
 
 ### Fixes
 
-- Counting how often each lesson helped or went unused no longer opens every saved assessment at each command that a lesson names. shikii keeps the counted fields in an index file beside the assessments (`.pair-index` in the project's folder under `.shikii/records/memory-reviews/`) and reads only the assessments that are new or changed. The same count, made when shikii picks lessons for a request, uses the index too. In the project where shikii is developed, with 4,927 assessments, the count alone went from 125–160 ms to about 20 ms on a copy of the records, with the same result. The index is written again from the assessments whenever it is missing, broken or of another format; you can delete it at any time.
-- If you build shikii from source: `scripts/go-test.sh` no longer fails when the shell carries a `GOROOT` left by a Go toolchain that has been removed.
+- To choose which lesson to hand over, shikii counts how often each lesson helped or went unused. It used to read every saved assessment for this count each time; it now reads only the assessments that are new or changed. In the project where shikii is developed, with 4,927 assessments, the count became about seven times faster (from 125–160 ms to about 20 ms), with the same result.
+- For this, shikii keeps an index file named `.pair-index` beside the assessments, under `.shikii/records/memory-reviews/`. You can delete the file at any time: shikii writes it again.
+- If you build shikii from source: `scripts/go-test.sh` no longer fails when the shell still has the `GOROOT` of a Go toolchain that was removed.
 
 ## 0.47.1 — Lessons that subagents ignore stop coming back, and a shorter task preparation
 
