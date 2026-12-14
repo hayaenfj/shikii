@@ -401,8 +401,8 @@ func TestALocalURLNobodyGaveNamesNoModel(t *testing.T) {
 		unnamed                      string
 	}{
 		{"given by a person, no key", "", "", "", false, []string{"local"}, ""},
-		{"not given, no key, no choice", "", "", "", true, nil, "no decision model is named"},
-		{"not given, no key, hosted chosen", "", "", "hosted", true, nil, "Jev is chosen but no API key"},
+		{"not given, no key, no choice", "", "", "", true, nil, "SHIKII_MODEL=local"},
+		{"not given, no key, hosted chosen", "", "", "hosted", true, nil, "Jev is chosen but no API key is set, so no decision model is asked: put TYPESAFE_API_KEY in the environment, or choose the local model in the project (shikii init --model local)"},
 		{"not given, local chosen", "", "", "local", true, []string{"local"}, ""},
 		{"not given, a key", "k", "", "", true, []string{"hosted", "local"}, ""},
 		{"not given, the other key", "", "k", "", true, []string{"hosted", "local"}, ""},
@@ -422,6 +422,12 @@ func TestALocalURLNobodyGaveNamesNoModel(t *testing.T) {
 			}
 			if got := ef.unnamed(); (c.unnamed == "") != (got == "") || !strings.Contains(got, c.unnamed) {
 				t.Fatalf("unnamed() = %q, want it to say %q", got, c.unnamed)
+			}
+			if got, want := ef.noEndpointHint(), "pass --local URL or a key for --hosted"; (c.unnamed == "" && got != want) || (c.unnamed != "" && got != ef.unnamed()) {
+				t.Fatalf("what to do without an endpoint = %q (unnamed %q)", got, ef.unnamed())
+			}
+			if got := variantsAdoptionNote(ef.store); strings.Contains(got, "until a decision model is named") != (c.key == "" && c.decisionsKey == "" && c.env != "local") { // the hooks' rule: a key, or local chosen
+				t.Fatalf("what happens to variants handed in: %q", got)
 			}
 		})
 	}

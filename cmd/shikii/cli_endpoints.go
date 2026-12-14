@@ -101,11 +101,19 @@ func (f *endpointFlags) unnamed() string {
 	return noModelNamed(f.storeDir())
 }
 
+// noEndpointHint says what to do when there is no endpoint to ask: name a model where this process's local URL names none, pass one otherwise.
+func (f *endpointFlags) noEndpointHint() string {
+	if msg := f.unnamed(); msg != "" {
+		return msg
+	}
+	return "pass --local URL or a key for --hosted"
+}
+
 // noModelNamed is the one sentence that says no decision model is named for the project of store, and how to name one. A project (or
 // SHIKII_MODEL) that chose Jev without a key is told that the key is what is missing.
 func noModelNamed(store string) string {
 	if modelChoiceFor(store) == "hosted" {
-		return "TypeSafe's Jev is chosen but no API key is set, so no decision model is asked: put TYPESAFE_API_KEY in the environment, or choose the local model for this project (shikii init --model local)"
+		return "TypeSafe's Jev is chosen but no API key is set, so no decision model is asked: put TYPESAFE_API_KEY in the environment, or choose the local model in the project (shikii init --model local)"
 	}
 	return "no decision model is named, so none is asked: put TYPESAFE_API_KEY in the environment (TypeSafe Jev), or choose the local model (SHIKII_MODEL=local, or shikii init --model local)"
 }

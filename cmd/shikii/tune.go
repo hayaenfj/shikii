@@ -210,11 +210,8 @@ func runTune(o tuneOpts) (*tuneResult, error) {
 		fmt.Fprintf(stdout, "note: %d truth(s) skipped: their answer no longer exists in the spec\n", unknown)
 	}
 	eps := o.ef.endpoints()
-	if msg := o.ef.unnamed(); msg != "" {
-		return nil, errors.New("tune: " + msg)
-	}
 	if len(eps) == 0 {
-		return nil, errors.New("tune: no endpoint (pass --local URL or a key for --hosted)")
+		return nil, errors.New("tune: no endpoint (" + o.ef.noEndpointHint() + ")")
 	}
 	bank, unscorable := scorable(sp, bank, eps, o.ef.tainted)
 	if unscorable > 0 {

@@ -173,7 +173,7 @@ func cmdHookVariants(args []string) error {
 		return err
 	}
 	tuneStatus := startTune(root, sp)
-	return json.NewEncoder(stdout).Encode(map[string]any{"saved": names, "tune": tuneStatus, "adoption": "a winning variant is adopted after its meaning is checked before the next request"})
+	return json.NewEncoder(stdout).Encode(map[string]any{"saved": names, "tune": tuneStatus, "adoption": variantsAdoptionNote(root)})
 }
 
 // decodeStrict reads exactly one JSON value and refuses unknown keys. When it cannot read it, the reader says which key should
@@ -187,6 +187,14 @@ func decodeStrict(data []byte, v any) error {
 		return errors.New("pass only one JSON value")
 	}
 	return nil
+}
+
+// variantsAdoptionNote says what happens to the variants handed in: nothing until a decision model is named, where none is.
+func variantsAdoptionNote(agent string) string {
+	if !asksModel(agent) {
+		return "the variants are kept; nothing is scored or adopted until a decision model is named"
+	}
+	return "a winning variant is adopted after its meaning is checked before the next request"
 }
 
 // startTune starts scoring the wording variants in the background and writes the auto-tune record (tuned-<spec>) with the current number of truths (so it is not run again on the same number).

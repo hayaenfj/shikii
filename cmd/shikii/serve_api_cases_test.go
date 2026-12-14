@@ -547,7 +547,7 @@ func TestMissingSpecIdSaysSpecIsRequired(t *testing.T) {
 // The page (serve) does the same; a store without specs makes it return right after reading its flags, so no page is started.
 func TestServeLocalReachesHookDecisions(t *testing.T) {
 	oldLocal := hookLocalURL
-	t.Cleanup(func() { hookLocalURL = oldLocal })
+	t.Cleanup(func() { hookLocalURL, flagNamesLocal = oldLocal, false }) // a serve started by hand with --local names it for the process
 	t.Setenv("HOME", t.TempDir())
 	t.Chdir(t.TempDir())
 	hookLocalURL = "http://127.0.0.1:47390"
