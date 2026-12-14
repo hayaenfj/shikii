@@ -66,18 +66,16 @@ func cmdServe(args []string) error {
 	common, _ := agentHome()
 	absStore, _ := filepath.Abs(o.storeDir)
 	hub := absStore == common
+	// the project's page is a serve of a project's .shikii on a free port; a store under another name started by hand is not (D4)
+	auto := startedByHook(hub, o.port, absStore)
+	o.ef.implicitLocal = auto                  // the hook passes --local every time: it names no model
+	flagNamesLocal = !auto && o.ef.local != "" // a person gave --local to this serve: the built-in questions of this process ask it too
 	if !hub {
 		if _, err := loadSpecs(o.specsDir); err != nil {
 			return err
 		}
 	}
 	scope := pageScope(absStore)
-	// the project's page is a serve of a project's .shikii on a free port; a store under another name started by hand is not (D4)
-	auto := startedByHook(hub, o.port, absStore)
-	o.ef.implicitLocal = auto // the hook passes --local every time: it names no model
-	if !auto && o.ef.local != "" {
-		flagNamesLocal = true // a person gave --local to this serve: the built-in questions of this process ask it too
-	}
 	if auto {
 		lock, ok := holdPageLock(common, scope)
 		if !ok { // one page per project: another page of this project holds the lock

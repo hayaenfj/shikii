@@ -105,7 +105,7 @@ func (f *endpointFlags) unnamed() string {
 // SHIKII_MODEL) that chose Jev without a key is told that the key is what is missing.
 func noModelNamed(store string) string {
 	if modelChoiceFor(store) == "hosted" {
-		return "TypeSafe's Jev is chosen but no API key is set, so no decision model is asked: put TYPESAFE_API_KEY in the environment, or choose the local model (SHIKII_MODEL=local, or shikii init --model local)"
+		return "TypeSafe's Jev is chosen but no API key is set, so no decision model is asked: put TYPESAFE_API_KEY in the environment, or choose the local model for this project (shikii init --model local)"
 	}
 	return "no decision model is named, so none is asked: put TYPESAFE_API_KEY in the environment (TypeSafe Jev), or choose the local model (SHIKII_MODEL=local, or shikii init --model local)"
 }

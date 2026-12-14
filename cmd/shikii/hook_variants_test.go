@@ -68,6 +68,10 @@ func TestHookAsksTheAgentForWordingsWhenNoLineCanBeDrawn(t *testing.T) {
 	if got := variantsContext(agent); got != "" {
 		t.Fatalf("no decision model is named, and the agent was asked for wordings: %q", got)
 	}
+	tuned = nil
+	if got := startTune(agent, mustLoad(t, hookSpecPath(agent, "prompt-kind"))); !strings.Contains(got, "no decision model is named") || len(tuned) != 0 {
+		t.Fatalf("no decision model is named, and variants handed in late were scored: %q %v", got, tuned)
+	}
 	t.Setenv("SHIKII_MODEL", "local")
 	if got := variantsContext(agent); !strings.Contains(got, "hook variants submit") {
 		t.Fatalf("with the local model chosen the agent is asked for wordings: %q", got)

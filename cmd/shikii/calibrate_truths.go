@@ -256,7 +256,11 @@ func replayTruths(sp *spec.Spec, st store.Store, ef endpointFlags, model string,
 		fmt.Fprintf(stdout, "note: %d earlier truth(s) cannot be replayed: no text stored for them (recorded before text was kept)\n", noText)
 	}
 	if noEndpoint > 0 {
-		fmt.Fprintf(stdout, "note: %d earlier truth(s) not replayed: no endpoint to ask (pass --local or a key for --hosted)\n", noEndpoint)
+		how := "pass --local or a key for --hosted"
+		if msg := ef.unnamed(); msg != "" {
+			how = msg
+		}
+		fmt.Fprintf(stdout, "note: %d earlier truth(s) not replayed: no endpoint to ask (%s)\n", noEndpoint, how)
 	}
 	if noContext > 0 {
 		fmt.Fprintf(stdout, "note: %d earlier truth(s) not replayed on this rung: their text has no context inputs (%s)\n", noContext, strings.Join(sp.State.Required, ", "))

@@ -191,6 +191,9 @@ func decodeStrict(data []byte, v any) error {
 
 // startTune starts scoring the wording variants in the background and writes the auto-tune record (tuned-<spec>) with the current number of truths (so it is not run again on the same number).
 func startTune(agent string, sp *spec.Spec) string {
+	if !asksModel(agent) {
+		return "deferred: no decision model is named, so the variants are kept and not scored"
+	}
 	st := store.Store{Dir: agent}
 	n, err := humanTruthsFor(st, sp)
 	if err != nil {

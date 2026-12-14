@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -477,7 +478,10 @@ func keySetWithoutChoice(src string) []string {
 	key := regexp.MustCompile(`Setenv\("(TYPESAFE_API_KEY|DECISIONS_API_KEY)", "[^"]`)
 	name := regexp.MustCompile(`^(Test\w+|\w+)\(`)
 	for _, fn := range strings.Split(src, "\nfunc ")[1:] {
-		if key.MatchString(fn) && !strings.Contains(fn, `Setenv("SHIKII_MODEL"`) {
+		named := strings.Count(fn, `"TYPESAFE_API_KEY"`) + strings.Count(fn, `"DECISIONS_API_KEY"`)
+		cleared := strings.Count(fn, `Setenv("TYPESAFE_API_KEY", "")`) + strings.Count(fn, `Setenv("DECISIONS_API_KEY", "")`)
+		viaName := named > cleared && strings.Contains(fn, "Setenv(") // the key's name in a variable or a table, set somewhere in the function
+		if (key.MatchString(fn) || viaName) && !strings.Contains(fn, `Setenv("SHIKII_MODEL"`) {
 			out = append(out, strings.TrimSuffix(name.FindString(fn), "("))
 		}
 	}
@@ -486,7 +490,8 @@ func keySetWithoutChoice(src string) []string {
 
 func TestATestThatSetsAKeyAlsoSetsTheChoice(t *testing.T) {
 	bad := "package main\n\nfunc TestX(t *testing.T) {\n\tt.Setenv(\"TYPESAFE_API_KEY\", \"k\")\n}\n\nfunc TestY(t *testing.T) {\n\tt.Setenv(\"DECISIONS_API_KEY\", \"k\")\n\tt.Setenv(\"SHIKII_MODEL\", \"\")\n}\n\nfunc TestZ(t *testing.T) {\n\tt.Setenv(\"TYPESAFE_API_KEY\", \"\")\n}\n"
-	if got := keySetWithoutChoice(bad); !slices.Equal(got, []string{"TestX"}) {
+	bad += "\nfunc TestV(t *testing.T) {\n\tfor _, k := range []string{\"TYPESAFE_API_KEY\"} {\n\t\tt.Setenv(k, \"k\")\n\t}\n}\n"
+	if got := keySetWithoutChoice(bad); !slices.Equal(got, []string{"TestX", "TestV"}) {
 		t.Fatalf("the check must name the function that sets a key alone: %v", got)
 	}
 	files, err := filepath.Glob("*_test.go")
@@ -544,5 +549,74 @@ func TestAWorkRecordNoteWithoutANamedModelGetsSearchCandidates(t *testing.T) {
 	b, _ := json.Marshal(saved)
 	if !strings.Contains(string(b), `"judged":false`) || strings.Contains(string(b), `"same_topic"`) {
 		t.Fatalf("the candidates of the note say that nobody judged them: %s", b)
+	}
+}
+
+// The wiring: shikii mcp and the page a hook starts carry --local every time, and with no model named a decision asked of them
+// reaches no model. The page does not wait for the local model either. A serve a person starts with --local names that model.
+func TestTheMCPServerAndTheHooksPageAskNoModelWhereNoneIsNamed(t *testing.T) {
+	model, asked := countingModel(t)
+	repo := gitRepo(t)
+	hookEnv(t, model, repo)
+	common, _ := agentHome()
+	t.Setenv("TYPESAFE_API_KEY", "")
+	t.Setenv("DECISIONS_API_KEY", "")
+	t.Setenv("SHIKII_MODEL", "")
+	root := filepath.Join(repo, ".shikii")
+	asked.Store(0)
+
+	t.Chdir(repo)
+	ask := mcpCall(2, "shikii_decide", map[string]any{"project": repo, "spec": "prompt-kind", "inputs": map[string]any{"request": "explain the parser"}})
+	answers, err := runMCPProcess(t, []string{"--local", model.URL}, mcpInit(1), ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text, isErr := toolText(t, answers, 2); !isErr || !strings.Contains(text, "no decision model is named") || asked.Load() != 0 {
+		t.Fatalf("shikii_decide where no model is named: error=%v asked=%d: %s", isErr, asked.Load(), text)
+	}
+
+	oldLocal := hookLocalURL // cmdServe points hookDecide at its --local
+	t.Cleanup(func() { hookLocalURL, flagNamesLocal = oldLocal, false })
+	flagNamesLocal = true // left by an earlier serve of this process: the hook's page must clear it
+	ticks := pageOwnerTicksByHand(t)
+	up := pageListening(t)
+	done := make(chan error, 1)
+	go func() { done <- cmdServe([]string{"--store", root, "--port", "0", "--local", model.URL}) }()
+	select {
+	case <-up:
+	case err := <-done:
+		t.Fatalf("the page did not start: %v", err)
+	}
+	rec, ok := readPageRecord(common, repo)
+	if !ok {
+		t.Fatal("the page wrote no record")
+	}
+	resp, err := http.Post(rec.url()+"/v1/decide", "application/json", strings.NewReader(`{"spec":"prompt-kind","inputs":{"request":"explain the parser"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	time.Sleep(200 * time.Millisecond) // a wait for the local model, if one was entered, has asked /health by now
+	if resp.StatusCode != http.StatusConflict || !strings.Contains(string(body), "no decision model is named") || asked.Load() != 0 || flagNamesLocal {
+		t.Fatalf("the hook's page where no model is named: %d %s (asked %d, flagNamesLocal %v)", resp.StatusCode, body, asked.Load(), flagNamesLocal)
+	}
+	if err := os.Remove(pagePath(common, repo)); err != nil { // stop the page
+		t.Fatal(err)
+	}
+	ticks <- time.Now()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the page does not stop once its record is gone")
+	}
+
+	// a serve started by hand with --local (here it ends at once: the store has no decisions): that URL names the model
+	t.Chdir(t.TempDir())
+	if err := cmdServe([]string{"--store", t.TempDir(), "--local", model.URL}); err == nil {
+		t.Fatal("precondition: a store without decisions is refused")
+	}
+	if !flagNamesLocal {
+		t.Fatal("a serve a person starts with --local names the local model for that process")
 	}
 }

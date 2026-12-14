@@ -535,7 +535,7 @@ var codexMCPArgs = []string{"mcp", "--store", ".shikii", "--local", "http://127.
 
 // codexServerArgs are the arguments of Codex's shared registration (0.9.3): no store, because Codex reads only ~/.codex/config.toml and starts the
 // server in the folder its daemon started in; each tool call names its project with project.
-// It keeps --local like every other registration and the hook: without it (and without a key) shikii_decide on Codex had no endpoint (audit 0.9.3, second).
+// It keeps --local like every other registration and the hook: that is the URL of the local model where it is chosen (SHIKII_MODEL=local or the project's setting) or stands beside a key; alone it names no model (0.48.0).
 var codexServerArgs = []string{"mcp", "--local", hookLocalURL}
 
 // codexServerArgsLine is that registration's args line, as written and as told to the person.
