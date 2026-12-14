@@ -8,7 +8,7 @@ The check that shikii runs right before a command is lighter: it no longer reads
 
 ### Fixes
 
-- Counting how often each lesson helped or went unused no longer opens every saved assessment at each command that a lesson names. shikii keeps the counted fields in an index file beside the assessments (`.pair-index` in the project's folder under `.shikii/records/memory-reviews/`) and reads only the assessments that are new or changed. In that project, with 4,927 assessments, the count alone went from 125–160 ms to about 20 ms on a copy of the records, with the same result. The index is written again from the assessments whenever it is missing, broken or of another format; you can delete it at any time.
+- Counting how often each lesson helped or went unused no longer opens every saved assessment at each command that a lesson names. shikii keeps the counted fields in an index file beside the assessments (`.pair-index` in the project's folder under `.shikii/records/memory-reviews/`) and reads only the assessments that are new or changed. The same count, made when shikii picks lessons for a request, uses the index too. In the project where shikii is developed, with 4,927 assessments, the count alone went from 125–160 ms to about 20 ms on a copy of the records, with the same result. The index is written again from the assessments whenever it is missing, broken or of another format; you can delete it at any time.
 - If you build shikii from source: `scripts/go-test.sh` no longer fails when the shell carries a `GOROOT` left by a Go toolchain that has been removed.
 
 ## 0.47.1 — Lessons that subagents ignore stop coming back, and a shorter task preparation
