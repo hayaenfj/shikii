@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -99,11 +98,8 @@ func (s *server) handleRedo(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 409, errors.New("this decision kept no text, so it cannot be asked again"))
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
-	defer cancel()
-	d, err := decide.Decide(ctx, sp, rec.Inputs, decide.Session{Tainted: rec.Tainted || s.o.ef.tainted}, s.o.ef.endpoints())
-	if err != nil {
-		writeErr(w, 502, err)
+	d, ok := s.askModel(w, r, sp, rec.Inputs, rec.Tainted)
+	if !ok {
 		return
 	}
 	attachReceipt(sp, s.st, d)

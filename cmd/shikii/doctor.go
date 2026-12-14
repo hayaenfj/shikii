@@ -60,7 +60,7 @@ func cmdDoctor(args []string) error {
 	if usesHosted(*storeDir) {
 		fmt.Fprintf(stdout, "ok   model: TypeSafe Jev (TYPESAFE_API_KEY is set, so the local model is not started. To use it, set SHIKII_MODEL=local)\n")
 	} else if !named {
-		fmt.Fprintf(stdout, "ok   decision model: none named, so the hooks ask no model (the wiki, the lessons, the work records and the guards work without one). To use one, set TYPESAFE_API_KEY (TypeSafe Jev) or SHIKII_MODEL=local\n")
+		fmt.Fprintf(stdout, "ok   decision model: none named (%s). The wiki, the lessons, the work records and the guards work without one\n", noModelNamed(*storeDir))
 	}
 	if *local != "" {
 		pr := probe(*local)
@@ -79,8 +79,10 @@ func cmdDoctor(args []string) error {
 		}
 	}
 	// 3. hosted
-	if *hosted != "" {
-		key := hostedKey()
+	if key := hostedKey(); *hosted != "" && key == "" && !named {
+		// no model is named: the hosted service is not used, so it is not asked whether it is there
+		fmt.Fprintf(stdout, "ok   hosted %s: no key in DECISIONS_API_KEY / TYPESAFE_API_KEY (not used)\n", systemone.RedactURL(*hosted))
+	} else if *hosted != "" {
 		shownHosted := systemone.RedactURL(*hosted)
 		c := &http.Client{Timeout: 4 * time.Second}
 		_, herr := c.Get(strings.TrimRight(*hosted, "/") + "/")

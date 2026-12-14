@@ -162,6 +162,9 @@ func cmdStatus(args []string) error {
 	if len(ids) > 1 && total.Records > 0 {
 		total.print(stdout, "all specs: ")
 	}
+	if !asksModel(*storeDir) { // why the counts above do not grow
+		fmt.Fprintf(stdout, "decision model: none named (%s)\n", noModelNamed(*storeDir))
+	}
 	if scope := storeScope(*storeDir); scope != "" { // effect of delivered lessons (the store's parent is the project)
 		printMemoryEffect(stdout, st, scope, time.Now())
 		printWithdrawn(stdout, *storeDir, scope)

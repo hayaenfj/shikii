@@ -11,13 +11,14 @@ What grows is the project, not the model, so its knowledge remains when you chan
 **It remembers what you said, never needs telling twice, and earns room to act alone.**
 
 [![Go](https://img.shields.io/badge/Go-1.27-00ADD8?style=flat-square)](go.mod)
-[![Tests](https://img.shields.io/badge/tests-3521%20go%20tests%20%2B%20CI-00ADD8?style=flat-square)](.github/workflows/test.yml)
+[![Tests](https://img.shields.io/badge/tests-3526%20go%20tests%20%2B%20CI-00ADD8?style=flat-square)](.github/workflows/test.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue?style=flat-square)](LICENSE)
 [![Status](https://img.shields.io/badge/status-prototype-orange?style=flat-square)](docs/decision-ops-framework.md)
 [![Version](https://img.shields.io/badge/version-0.48.0-00ADD8?style=flat-square)](CHANGELOG.md)
 
 **Recent versions**
 
+- **0.48**: shikii works without a decision model. With no TypeSafe API key and no local model chosen, it asks no model and downloads nothing; the wiki, the lessons, the work records and the guards work as before. If you used the local model without an API key, set `SHIKII_MODEL=local` to keep using it.
 - **0.47**: shikii works with Antigravity (agy): lessons, guards, records and the rules for subagents reach agy as they reach Claude Code, Codex and OpenCode. `shikii hook install --yes` adds them when agy is installed.
 - **0.46**: The wiki gets an index by topic, and at the start of a session the agent is told which topics the project already has articles on and where the index is. An article can define one word of the project, and it becomes a candidate to give the agent when that word appears in a request, however long the request is. Each article shikii gives the agent names the articles it links to. Existing wikis are brought into this shape a few articles at a time, as the agent reviews them.
 - **0.45**: shikii sends the agent less text: the replies and notices no longer repeat what they already say elsewhere, and nothing they said is dropped. In Codex, the notice at the start of a session and the memory nap now arrive in projects with many records, and the notice before a request is no longer cut off in projects written mostly in Japanese. From 0.45.1 the page opens quickly in a project with hundreds of thousands of files below its work-record folders, and `shikii wiki lint` reports garbled text in wiki articles.
@@ -157,7 +158,7 @@ What `shikii init` does:
 - It creates `.shikii/` in the project, with the built-in questions, the wiki, the place for guards and the folder for work records. `.shikii/` holds private conversations, so it is excluded from Git.
 - It adds the MCP setup so the agent can call shikii. It adds `.mcp.json` and `opencode.json` to the project and does not write into `AGENTS.md` or `CLAUDE.md`. For Codex, which reads MCP servers only from the shared `~/.codex/config.toml`, it writes one shared registration without a project, and each tool call names the agent's working folder as `project`. The registration carries `default_tools_approval_mode = "approve"`, so Codex runs shikii's tools without asking before each call. Writing `"prompt"` there, or deleting the line, makes Codex ask again; shikii does not add the line a second time.
 - It puts the agent's instructions (the skill) in place.
-- For the first project on a machine, when none of shikii's hooks is installed, it installs them too (what `shikii hook install --yes` does; without a TypeSafe API key, and with `llama-server` installed, that starts the local model in the background). On a machine that already has projects and no hooks, it leaves them off and names the command that installs them.
+- For the first project on a machine, when none of shikii's hooks is installed, it installs them too (what `shikii hook install --yes` does; it starts the local model in the background only where the local model was chosen with `SHIKII_MODEL=local` and `llama-server` is installed). On a machine that already has projects and no hooks, it leaves them off and names the command that installs them.
 - Running it again gives the same result, and never removes settings or records you wrote.
 
 `shikii init` has nothing to choose, so it takes no arguments such as `--yes` (with one, it refuses and says no arguments are needed). `--yes` belongs to the commands that list their changes first.
@@ -247,7 +248,7 @@ With the hooks installed, shikii treats one request from a person, together with
 
 1. **At the start of a session.** It hands the agent the rules for every request and where the work stands. When 24 hours have passed and at least 5 requests have ended since the last review, it asks for the memory nap (`shikii nap`).
 2. **Before the request.** It keeps the request, and hands the agent the request, the conversation so far, the relevant lessons, what earlier work left, and the pages waiting for review. A message that only continues the previous request ("ok", "continue") is attached to it. When a decision model is set, it is asked whether to agree on an approach before starting.
-3. **During the work.** In Claude Code and Codex, right before the agent changes a file or runs a command, the lessons that name it are handed over, and an enabled guard on commands refuses the command there. A subagent receives the rules for every request when it starts, and searches the wiki for what its task needs. When the topic moves or it is unsure, the agent can search the wiki again or ask the decision model.
+3. **During the work.** In Claude Code and Codex, right before the agent changes a file or runs a command, the lessons that name it are handed over, and an enabled guard on commands refuses the command there. A subagent receives the rules for every request when it starts, and searches the wiki for what its task needs. When the topic moves or it is unsure, the agent can search the wiki again or, when a decision model is set, ask it.
 4. **At the end.** shikii checks that the result is saved, the delivered lessons are reviewed, the pages are classified and the reply is in the right language, and applies the guards to the files changed, the lines added and the commits made in the turn. Anything missing comes back to the agent as a concrete operation. Once everything is in place, and when a decision model is set, it asks the model whether the changes stayed in scope and whether the request was completed, and records the answers.
 5. **At the next request.** The earlier answers get truths from what happened afterwards: a change undone before the next request, a request repeated, a lesson merged or replaced, a lesson the reflection found helpful or unused. Only the questions that results cannot settle wait for a person, and the page shows how many.
 

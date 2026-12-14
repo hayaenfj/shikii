@@ -405,7 +405,7 @@ func hookInstall(args []string, install bool) error {
 		if usesHosted("") {
 			fmt.Fprintf(stdout, "model: TypeSafe Jev (%s; the key is in the environment). No local model is started. SHIKII_MODEL=local selects the local model instead\n", hookHostedURL)
 		} else if modelChoiceFor("") != "local" {
-			fmt.Fprintln(stdout, "decision model: none named, so the hooks ask no model and nothing is downloaded. To use one, put TYPESAFE_API_KEY in the environment (TypeSafe Jev) or set SHIKII_MODEL=local (the local model)")
+			fmt.Fprintf(stdout, "decision model: none named (%s). Nothing is downloaded\n", noModelNamed(""))
 		} else if modelUp() {
 			fmt.Fprintf(stdout, "local model: already answering on %s\n", hookLocalURL)
 		} else if _, err := lookPath("llama-server"); err != nil {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"log"
@@ -73,6 +74,10 @@ func cmdServe(args []string) error {
 	scope := pageScope(absStore)
 	// the project's page is a serve of a project's .shikii on a free port; a store under another name started by hand is not (D4)
 	auto := startedByHook(hub, o.port, absStore)
+	o.ef.implicitLocal = auto // the hook passes --local every time: it names no model
+	if !auto && o.ef.local != "" {
+		flagNamesLocal = true // a person gave --local to this serve: the built-in questions of this process ask it too
+	}
 	if auto {
 		lock, ok := holdPageLock(common, scope)
 		if !ok { // one page per project: another page of this project holds the lock
@@ -115,10 +120,7 @@ func cmdServe(args []string) error {
 	// A model that never comes up closes the listener with its error; whichever closes it, Serve ends the same way (re-audit C-6).
 	modelErr := make(chan error, 1)
 	go func() {
-		if !pageWaitsForLocalModel(o.storeDir) {
-			return
-		}
-		if err := waitForLocalModel(o.ef.local, usesHosted(o.storeDir), systemone.WaitReady); err != nil {
+		if err := waitForPageModel(o.storeDir, o.ef.local, systemone.WaitReady); err != nil {
 			modelErr <- err
 			ln.Close()
 		}
@@ -190,4 +192,12 @@ var replyNow = time.Now
 // the choice no model is asked, and a page that waited would close after the wait ran out.
 func pageWaitsForLocalModel(store string) bool {
 	return modelChoiceFor(store) == "local"
+}
+
+// waitForPageModel is the wait of the page a hook started: for the local model, and only where it was chosen (pageWaitsForLocalModel).
+func waitForPageModel(store, local string, wait func(context.Context, string, time.Duration, func(string, ...any)) error) error {
+	if !pageWaitsForLocalModel(store) {
+		return nil
+	}
+	return waitForLocalModel(local, usesHosted(store), wait)
 }

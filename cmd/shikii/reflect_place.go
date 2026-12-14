@@ -160,9 +160,9 @@ func placeDraftsWithCommit(root, scope string, drafts []notebook.Draft, commit w
 			if err != nil {
 				return res, err
 			}
-			pl.Note = placeSearchNote
+			pl.Note = noModelNamedSentence(root) + " " + placeSearchNote
 			if len(found) == 0 {
-				pl.Note = "The search found no existing page close to this draft, and no decision model is named to compare the pages, so this becomes a new page unless you know a page on the same topic."
+				pl.Note = noModelNamedSentence(root) + " " + placeSearchNone
 			}
 			for _, p := range found {
 				pl.Candidates = append(pl.Candidates, placeCandidate{PageID: p.ID, Revision: p.Revision, Title: p.Title, AppliesTo: p.AppliesTo, Kind: p.Kind, Scene: p.Scene})
@@ -240,8 +240,17 @@ func judgement(d *decide.Decision) placeJudgement {
 	return placeJudgement{P: d.P, Band: string(d.Band), Calibrated: d.IsCalibrated, TraceID: d.TraceID}
 }
 
-// placeSearchNote is the note of a placement made from the search alone.
-const placeSearchNote = "No decision model is named, so these are the pages closest to the draft by search, closest first, not judged. Read in full the ones that may be the same topic; to add to one, use shikii wiki patch on it first (with its id and revision), and make a new page only when none is on the same topic."
+// placeSearchNote is the note of a placement made from the search alone, after the sentence that says why no model judged it.
+const placeSearchNote = "These are the pages closest to the draft by search, closest first, not judged. Read in full the ones that may be the same topic; to add to one, use shikii wiki patch on it first (with its id and revision); to replace one, put it in replaces; make a new page only when none is on the same topic. Saving needs kind and scene: when one of scenes is close, use its wording."
+
+// placeSearchNone is that note when the search found no page.
+const placeSearchNone = "The search found no existing page close to this draft, so this becomes a new page unless you know a page on the same topic. Saving needs kind and scene: when one of scenes is close, use its wording."
+
+// noModelNamedSentence is noModelNamed as a sentence.
+func noModelNamedSentence(store string) string {
+	s := noModelNamed(store)
+	return strings.ToUpper(s[:1]) + s[1:] + "."
+}
 
 // placeSearchPages are the live pages the search finds for the draft's words, closest first, at most max: the candidates when no
 // decision model was named, and the first pages compared when there are more than placeCandidatesMax.

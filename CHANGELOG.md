@@ -12,7 +12,8 @@ Until now shikii asked a decision model about the agent's work on every request,
 - With a TypeSafe API key, nothing changes: the built-in questions go to Jev.
 - The local model (Ternary-Bonsai-27B) stays available. shikii asks it where you chose it: set `SHIKII_MODEL=local`, or choose the local model for a project on its page (Settings) or with `shikii init --model local`.
 - `shikii reflect place`, which finds the page a new lesson belongs to, returns the pages closest by search when no decision model is set. These pages are not judged, and the reply says so.
-- `shikii hook install`, `shikii doctor` and the page say when no decision model is set. A local model that is not running is no longer reported as missing in that case.
+- A decision asked through the MCP tool `shikii_decide` or the project's page answers that no decision model is set. It no longer asks a local model that happens to be running.
+- `shikii hook install`, `shikii doctor`, `shikii status` and the page say when no decision model is set. A local model that is not running, or is not installed, is no longer reported as missing in that case.
 
 ### Before you update
 
@@ -21,7 +22,7 @@ Until now shikii asked a decision model about the agent's work on every request,
 ### Limits
 
 - Without a decision model, shikii records no answers to the built-in questions, so no new truths are collected for them.
-- The commands you run yourself (`shikii decide`, `shikii calibrate`, `shikii tune`) work as before, with `--local` or an API key.
+- The commands you run yourself (`shikii decide`, `shikii calibrate`, `shikii tune`) work as before, with `--local` or an API key. So does a `shikii serve` you start yourself with `--local`, as the Docker setup does: it asks that model as before.
 
 ## 0.47.3 — A question whose answer is always the same is asked less often
 

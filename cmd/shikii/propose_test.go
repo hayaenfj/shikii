@@ -32,6 +32,7 @@ func TestProposerPromptDropsTaintedExamplesUnlessLocal(t *testing.T) {
 
 // The hosted key (TypeSafe / OpenRouter) is never sent to the proposer. The proposer's key is only SHIKII_PROPOSER_KEY.
 func TestProposerNeverGetsTheHostedKey(t *testing.T) {
+	t.Setenv("SHIKII_MODEL", "") // the key alone names Jev
 	t.Setenv("TYPESAFE_API_KEY", "sk-typesafe-SECRET")
 	t.Setenv("DECISIONS_API_KEY", "")
 	t.Setenv("SHIKII_PROPOSER_KEY", "")

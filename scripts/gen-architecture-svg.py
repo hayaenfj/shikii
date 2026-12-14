@@ -95,7 +95,7 @@ COPY = {
         "decision_foot": "会話でのAIの仮の答えだけでは、境目を決めません。",
         "shared_title": "プロジェクト共通の入口: ~/.shikii/agent",
         "shared_body": "ここには型・道具・プロジェクトの一覧を置きます。会話・正解・境目は、それぞれのプロジェクトに保存します。",
-        "arch_foot": "会話の整理は、使っているエージェントがします。付属の問いには、Jev(APIキーが無い時は手元のモデル)が答えます。",
+        "arch_foot": "会話の整理は、使っているエージェントがします。付属の問いには、指定した決定モデル(Jevか手元のモデル)が答えます。指定が無ければ聞きません。",
     },
     "en": {
         "hero_title": "Every turn adds to what the project knows.",
@@ -130,7 +130,7 @@ COPY = {
         "decision_foot": "Conversation assessments alone cannot calibrate a line.",
         "shared_title": "Shared entry point: ~/.shikii/agent",
         "shared_body": "Templates, tools and project index. Conversations, truths and calibration belong to each project.",
-        "arch_foot": "The active agent organizes conversations. Jev (or a local model without a key) answers the built-in questions.",
+        "arch_foot": "The active agent organizes conversations. The decision model you name (Jev or a local model) answers the built-in questions; with none, they are not asked.",
     },
 }
 

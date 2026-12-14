@@ -2,7 +2,7 @@
 
 # MCP connection
 
-`shikii mcp` exposes the CLI's project operations over stdio. It uses the same HTTP handlers and project records as `shikii serve`; decisions and placement checks use the configured model endpoint. Logs go to stderr, leaving stdout for MCP messages.
+`shikii mcp` exposes the CLI's project operations over stdio. It uses the same HTTP handlers and project records as `shikii serve`; decisions and placement checks use the decision model that is named (a TypeSafe API key, or the local model chosen with `SHIKII_MODEL=local` or for the project). With none named, a decision answers with that reason and a placement check returns the pages closest by search. Logs go to stderr, leaving stdout for MCP messages.
 
 ## Install and connect
 

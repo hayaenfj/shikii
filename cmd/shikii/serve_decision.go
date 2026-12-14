@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hayaenfj/shikii/internal/decide"
+	"github.com/hayaenfj/shikii/internal/spec"
 )
 
 func (s *server) handleDecide(w http.ResponseWriter, r *http.Request) {
@@ -34,11 +35,8 @@ func (s *server) handleDecide(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
-	defer cancel()
-	d, err := decide.Decide(ctx, sp, req.Inputs, decide.Session{Tainted: req.Tainted || s.o.ef.tainted}, s.o.ef.endpoints())
-	if err != nil {
-		writeErr(w, 502, err)
+	d, ok := s.askModel(w, r, sp, req.Inputs, req.Tainted)
+	if !ok {
 		return
 	}
 	attachReceipt(sp, s.st, d)
@@ -72,4 +70,21 @@ func (s *server) handleDecide(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, d)
+}
+
+// askModel asks the decision model for a decision a person or an agent asked this server for. ok=false when the reply is already
+// written: no model is named for this process (the reason, 409), or the model could not be asked (502).
+func (s *server) askModel(w http.ResponseWriter, r *http.Request, sp *spec.Spec, inputs map[string]string, tainted bool) (d *decide.Decision, ok bool) {
+	if msg := s.o.ef.unnamed(); msg != "" {
+		writeErr(w, 409, errors.New(msg))
+		return nil, false
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	defer cancel()
+	d, err := decide.Decide(ctx, sp, inputs, decide.Session{Tainted: tainted || s.o.ef.tainted}, s.o.ef.endpoints())
+	if err != nil {
+		writeErr(w, 502, err)
+		return nil, false
+	}
+	return d, true
 }

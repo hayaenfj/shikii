@@ -15,8 +15,11 @@ import (
 type endpointFlags struct {
 	model, hosted, local string
 	tainted              bool
-	store                string        // the project's store whose model choice applies; when empty, the command's --store flag
-	fs                   *flag.FlagSet // the command's flags, for --store
+	store                string // the project's store whose model choice applies; when empty, the command's --store flag
+	// implicitLocal: the local URL was not given by a person for this run (the MCP registration and the page a hook starts always
+	// carry --local), so it names no model. The local model is then asked only where it was chosen, or as the second endpoint beside a key.
+	implicitLocal bool
+	fs            *flag.FlagSet // the command's flags, for --store
 }
 
 // storeDir is the store whose project's model choice applies to these endpoints.
@@ -84,10 +87,27 @@ func (f *endpointFlags) endpoints() []decide.Endpoint {
 	if key := hostedKey(); key != "" && f.hosted != "" && choice != "local" {
 		eps = append(eps, decide.Endpoint{Kind: "hosted", Client: systemone.New(f.hosted, key, f.model)})
 	}
-	if f.local != "" && choice != "hosted" {
+	if f.local != "" && choice != "hosted" && (!f.implicitLocal || choice == "local" || hostedKey() != "") {
 		eps = append(eps, decide.Endpoint{Kind: "local", Client: systemone.New(f.local, "", f.model)})
 	}
 	return eps
+}
+
+// unnamed says why a process whose local URL names nothing (implicitLocal) has no model to ask, and "" when it has one or the URL was given by a person.
+func (f *endpointFlags) unnamed() string {
+	if !f.implicitLocal || len(f.endpoints()) > 0 {
+		return ""
+	}
+	return noModelNamed(f.storeDir())
+}
+
+// noModelNamed is the one sentence that says no decision model is named for the project of store, and how to name one. A project (or
+// SHIKII_MODEL) that chose Jev without a key is told that the key is what is missing.
+func noModelNamed(store string) string {
+	if modelChoiceFor(store) == "hosted" {
+		return "TypeSafe's Jev is chosen but no API key is set, so no decision model is asked: put TYPESAFE_API_KEY in the environment, or choose the local model (SHIKII_MODEL=local, or shikii init --model local)"
+	}
+	return "no decision model is named, so none is asked: put TYPESAFE_API_KEY in the environment (TypeSafe Jev), or choose the local model (SHIKII_MODEL=local, or shikii init --model local)"
 }
 
 func bindStore(fs *flag.FlagSet) *string {

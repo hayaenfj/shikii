@@ -136,6 +136,15 @@ func upBlockedByHosted(store string) string {
 
 // upHooksNote says, after the local model is up, that the hooks of this project do not ask it: they ask the local model only where
 // local was chosen. Empty when they do.
+// upReady is what shikii up prints once the model answers: how to ask it, and upHooksNote where the hooks do not.
+func upReady(store, model, kind, front string) string {
+	out := fmt.Sprintf("\nready. model=%s (%s)\n  shikii decide <spec> --local %s -i …\n  shikii serve --local %s\nCtrl-C stops everything.\n", model, kind, front, front)
+	if note := upHooksNote(store); note != "" {
+		out += note + "\n"
+	}
+	return out
+}
+
 func upHooksNote(store string) string {
 	if modelChoiceFor(store) == "local" {
 		return ""
@@ -244,10 +253,7 @@ wait:
 	if pr.decisionModel {
 		kind = "decision model, passed through by shikii-readout"
 	}
-	fmt.Fprintf(stdout, "\nready. model=%s (%s)\n  shikii decide <spec> --local %s -i …\n  shikii serve --local %s\nCtrl-C stops everything.\n", probe(front).model, kind, front, front)
-	if note := upHooksNote(*store); note != "" {
-		fmt.Fprintln(stdout, note)
-	}
+	fmt.Fprint(stdout, upReady(*store, probe(front).model, kind, front))
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	select {

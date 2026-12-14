@@ -398,6 +398,7 @@ func TestUsageMentionsCurrentToolsAndFlags(t *testing.T) {
 // Audit S1: text recorded with --tainted must never be sent to hosted, even when asked again later.
 func TestTaintedTextIsNeverReplayedToHosted(t *testing.T) {
 	t.Setenv("TYPESAFE_API_KEY", "k")
+	t.Setenv("SHIKII_MODEL", "") // with the choice local there is no hosted endpoint, and "never to hosted" would hold whatever the code did
 	var hostedCalls, localCalls atomic.Int32
 	answer := func(model string, calls *atomic.Int32) *httptest.Server {
 		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

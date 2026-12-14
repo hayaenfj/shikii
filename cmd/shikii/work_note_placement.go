@@ -56,7 +56,13 @@ func placeNewWorkNote(book notebook.Book, w *workState, n workNote, d notebook.D
 				if e != nil {
 					return item, nil, e
 				}
-				candidates = append(candidates, map[string]any{"ref": alias, "article": view.Lessons, "same_topic": c.SameTopic, "conflict": c.Conflict})
+				entry := map[string]any{"ref": alias, "article": view.Lessons}
+				if c.SameTopic != nil {
+					entry["same_topic"], entry["conflict"] = c.SameTopic, c.Conflict
+				} else {
+					entry["judged"] = false // no decision model is named: the candidate came from the search alone
+				}
+				candidates = append(candidates, entry)
 			}
 			if e = save(); e != nil {
 				return item, nil, e

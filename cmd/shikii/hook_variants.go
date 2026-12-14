@@ -74,6 +74,9 @@ func stuckWording(agent, specID string) (n int, ok bool) {
 
 // variantsContext is the request passed to the agent right after a request (per decision without a line, once until the wording changes or truths grow by hookRecalibrateEvery).
 func variantsContext(agent string) string {
+	if !asksModel(agent) {
+		return "" // no decision model is named: a wording nobody can score is not asked for
+	}
 	var lines []string
 	for _, id := range hookSpecs {
 		n, ok := stuckWording(agent, id)
@@ -335,6 +338,9 @@ func personChecked(res *tuneResult) bool {
 
 // wordingCheckContext is the request to the agent, when a variant that beat the current question has not been checked by anyone yet, to check whether it means the same and (for a non-English setting) to translate it (once per run).
 func wordingCheckContext(agent string) string {
+	if !asksModel(agent) {
+		return "" // no decision model is named: the adoption would have no model to calibrate on
+	}
 	var lines []string
 	for _, id := range hookSpecs {
 		sp, err := spec.Load(hookSpecPath(agent, id))
@@ -461,7 +467,7 @@ func cmdHookVariantsCheck() error {
 		return json.NewEncoder(stdout).Encode(map[string]any{"adopted": false, "verdict": req.Verdict, "next": next})
 	}
 	var buf bytes.Buffer
-	path, err := wordingAdopt(res, endpointFlags{hosted: hookHostedURL, local: hookLocalURL, model: res.Model, store: root}, root, "", &buf) // the hook's endpoints: Jev with a key, then local (0.9.9)
+	path, err := wordingAdopt(res, endpointFlags{hosted: hookHostedURL, local: hookLocalURL, model: res.Model, store: root, implicitLocal: true}, root, "", &buf) // the hook's endpoints: Jev with a key, then local; none where no model is named (0.9.9, 0.48.0)
 	if err != nil {
 		res.AdoptError = strings.SplitN(err.Error(), "\n", 2)[0] // the person is told once at the end of the turn (wordingSummary)
 		saveTuneResult(res)

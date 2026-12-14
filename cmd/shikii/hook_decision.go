@@ -24,11 +24,16 @@ func hookEndpoints(store string) []decide.Endpoint {
 	if key != "" && choice != "local" {
 		eps = append(eps, decide.Endpoint{Kind: "hosted", Client: systemone.New(hookHostedURL, key, "jev-latest")})
 	}
-	if choice == "local" || (key != "" && choice != "hosted") {
+	if choice == "local" || (choice != "hosted" && (key != "" || flagNamesLocal)) {
 		eps = append(eps, decide.Endpoint{Kind: "local", Client: systemone.New(hookLocalURL, "", "jev-latest")})
 	}
 	return eps
 }
+
+// flagNamesLocal: this process is a serve a person started with --local (Docker's compose, or by hand). That flag names the local
+// model for the process, as it did before a model had to be named; the page a hook starts and the MCP server carry --local every
+// time, so theirs names nothing.
+var flagNamesLocal bool
 
 // asksModel reports whether the hooks of the project of store ask a decision model at all: a key is set, or local was chosen.
 func asksModel(store string) bool {

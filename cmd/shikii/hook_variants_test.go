@@ -59,6 +59,19 @@ func TestHookAsksTheAgentForWordingsWhenNoLineCanBeDrawn(t *testing.T) {
 	if attempts != 1 || asked != 1 {
 		t.Fatalf("one failed attempt must lead to exactly one request for wordings: attempts=%d asked=%d", attempts, asked)
 	}
+	// asked again once the registration of the request is gone, and never on a machine that named no decision model
+	asking := filepath.Join(agent, "wording-asked-prompt-kind")
+	if err := os.Remove(asking); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SHIKII_MODEL", "")
+	if got := variantsContext(agent); got != "" {
+		t.Fatalf("no decision model is named, and the agent was asked for wordings: %q", got)
+	}
+	t.Setenv("SHIKII_MODEL", "local")
+	if got := variantsContext(agent); !strings.Contains(got, "hook variants submit") {
+		t.Fatalf("with the local model chosen the agent is asked for wordings: %q", got)
+	}
 
 	// a shape error says which key should have which shape
 	if _, err := variantsCall(t, `{"spec":"prompt-kind","variants":{"name":"a"}}`); err == nil || !strings.Contains(err.Error(), "variants") || !strings.Contains(err.Error(), "an array") {
@@ -229,8 +242,8 @@ func TestPatch099WordingAdoptionUsesTheHooksEndpoints(t *testing.T) {
 	if out, err := submitWordingCheck(t, checkBody(res, "same")); err != nil || out["adopted"] != true {
 		t.Fatalf("precondition: adopted: %v %v", out, err)
 	}
-	if got.hosted != hookHostedURL || got.local != hookLocalURL {
-		t.Fatalf("the adoption calibrates with the hook's endpoints (hosted %q, local %q): %+v", hookHostedURL, hookLocalURL, got)
+	if got.hosted != hookHostedURL || got.local != hookLocalURL || !got.implicitLocal {
+		t.Fatalf("the adoption calibrates with the hook's endpoints (hosted %q, local %q, the local one only where a model is named): %+v", hookHostedURL, hookLocalURL, got)
 	}
 }
 
@@ -239,7 +252,13 @@ func TestWordingCheckAskedOfAgentOncePerRun(t *testing.T) {
 	if s := wordingSummary(agent); s != "" {
 		t.Fatalf("do not ask the person before the AI checks: %q", s)
 	}
-	prompt := map[string]any{"session_id": "s1", "cwd": repo, "prompt": "README の誤字を直してください。"}
+	prompt := map[string]any{"session_id": "s0", "cwd": repo, "prompt": "README の誤字を直してください。"}
+	t.Setenv("SHIKII_MODEL", "") // a machine that named no decision model is not asked to check a wording
+	if none := feedbackContext(t, runHook(t, "user-prompt-submit", prompt)); strings.Contains(none, "hook variants check") {
+		t.Fatalf("no decision model is named, and the agent was asked to check a wording: %q", none)
+	}
+	t.Setenv("SHIKII_MODEL", "local")
+	prompt["session_id"] = "s1"
 	ctx := feedbackContext(t, runHook(t, "user-prompt-submit", prompt))
 	for _, want := range []string{"hook variants check", res.Run, res.WinnerWording.Question[:40], res.Current.Question[:40], "current_translation", "translate both into 日本語"} {
 		if !strings.Contains(ctx, want) {

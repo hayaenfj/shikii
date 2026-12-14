@@ -2,16 +2,19 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/hayaenfj/shikii/internal/notebook"
 	"github.com/hayaenfj/shikii/internal/store"
@@ -31,6 +34,8 @@ func TestTheHooksAskAModelOnlyWhereOneWasNamed(t *testing.T) {
 		{"a key, no choice", "k", "", "", []string{"hosted", "local"}},
 		{"a key, hosted chosen", "k", "hosted", "", []string{"hosted"}},
 		{"a key, local chosen", "k", "local", "", []string{"local"}},
+		{"a key, the project chose hosted", "k", "", "hosted", []string{"hosted"}},
+		{"no key, the project chose hosted", "", "", "hosted", nil},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -48,6 +53,9 @@ func TestTheHooksAskAModelOnlyWhereOneWasNamed(t *testing.T) {
 				if d, _, err := hookDecide(st, "prompt-kind", map[string]string{"request": "x"}, "p"); d != nil || err != nil {
 					t.Fatalf("with no model named a question gets no decision and no error: %v, %v", d, err)
 				}
+			}
+			if got, want := strings.Contains(upReady(st, "m", "k", "http://127.0.0.1:1"), "the hooks do not ask this model"), c.env != "local" && c.project != "local"; got != want {
+				t.Fatalf("what shikii up prints when ready says that the hooks do not ask the model = %v, want %v", got, want)
 			}
 			if got, want := upHooksNote(st) != "", c.env != "local" && c.project != "local"; got != want {
 				t.Fatalf("after shikii up, the note that the hooks do not ask the local model: %v, want %v", got, want)
@@ -106,6 +114,9 @@ func TestWithoutANamedModelARequestAsksNothing(t *testing.T) {
 			if choice == "" {
 				if asked.Load() != 0 || records != 0 {
 					t.Fatalf("no model was named: %d requests reached the model, %d decision records were kept", asked.Load(), records)
+				}
+				if b, _ := os.ReadFile(filepath.Join(os.Getenv("HOME"), ".shikii", "agent", "hook.log")); len(bytes.TrimSpace(b)) != 0 {
+					t.Fatalf("no model was named, and hook.log got a line: %s", b)
 				}
 				for _, s := range spawned {
 					if strings.HasPrefix(s, "up") {
@@ -188,8 +199,10 @@ func TestReflectPlaceAnswersBySearchWithoutANamedModel(t *testing.T) {
 	if !strings.Contains(pl.Note, "not judged") {
 		t.Fatalf("the note says the candidates were not judged: %q", pl.Note)
 	}
-	if len(pl.Candidates) > placeSearchTop {
-		t.Fatalf("at most %d candidates: %d", placeSearchTop, len(pl.Candidates))
+	for _, want := range []string{"No decision model is named", "kind and scene", "replaces"} {
+		if !strings.Contains(pl.Note, want) {
+			t.Fatalf("the note lacks %q: %q", want, pl.Note)
+		}
 	}
 	recs, err := st.Records("wiki-place", 0)
 	if err != nil {
@@ -198,6 +211,31 @@ func TestReflectPlaceAnswersBySearchWithoutANamedModel(t *testing.T) {
 	if asked.Load() != 0 || len(recs) != 0 {
 		t.Fatalf("no model was named: %d requests, %d records", asked.Load(), len(recs))
 	}
+	// more pages than the limit match: the closest 8 come back (the number is written here, so a change of the limit shows)
+	var many []string
+	for i := 0; i < 12; i++ {
+		many = append(many, fmt.Sprintf("変更履歴の第%d項は日本語でも書く", i))
+	}
+	seedLessons(t, st, scope, many...)
+	out, err = runReflect(agent, scope, reflectRequest{Operation: "place", Wiki: []notebook.Draft{draft}})
+	if err != nil || len(out.(placeResult).Placements[0].Candidates) != 8 {
+		t.Fatalf("with more than 12 matching pages the closest 8 come back: %v, %d", err, len(out.(placeResult).Placements[0].Candidates))
+	}
+	// nothing matches: no candidate, and the note says the search found none
+	far := notebook.Draft{Sources: []string{src}, Title: "zzqx", Lesson: "zzqx qqzv", Kind: "rule", Scene: "テストの時", AppliesTo: "zzqx"}
+	out, err = runReflect(agent, scope, reflectRequest{Operation: "place", Wiki: []notebook.Draft{far}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pl := out.(placeResult).Placements[0]; len(pl.Candidates) != 0 || !strings.Contains(pl.Note, "found no existing page") || !strings.Contains(pl.Note, "No decision model is named") {
+		t.Fatalf("no page matches: %+v", pl)
+	}
+	t.Setenv("SHIKII_MODEL", "hosted") // Jev chosen without a key: the note names what is missing
+	out, err = runReflect(agent, scope, reflectRequest{Operation: "place", Wiki: []notebook.Draft{far}})
+	if err != nil || !strings.Contains(out.(placeResult).Placements[0].Note, "Jev is chosen but no API key") {
+		t.Fatalf("Jev chosen without a key: %v, %+v", err, out)
+	}
+	t.Setenv("SHIKII_MODEL", "")
 	// the draft is saved as a page of its own as before
 	if _, err := runReflect(agent, scope, reflectRequest{Operation: "submit", Wiki: []notebook.Draft{draft}}); err != nil {
 		t.Fatalf("submit after a place without a model: %v", err)
@@ -231,6 +269,7 @@ func TestWithoutANamedModelNoCalibrationIsStarted(t *testing.T) {
 	model := fakeAgentModel(t, func(string) float64 { return 0.2 })
 	repo := gitRepo(t)
 	agent := hookEnv(t, model, repo)
+	t.Setenv("SHIKII_MODEL", "local")
 	lowerMinN(t, agent, "prompt-kind", 2)
 	calls := 0
 	oldCal, oldGap := hookCalibrate, hookCalibrateGap
@@ -294,6 +333,15 @@ func TestStatusDoctorAndInstallSayThatNoModelIsNamed(t *testing.T) {
 	if body.Model["name"] != "none" || body.Model["endpoint"] != "" {
 		t.Fatalf("the status names no model: %v", body.Model)
 	}
+	if out := capture(t, func() error { return cmdStatus([]string{"--store", root}) }); !strings.Contains(out, "decision model: none named") {
+		t.Fatalf("shikii status says that no model is named: %s", out)
+	}
+	t.Setenv("SHIKII_MODEL", "local")
+	if out := capture(t, func() error { return cmdStatus([]string{"--store", root}) }); strings.Contains(out, "decision model: none named") {
+		t.Fatalf("with the local model chosen, shikii status does not say so: %s", out)
+	}
+	t.Setenv("SHIKII_MODEL", "")
+	asked.Store(0)
 	spawned = nil
 	out := capture(t, func() error { return cmdHook([]string{"install", "--yes"}) })
 	if !strings.Contains(out, "decision model: none named") || strings.Contains(out, "local model: starting") {
@@ -307,25 +355,194 @@ func TestStatusDoctorAndInstallSayThatNoModelIsNamed(t *testing.T) {
 	if asked.Load() != 0 {
 		t.Fatalf("the status and install asked the local model %d times", asked.Load())
 	}
-	out = capture(t, func() error { return cmdDoctor([]string{"--store", root, "--local", model.URL}) })
+	hosted, hostedAsked := countingModel(t)
+	out = capture(t, func() error {
+		return cmdDoctor([]string{"--store", root, "--hosted", hosted.URL, "--local", model.URL})
+	})
 	if !strings.Contains(out, "ok   decision model: none named") {
 		t.Fatalf("doctor says that no model is named: %s", out)
 	}
+	if hostedAsked.Load() != 0 || strings.Contains(out, "WARN hosted") || !strings.Contains(out, "(not used)") {
+		t.Fatalf("no model is named: doctor does not ask the hosted service (asked %d) and does not warn about it: %s", hostedAsked.Load(), out)
+	}
 	model.Close() // a local model that is not running is not something missing
-	out = capture(t, func() error { return cmdDoctor([]string{"--store", root, "--local", "http://127.0.0.1:1"}) })
+	out = capture(t, func() error {
+		return cmdDoctor([]string{"--store", root, "--hosted", hosted.URL, "--local", "http://127.0.0.1:1"})
+	})
 	if strings.Contains(out, "MISSING local model") || !strings.Contains(out, "not needed: no decision model is named") {
 		t.Fatalf("doctor does not call the local model missing: %s", out)
 	}
 	// the tools of the local model are not something missing either, on a machine that has neither
 	lookPath = func(string) (string, error) { return "", os.ErrNotExist }
 	t.Setenv("PATH", t.TempDir())
-	out = capture(t, func() error { return cmdDoctor([]string{"--store", root, "--local", "http://127.0.0.1:1"}) })
+	out = capture(t, func() error {
+		return cmdDoctor([]string{"--store", root, "--hosted", hosted.URL, "--local", "http://127.0.0.1:1"})
+	})
 	if strings.Contains(out, "MISSING llama-server") || strings.Contains(out, "MISSING shikii-readout") {
 		t.Fatalf("no model is named, and doctor calls the local model's tools missing: %s", out)
 	}
 	t.Setenv("SHIKII_MODEL", "local")
-	out = capture(t, func() error { return cmdDoctor([]string{"--store", root, "--local", "http://127.0.0.1:1"}) })
+	out = capture(t, func() error {
+		return cmdDoctor([]string{"--store", root, "--hosted", hosted.URL, "--local", "http://127.0.0.1:1"})
+	})
 	if !strings.Contains(out, "MISSING llama-server") {
 		t.Fatalf("where the local model was chosen, a missing llama-server is still reported: %s", out)
+	}
+}
+
+// A local URL that no person gave for this run (the MCP registration, the page a hook starts) names no model: the process asks it
+// only where the local model was chosen, or beside a key. A URL a person gave (shikii decide --local, a serve started by hand) is asked.
+func TestALocalURLNobodyGaveNamesNoModel(t *testing.T) {
+	cases := []struct {
+		name, key, decisionsKey, env string
+		implicit                     bool
+		want                         []string
+		unnamed                      string
+	}{
+		{"given by a person, no key", "", "", "", false, []string{"local"}, ""},
+		{"not given, no key, no choice", "", "", "", true, nil, "no decision model is named"},
+		{"not given, no key, hosted chosen", "", "", "hosted", true, nil, "Jev is chosen but no API key"},
+		{"not given, local chosen", "", "", "local", true, []string{"local"}, ""},
+		{"not given, a key", "k", "", "", true, []string{"hosted", "local"}, ""},
+		{"not given, the other key", "", "k", "", true, []string{"hosted", "local"}, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("TYPESAFE_API_KEY", c.key)
+			t.Setenv("DECISIONS_API_KEY", c.decisionsKey)
+			t.Setenv("SHIKII_MODEL", c.env)
+			ef := endpointFlags{hosted: "http://127.0.0.1:1", local: "http://127.0.0.1:1", model: "m", store: modelStore(t, ""), implicitLocal: c.implicit}
+			var kinds []string
+			for _, ep := range ef.endpoints() {
+				kinds = append(kinds, ep.Kind)
+			}
+			if !slices.Equal(kinds, c.want) {
+				t.Fatalf("endpoints %v, want %v", kinds, c.want)
+			}
+			if got := ef.unnamed(); (c.unnamed == "") != (got == "") || !strings.Contains(got, c.unnamed) {
+				t.Fatalf("unnamed() = %q, want it to say %q", got, c.unnamed)
+			}
+		})
+	}
+}
+
+// The MCP server and the page a hook started answer a decision with the reason when no model is named: they do not ask the local
+// model that happens to run, and keep no record. A serve a person started with --local asks it, and its built-in questions do too.
+func TestADecisionThroughThePageSaysThatNoModelIsNamed(t *testing.T) {
+	model, asked := countingModel(t)
+	repo := gitRepo(t)
+	hookEnv(t, model, repo)
+	t.Setenv("TYPESAFE_API_KEY", "")
+	t.Setenv("DECISIONS_API_KEY", "")
+	t.Setenv("SHIKII_MODEL", "")
+	root := filepath.Join(repo, ".shikii")
+	decide := func(implicit bool) *httptest.ResponseRecorder {
+		h := newServer(serveOpts{storeDir: root, specsDir: filepath.Join(root, "decisions"), projectScope: repo, ef: endpointFlags{local: model.URL, model: "m", store: root, implicitLocal: implicit}})
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/v1/decide", strings.NewReader(`{"spec":"prompt-kind","inputs":{"request":"explain the parser"}}`))
+		req.Header.Set("Content-Type", "application/json")
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	asked.Store(0)
+	rec := decide(true)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "no decision model is named") || asked.Load() != 0 {
+		t.Fatalf("a decision where no model is named: %d %s (asked %d)", rec.Code, rec.Body.String(), asked.Load())
+	}
+	if recs, err := (store.Store{Dir: root}).Records("prompt-kind", 0); err != nil || len(recs) != 0 {
+		t.Fatalf("no record is kept: %d, %v", len(recs), err)
+	}
+	if decide(false); asked.Load() == 0 {
+		t.Fatal("a local URL a person gave is asked")
+	}
+	// a serve a person started with --local: the built-in questions of that process ask the local model, and its status names it
+	if got := endpointKinds(root); len(got) != 0 {
+		t.Fatalf("precondition: %v", got)
+	}
+	flagNamesLocal = true
+	t.Cleanup(func() { flagNamesLocal = false })
+	if got := endpointKinds(root); !slices.Equal(got, []string{"local"}) {
+		t.Fatalf("a serve started by hand with --local asks it for the built-in questions too: %v", got)
+	}
+	t.Setenv("SHIKII_MODEL", "hosted")
+	if got := endpointKinds(root); len(got) != 0 {
+		t.Fatalf("the choice of Jev comes before the flag: %v", got)
+	}
+}
+
+// keySetWithoutChoice lists the test functions of src that put an API key in the environment and leave SHIKII_MODEL as TestMain set it
+// (local). With local chosen there is no hosted endpoint, so such a test would pass whatever the code sends to hosted.
+func keySetWithoutChoice(src string) []string {
+	var out []string
+	key := regexp.MustCompile(`Setenv\("(TYPESAFE_API_KEY|DECISIONS_API_KEY)", "[^"]`)
+	name := regexp.MustCompile(`^(Test\w+|\w+)\(`)
+	for _, fn := range strings.Split(src, "\nfunc ")[1:] {
+		if key.MatchString(fn) && !strings.Contains(fn, `Setenv("SHIKII_MODEL"`) {
+			out = append(out, strings.TrimSuffix(name.FindString(fn), "("))
+		}
+	}
+	return out
+}
+
+func TestATestThatSetsAKeyAlsoSetsTheChoice(t *testing.T) {
+	bad := "package main\n\nfunc TestX(t *testing.T) {\n\tt.Setenv(\"TYPESAFE_API_KEY\", \"k\")\n}\n\nfunc TestY(t *testing.T) {\n\tt.Setenv(\"DECISIONS_API_KEY\", \"k\")\n\tt.Setenv(\"SHIKII_MODEL\", \"\")\n}\n\nfunc TestZ(t *testing.T) {\n\tt.Setenv(\"TYPESAFE_API_KEY\", \"\")\n}\n"
+	if got := keySetWithoutChoice(bad); !slices.Equal(got, []string{"TestX"}) {
+		t.Fatalf("the check must name the function that sets a key alone: %v", got)
+	}
+	files, err := filepath.Glob("*_test.go")
+	if err != nil || len(files) < 100 {
+		t.Fatalf("the test files must be read: %d, %v", len(files), err)
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, fn := range keySetWithoutChoice(string(b)) {
+			t.Errorf("%s: %s sets an API key and leaves SHIKII_MODEL as TestMain set it (local): set SHIKII_MODEL in the test too", f, fn)
+		}
+	}
+}
+
+// The page a hook started waits for the local model only where it was chosen: with nothing named the wait is not entered, so the page
+// is not closed when the wait runs out.
+func TestThePageWaitsForTheLocalModelOnlyWhereItWasChosen(t *testing.T) {
+	t.Setenv("TYPESAFE_API_KEY", "")
+	t.Setenv("DECISIONS_API_KEY", "")
+	var waited []string
+	wait := func(_ context.Context, url string, _ time.Duration, _ func(string, ...any)) error {
+		waited = append(waited, url)
+		return nil
+	}
+	t.Setenv("SHIKII_MODEL", "")
+	if err := waitForPageModel(modelStore(t, ""), "http://127.0.0.1:1", wait); err != nil || len(waited) != 0 {
+		t.Fatalf("nothing is named, and the page waited for the local model: %v, %v", waited, err)
+	}
+	if err := waitForPageModel(modelStore(t, "local"), "http://127.0.0.1:1", wait); err != nil || !slices.Equal(waited, []string{"http://127.0.0.1:1"}) {
+		t.Fatalf("the project chose local: the page waits for it: %v, %v", waited, err)
+	}
+}
+
+// A work record that brings a new note on a machine that named no model does not fail: the candidates come from the search, and each
+// says that nobody judged it.
+func TestAWorkRecordNoteWithoutANamedModelGetsSearchCandidates(t *testing.T) {
+	f := newPatchPlaceFixture(t)
+	t.Setenv("TYPESAFE_API_KEY", "")
+	t.Setenv("DECISIONS_API_KEY", "")
+	t.Setenv("SHIKII_MODEL", "")
+	prepared, err := workCall(t, f.book, "prepare", map[string]any{"query": "changelog", "request": "Check the changelog headings"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := workCall(t, f.book, "record", map[string]any{"receipt": prepared["receipt"],
+		"observations": []any{map[string]any{"kind": "test", "title": "Heading check", "content": "The headings of the changelog were checked."}},
+		"notes":        []any{map[string]any{"target": "new", "title": "Changelog headings again", "lesson": "Write the changelog headings in both languages.", "applies_to": "when writing changelog headings", "kind": "rule", "scene": "when testing", "body": "Checked.", "sources": []string{"new1"}}},
+		"result":       map[string]any{"changed": "Checked the headings."}})
+	if err != nil {
+		t.Fatalf("a new note without a named model: %v", err)
+	}
+	b, _ := json.Marshal(saved)
+	if !strings.Contains(string(b), `"judged":false`) || strings.Contains(string(b), `"same_topic"`) {
+		t.Fatalf("the candidates of the note say that nobody judged them: %s", b)
 	}
 }

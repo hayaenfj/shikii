@@ -54,6 +54,6 @@
 <text x="64" y="967" font-size="22" font-weight="700" fill="#d2e1f5">Shared entry point: ~/.shikii/agent</text>
 <text x="64" y="1002" font-size="18" font-weight="400" fill="#b3c3d9">Templates, tools and project index. Conversations, truths and calibration belong to each</text>
 <text x="64" y="1029.0" font-size="18" font-weight="400" fill="#b3c3d9">project.</text>
-<text x="40" y="1094" font-size="18" font-weight="400" fill="#b3c3d9">The active agent organizes conversations. Jev (or a local model without a key) answers the</text>
-<text x="40" y="1121.0" font-size="18" font-weight="400" fill="#b3c3d9">built-in questions.</text>
+<text x="40" y="1094" font-size="18" font-weight="400" fill="#b3c3d9">The active agent organizes conversations. The decision model you name (Jev or a local model)</text>
+<text x="40" y="1121.0" font-size="18" font-weight="400" fill="#b3c3d9">answers the built-in questions; with none, they are not asked.</text>
 </svg>
