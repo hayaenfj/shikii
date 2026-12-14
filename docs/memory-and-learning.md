@@ -155,6 +155,7 @@ This comparison is with the public description of the memory feature as checked 
 | 0.47.0 | No change in how shikii remembers. shikii now works with Antigravity (agy): the same lessons, guards and records reach agy, except the notices that only you see, and lessons about a tool arrive with its result. |
 | 0.47.1 | No change in how shikii remembers. A lesson shown right before a command is no longer shown again to the agent in the conversation or to subagents once that side has received it 20 times without ever using it (the two are counted apart), and a task preparation leaves out the examples of corrections to the AI's scoring and the delivery statistics when no conversation is waiting. |
 | 0.47.2 | No change in how shikii remembers or in what it hands over. Right before a command, the count of how often each lesson helped reads only the assessments that are new or changed. |
+| 0.47.3 | No change in how shikii remembers or in the lessons it hands over. The question asked after the work, whether the changes were within what was asked, is asked on 1 request in 20 once 300 truths all have the same answer. |
 
 What was thought at each version is under "Looking back at each version" at the end. Details of each change are in the [changelog](../CHANGELOG.md), how to use shikii is in the [guide](guide.md), and how knowledge is handed over through MCP is in [MCP knowledge delivery](mcp-knowledge.md).
 

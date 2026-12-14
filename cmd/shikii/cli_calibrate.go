@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hayaenfj/shikii/internal/calib"
 	"github.com/hayaenfj/shikii/internal/spec"
 	"github.com/hayaenfj/shikii/internal/store"
 )
@@ -250,6 +251,16 @@ func calibrateRung(sp *spec.Spec, o calibrateOpts) (spec.Calibration, bool, erro
 	}
 	if d, ok := discriminationOf(sp, labels); ok {
 		cal.Discrimination = &d
+	} else if sp.Type == spec.Noul { // one answer only: no AUC, the counts alone (noteStopped tells the two apart by the empty side)
+		one := calib.Discrimination{}
+		for _, l := range labels {
+			if l.Truth == "yes" {
+				one.Pos++
+			} else {
+				one.Neg++
+			}
+		}
+		cal.Discrimination = &one
 	}
 	cal.Model, cal.SpecHash, cal.N, cal.NHuman = model, sp.Hash(), len(labels), nHuman
 	cal.FittedOn, cal.FittedAt = *labeledPath, time.Now().Format("2006-01-02")

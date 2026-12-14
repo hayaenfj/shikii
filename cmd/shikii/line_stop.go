@@ -7,6 +7,9 @@ package main
 // rate) so a new model is noticed and truths still come in, and status and the page say why. A stop applies only while the question
 // has no line at all (for any model, on either rung): a line is never silenced by a stop. Each wording has its own stop, so trying
 // another wording leaves the current one's alone; a line drawn later removes it.
+//
+// One question, changes-in-scope, is also stopped when its truths are many and all have the same answer (0.47.3): no line can be
+// drawn from one answer, and the other answer is too rare for asking on every request to bring one (see oneAnswerStopN).
 
 import (
 	"encoding/json"
@@ -22,21 +25,39 @@ import (
 )
 
 // Fixed rules (no options).
+//
+// stoppedEvery: what the remaining asks are for is to notice a new model (the first answer from another model removes the stop) and
+// to let truths still come in. On the project where shikii is developed, changes-in-scope was asked about 15 times a day in December
+// 2026: at 1 in 20 a new model is noticed after 14 requests at the median (within a day) and after 58 requests in 95% of cases (within
+// four days), and 95% of the asks are gone. 1 in 10 would keep twice the asks to halve a delay already short; 1 in 50 would save 3
+// more points and stretch the 95% delay to about ten days. It is also the rate at which a person is shown what the AI decided alone.
+//
+// oneAnswerStopN: the "rule of three". When none of n truths has the other answer, the 95% upper bound of its rate is 3/n: at 300 the
+// other answer comes less than once in 100 requests, so the truths a line needs (min_n counts both answers) would take thousands of
+// requests whether the question is asked every time or not.
 const (
-	stopBelowAUC = 0.7 // the upper end of the AUC's 95% interval below this stops the question
-	stoppedEvery = 20  // a stopped question is still asked on 1 request in this many
+	stopBelowAUC   = 0.7 // the upper end of the AUC's 95% interval below this stops the question
+	stoppedEvery   = 20  // a stopped question is still asked on 1 request in this many
+	oneAnswerStopN = 300 // this many truths with one answer only stop a question of oneAnswerStops
 )
 
-// stoppedLine is the record of a stop: the wording and model it was measured on, and how well that pair told the answers apart.
+// oneAnswerStops are the questions stopped for having one answer only (0.47.3). Only changes-in-scope: a person decided it for that
+// question, whose truths come from results and which no person is asked. The other questions keep being asked on every request while
+// they wait for the other answer (needs-plan hands its answer to the agent as context).
+var oneAnswerStops = map[string]bool{"changes-in-scope": true}
+
+// stoppedLine is the record of a stop: the wording and model it was measured on, and how well that pair told the answers apart
+// (or, with OneAnswer, how many truths there were, all with the same answer: no AUC).
 type stoppedLine struct {
-	Model    string    `json:"model"`
-	SpecHash string    `json:"spec_hash"`
-	AUC      float64   `json:"auc"`
-	Low      float64   `json:"low"`
-	High     float64   `json:"high"`
-	Pos      int       `json:"pos"` // truths on the "yes" side (for a choice: decisions whose top answer was right)
-	Neg      int       `json:"neg"`
-	At       time.Time `json:"at"`
+	Model     string    `json:"model"`
+	SpecHash  string    `json:"spec_hash"`
+	AUC       float64   `json:"auc"`
+	Low       float64   `json:"low"`
+	High      float64   `json:"high"`
+	Pos       int       `json:"pos"` // truths on the "yes" side (for a choice: decisions whose top answer was right)
+	Neg       int       `json:"neg"`
+	At        time.Time `json:"at"`
+	OneAnswer bool      `json:"one_answer,omitempty"`
 }
 
 func stoppedPath(storeDir, specID, hash string) string {
@@ -59,14 +80,28 @@ func hasLine(sp *spec.Spec) bool {
 }
 
 // noteStopped keeps the stop when a refused calibration of a hook question without any line had enough truths and the probabilities
-// did not tell the answers apart acceptably, whatever else refused it (the precision at act included). Too few truths, or one side
-// only (no AUC), is not a stop.
+// did not tell the answers apart acceptably, whatever else refused it (the precision at act included). Too few truths is not a
+// stop. One side only (no AUC) is a stop for the questions of oneAnswerStops alone, from oneAnswerStopN truths; that stop goes as soon
+// as a calibration sees the other answer.
 func noteStopped(storeDir string, sp *spec.Spec, cal spec.Calibration) error {
 	d := cal.Discrimination
-	if storeDir == "" || !stoppable(sp.ID) || hasLine(sp) || d == nil || cal.NHuman < sp.Eval.MinN || d.High >= stopBelowAUC {
+	if storeDir == "" || !stoppable(sp.ID) || hasLine(sp) || d == nil || cal.NHuman < sp.Eval.MinN {
 		return nil
 	}
-	b, err := json.Marshal(stoppedLine{Model: cal.Model, SpecHash: cal.SpecHash, AUC: d.AUC, Low: d.Low, High: d.High, Pos: d.Pos, Neg: d.Neg, At: time.Now().UTC()})
+	line := stoppedLine{Model: cal.Model, SpecHash: cal.SpecHash, AUC: d.AUC, Low: d.Low, High: d.High, Pos: d.Pos, Neg: d.Neg, At: time.Now().UTC()}
+	switch {
+	case d.Pos == 0 || d.Neg == 0:
+		if !oneAnswerStops[sp.ID] || cal.NHuman < oneAnswerStopN {
+			return nil
+		}
+		line.OneAnswer = true
+	case d.High >= stopBelowAUC:
+		if s, ok := readStopped(storeDir, sp); ok && s.OneAnswer {
+			clearStopped(storeDir, sp.ID, cal.SpecHash) // both answers now: the question is asked on every request again
+		}
+		return nil
+	}
+	b, err := json.Marshal(line)
 	if err != nil {
 		return err
 	}
@@ -131,5 +166,8 @@ func resumeOnNewModel(agent, specID, model string) {
 
 // stopNote is the status line for a stopped question.
 func (s stoppedLine) stopNote() string {
+	if s.OneAnswer {
+		return fmt.Sprintf("  stopped: all %d truths have the same answer, so no line can be drawn; asked on 1 request in %d, where the other answer or a new model is noticed.", s.Pos+s.Neg, stoppedEvery)
+	}
 	return fmt.Sprintf("  stopped: the probabilities do not tell the answers apart (AUC %.2f, 95%% %.2f-%.2f, on %d yes or right / %d no or wrong); asked on 1 request in %d, where a new model is noticed. Change the wording or the model to try again", s.AUC, s.Low, s.High, s.Pos, s.Neg, stoppedEvery)
 }

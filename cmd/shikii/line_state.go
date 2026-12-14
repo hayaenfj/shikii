@@ -189,6 +189,13 @@ func lineSummaryFor(agent string, internal bool) string {
 				fmt.Sprintf("shikii: %q has %d truths but only one answer so far (%s), so no line can be drawn yet. %s", enName, s.N, enCounts(sp, s.Truths), en),
 				fmt.Sprintf("shikii: 問い「%s」の正解が%d件たまりました。ただし、答えが片方だけ(%s)なので、AIがひとりで決めてよい境目はまだ決められません。%s", name, s.N, jaCounts(sp, s.Truths), ja), loc))
 		case lineStopped:
+			if s.Stop.OneAnswer {
+				n := s.Stop.Pos + s.Stop.Neg
+				lines = append(lines, bi(
+					fmt.Sprintf("shikii: %q is stopped: all %d truths have the same answer, so no line can be drawn, and the other answer is too rare for asking every time to bring one. The AI is asked it on 1 request in %d only. Nothing for you to do; it is asked every time again when the other answer arrives, or when another model answers that one request.", enName, n, stoppedEvery),
+					fmt.Sprintf("shikii: 問い「%s」を止めました。正解%d件の答えが全部同じで、AIがひとりで決めてよい境目を決められないためです。もう片方の答えはごくまれなので、毎回聞いても境目は決まりません。これからは、依頼%d回に1回だけAIに聞きます。あなたがすることはありません。もう片方の答えが付いた時か、その1回に別のモデルが答えた時に、また毎回聞きます。", name, n, stoppedEvery), loc))
+				break
+			}
 			lines = append(lines, bi(
 				fmt.Sprintf("shikii: %q could not tell the answers apart well enough with this wording and model (checked on %d truths), so it is stopped: the AI is asked it on 1 request in %d only. Nothing for you to do; a new wording, or another model answering one of those requests, tries it again.", enName, s.N, stoppedEvery),
 				fmt.Sprintf("shikii: 問い「%s」を止めました。今の聞き方とモデルでは、答えを十分に見分けられなかったためです(正解%d件で確かめました)。これからは、依頼%d回に1回だけAIに聞きます。あなたがすることはありません。聞き方が変わった時か、その1回に別のモデルが答えた時に、もう一度試します。", name, s.N, stoppedEvery), loc))

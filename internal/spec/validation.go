@@ -128,7 +128,7 @@ type Calibration struct {
 	ECE                float64 `yaml:"ece"`
 	FittedAt           string  `yaml:"fitted_at"`
 	// Discrimination is how well the probabilities ranked the truths in this calibration (calibrate fills it for its report and for
-	// stopping a question that cannot be answered; it is not written to the spec, 0.10)
+	// stopping a question that cannot be answered; it is not written to the spec, 0.10). With one answer only it holds the counts alone
 	Discrimination *calib.Discrimination `yaml:"-"`
 }
 

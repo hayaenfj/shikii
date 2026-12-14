@@ -20,7 +20,7 @@
 12 cmd/shikii/hook_variants_test.go
 4 cmd/shikii/legacy/needs-plan-0.34.0.yaml
 4 cmd/shikii/legacy/needs-plan-0.34.1-dev.yaml
-15 cmd/shikii/line_state.go
+16 cmd/shikii/line_state.go
 13 cmd/shikii/line_state_test.go
 1 cmd/shikii/memory.go
 26 cmd/shikii/memory_test.go

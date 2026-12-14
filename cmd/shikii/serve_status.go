@@ -76,8 +76,11 @@ func (s *server) handleStatus(w http.ResponseWriter, r *http.Request) {
 			default:
 				// Do not say "complete" from counts alone (0.8.3): separate having answers on only one side, tried and could not separate, and partway through automatic drawing
 				tried := sp.LiveHash(hash) && triedWithoutLine(s.st.Dir, sp, model)
-				if _, ok := readStopped(s.st.Dir, sp); ok && hash == sp.Hash() { // the wording's stop, on every model's key
+				if stop, ok := readStopped(s.st.Dir, sp); ok && hash == sp.Hash() { // the wording's stop, on every model's key
 					state = "stopped" // the stop rule asks it on 1 request in 20 only (0.10)
+					if stop.OneAnswer {
+						state = "stopped_one_answer" // stopped for another reason, said in other words on the page
+					}
 					break
 				}
 				switch counts.state(rs, sp.Eval.MinN, model, hash, tried).Kind {
