@@ -316,4 +316,16 @@ func TestStatusDoctorAndInstallSayThatNoModelIsNamed(t *testing.T) {
 	if strings.Contains(out, "MISSING local model") || !strings.Contains(out, "not needed: no decision model is named") {
 		t.Fatalf("doctor does not call the local model missing: %s", out)
 	}
+	// the tools of the local model are not something missing either, on a machine that has neither
+	lookPath = func(string) (string, error) { return "", os.ErrNotExist }
+	t.Setenv("PATH", t.TempDir())
+	out = capture(t, func() error { return cmdDoctor([]string{"--store", root, "--local", "http://127.0.0.1:1"}) })
+	if strings.Contains(out, "MISSING llama-server") || strings.Contains(out, "MISSING shikii-readout") {
+		t.Fatalf("no model is named, and doctor calls the local model's tools missing: %s", out)
+	}
+	t.Setenv("SHIKII_MODEL", "local")
+	out = capture(t, func() error { return cmdDoctor([]string{"--store", root, "--local", "http://127.0.0.1:1"}) })
+	if !strings.Contains(out, "MISSING llama-server") {
+		t.Fatalf("where the local model was chosen, a missing llama-server is still reported: %s", out)
+	}
 }

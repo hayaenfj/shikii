@@ -32,17 +32,22 @@ func cmdDoctor(args []string) error {
 	if err := resolveStoreFlag(fs); err != nil {
 		return err
 	}
-	ok := func(b bool) string {
-		if b {
-			return "ok  "
+	// 1. tools (the local model's tools are not something missing where no decision model is named)
+	named := asksModel(*storeDir)
+	tool := func(name, found, fix string) {
+		switch {
+		case found != "":
+			fmt.Fprintf(stdout, "ok   %s: %s\n", name, found)
+		case !named:
+			fmt.Fprintf(stdout, "ok   %s: not installed (not needed: no decision model is named)\n", name)
+		default:
+			fmt.Fprintf(stdout, "MISSING %s: %s\n", name, fix)
 		}
-		return "MISSING"
 	}
-	// 1. tools
 	llama, _ := exec.LookPath("llama-server")
-	fmt.Fprintf(stdout, "%s llama-server: %s\n", ok(llama != ""), orElse(llama, "not in PATH → brew install llama.cpp"))
-	readout, err := findReadout()
-	fmt.Fprintf(stdout, "%s shikii-readout: %s\n", ok(err == nil), orElse(readout, "not found → install again with the one line in the README (it puts it in ~/.local/bin; make install from a source checkout)"))
+	tool("llama-server", llama, "not in PATH → brew install llama.cpp")
+	readout, _ := findReadout()
+	tool("shikii-readout", readout, "not found → install again with the one line in the README (it puts it in ~/.local/bin; make install from a source checkout)")
 	if home, err := os.UserHomeDir(); err == nil {
 		for _, line := range registeredBinaryLines(home, mcpCommand()) {
 			fmt.Fprintln(stdout, line)
@@ -52,7 +57,6 @@ func cmdDoctor(args []string) error {
 		}
 	}
 	// 2. the local model (with a key Jev is used, so a missing one is not treated as lacking)
-	named := asksModel(*storeDir)
 	if usesHosted(*storeDir) {
 		fmt.Fprintf(stdout, "ok   model: TypeSafe Jev (TYPESAFE_API_KEY is set, so the local model is not started. To use it, set SHIKII_MODEL=local)\n")
 	} else if !named {
