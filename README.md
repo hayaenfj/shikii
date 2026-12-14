@@ -11,10 +11,10 @@ What grows is the project, not the model, so its knowledge remains when you chan
 **It remembers what you said, never needs telling twice, and earns room to act alone.**
 
 [![Go](https://img.shields.io/badge/Go-1.27-00ADD8?style=flat-square)](go.mod)
-[![Tests](https://img.shields.io/badge/tests-3514%20go%20tests%20%2B%20CI-00ADD8?style=flat-square)](.github/workflows/test.yml)
+[![Tests](https://img.shields.io/badge/tests-3521%20go%20tests%20%2B%20CI-00ADD8?style=flat-square)](.github/workflows/test.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue?style=flat-square)](LICENSE)
 [![Status](https://img.shields.io/badge/status-prototype-orange?style=flat-square)](docs/decision-ops-framework.md)
-[![Version](https://img.shields.io/badge/version-0.47.3-00ADD8?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.48.0-00ADD8?style=flat-square)](CHANGELOG.md)
 
 **Recent versions**
 
@@ -86,7 +86,7 @@ Everything else is the machine's job.
 | Use case | What you need |
 |---|---|
 | Learn from ordinary conversations and turn corrections into guards | Claude Code, Codex, Antigravity (agy) or OpenCode 2.x, shikii, and `shikii --init` in the projects you choose. Lessons reach subagents too |
-| Answer the built-in questions | Recommended: TypeSafe Jev with `TYPESAFE_API_KEY` in the environment, nothing to download. Without an API key: llama.cpp (`llama-server`) and Ternary-Bonsai-27B through `shikii up`, about 7.6 GB to download and 10 GB of memory while running |
+| Answer the built-in questions (optional) | A decision model. shikii works without one: it then asks none of these questions. To have them answered, use TypeSafe Jev with `TYPESAFE_API_KEY` in the environment (nothing to download), or a local model with `SHIKII_MODEL=local`: llama.cpp (`llama-server`) and Ternary-Bonsai-27B through `shikii up`, about 7.6 GB to download and 10 GB of memory while running |
 | Use another model for business decisions | Any System One endpoint from the table below |
 | Install | macOS or Linux (amd64 or arm64), sh, curl, tar, awk, and shasum or sha256sum (both systems have them). Go is not needed |
 | Install from source | Go 1.27 or newer, Git and sh. The page is bundled; Node.js is not needed |
@@ -95,19 +95,21 @@ Everything else is the machine's job.
 
 | Endpoint | What it needs |
 |---|---|
-| Jev (TypeSafe AI) | Recommended. `TYPESAFE_API_KEY`. The built-in questions and every business decision whose `send_to` allows `hosted` go here when the API key is set. [Official API](https://docs.typesafe.ai/introduction/quickstart) |
-| llama.cpp | Without an API key. Any chat GGUF through the included `shikii-readout` (the local standard is Ternary-Bonsai-27B; `shikii up` sets both up). Trained decision models such as OpenJev are passed through. Kev-4B is not supported. [Examples](integrations/readout.md) |
+| Jev (TypeSafe AI) | Recommended when you use a decision model. `TYPESAFE_API_KEY`. The built-in questions and every business decision whose `send_to` allows `hosted` go here when the API key is set. [Official API](https://docs.typesafe.ai/introduction/quickstart) |
+| llama.cpp | A local model, chosen with `SHIKII_MODEL=local` or per project. Any chat GGUF through the included `shikii-readout` (the local standard is Ternary-Bonsai-27B; `shikii up` sets both up). Trained decision models such as OpenJev are passed through. Kev-4B is not supported. [Examples](integrations/readout.md) |
 | Ollama / LM Studio | Their `/v1/systemone` endpoints with a decision model, for business decisions. Not tested in this release |
 
 ## Get started
 
-### 1. Put a TypeSafe API key in the environment (recommended)
+### 1. Choose a decision model (optional)
 
-Get an API key from [TypeSafe AI](https://docs.typesafe.ai/introduction/quickstart) and put it in the environment of your shell and your agent (`export TYPESAFE_API_KEY=…`). Nothing is downloaded and an ordinary PC is enough. With the API key, the hooks and the built-in questions go to Jev and no local model is started (`shikii up` does not start one either). The request text, the agent's reply and wiki lessons are sent to TypeSafe for the built-in questions; they also stay in the local records.
+shikii works without a decision model. With no API key and no local model chosen, the hooks ask no model and nothing is downloaded: the wiki, the lessons handed to the agent, the work records and the guards work as they are. The built-in questions are asked only when you name a model in one of the two ways below. If you do not need them, go on to step 2.
+
+**TypeSafe's Jev (recommended when you use a model).** Get an API key from [TypeSafe AI](https://docs.typesafe.ai/introduction/quickstart) and put it in the environment of your shell and your agent (`export TYPESAFE_API_KEY=…`). Nothing is downloaded and an ordinary PC is enough. With the API key, the hooks and the built-in questions go to Jev and no local model is started (`shikii up` does not start one either). The request text, the agent's reply and wiki lessons are sent to TypeSafe for the built-in questions; they also stay in the local records.
 
 Each project can also choose which model it uses, on its page (Settings in the menu) or with `shikii init --model local` / `shikii init --model hosted`. A project set to `local` keeps its requests, replies and file excerpts on this machine even with an API key. The choice is kept in `.shikii/project.json` and comes before the `SHIKII_MODEL` environment variable (`local` or `hosted`) and the API key; running `shikii init` again without `--model` keeps it.
 
-**Without an API key: llama.cpp.** shikii runs a local model. It is a 27B model that needs about 10 GB of memory while running, which can be heavy for an ordinary PC. On macOS with Homebrew:
+**A local model: llama.cpp.** Set `SHIKII_MODEL=local` in the environment of your shell and your agent, or choose the local model for a project as above. shikii then runs a local model and the hooks ask it. It is a 27B model that needs about 10 GB of memory while running, which can be heavy for an ordinary PC. On macOS with Homebrew:
 
 ```sh
 brew install llama.cpp
@@ -134,7 +136,7 @@ export PATH="$HOME/.local/bin:$PATH"
 shikii hook install --yes
 ```
 
-Keep `~/.local/bin` on PATH in your shell settings, then initialize the projects you choose in step 3. To install a specific release, replace `@latest` in both commands with a tag such as `@v0.47.3`.
+Keep `~/.local/bin` on PATH in your shell settings, then initialize the projects you choose in step 3. To install a specific release, replace `@latest` in both commands with a tag such as `@v0.48.0`.
 
 If the hooks stop working after you upgrade Go or move the binary, run the installer command above again: the binary itself is often what is gone (with a Go version manager such as mise, a Go upgrade removes the per-version folder `go install` put it in). When `shikii` still runs, `shikii doctor` checks whether the hooks or the Codex registration point to a shikii that cannot run, and says how to fix it.
 
@@ -244,14 +246,14 @@ This removes what shikii put into your agents: its hooks in `~/.claude/settings.
 With the hooks installed, shikii treats one request from a person, together with the agent's work and reply to it, as one turn, and acts at these moments.
 
 1. **At the start of a session.** It hands the agent the rules for every request and where the work stands. When 24 hours have passed and at least 5 requests have ended since the last review, it asks for the memory nap (`shikii nap`).
-2. **Before the request.** It keeps the request, and hands the agent the request, the conversation so far, the relevant lessons, what earlier work left, and the pages waiting for review. A message that only continues the previous request ("ok", "continue") is attached to it. The decision model is asked whether to agree on an approach before starting.
+2. **Before the request.** It keeps the request, and hands the agent the request, the conversation so far, the relevant lessons, what earlier work left, and the pages waiting for review. A message that only continues the previous request ("ok", "continue") is attached to it. When a decision model is set, it is asked whether to agree on an approach before starting.
 3. **During the work.** In Claude Code and Codex, right before the agent changes a file or runs a command, the lessons that name it are handed over, and an enabled guard on commands refuses the command there. A subagent receives the rules for every request when it starts, and searches the wiki for what its task needs. When the topic moves or it is unsure, the agent can search the wiki again or ask the decision model.
-4. **At the end.** shikii checks that the result is saved, the delivered lessons are reviewed, the pages are classified and the reply is in the right language, and applies the guards to the files changed, the lines added and the commits made in the turn. Anything missing comes back to the agent as a concrete operation. Once everything is in place, it asks the decision model whether the changes stayed in scope and whether the request was completed, and records the answers.
+4. **At the end.** shikii checks that the result is saved, the delivered lessons are reviewed, the pages are classified and the reply is in the right language, and applies the guards to the files changed, the lines added and the commits made in the turn. Anything missing comes back to the agent as a concrete operation. Once everything is in place, and when a decision model is set, it asks the model whether the changes stayed in scope and whether the request was completed, and records the answers.
 5. **At the next request.** The earlier answers get truths from what happened afterwards: a change undone before the next request, a request repeated, a lesson merged or replaced, a lesson the reflection found helpful or unused. Only the questions that results cannot settle wait for a person, and the page shows how many.
 
 ### What the decision model is asked
 
-The decision model writes no text; it returns only the probability of yes/no or of each choice. Jev from TypeSafe is recommended, and Ternary-Bonsai-27B runs locally when you cannot put an API key in place. shikii comes with these questions about the agent's own work.
+The decision model writes no text; it returns only the probability of yes/no or of each choice. It is optional: the questions below are asked only when an API key for TypeSafe's Jev is set or the local model (Ternary-Bonsai-27B) is chosen with `SHIKII_MODEL=local`. Without either, shikii asks none of them, and `shikii reflect place` returns the pages closest by search instead of judged candidates. shikii comes with these questions about the agent's own work.
 
 | Question | When it is asked |
 |---|---|

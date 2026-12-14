@@ -359,6 +359,8 @@ func runPlanning(root, scope, operation string, req planningRequest) (any, error
 		result.Reason = "The message continues the previous request and asks nothing new, so no needs-plan judgment is made for it."
 	} else if req.Agreed.Unknown && req.Open.Unknown {
 		result.Reason = "agreed and open are both unknown, so the decision was skipped. It does not count as the person's answer."
+	} else if !asksModel(root) {
+		result.Reason = "No decision model is named, so the organizing was saved and no needs-plan judgment is made. It does not count as the person's answer."
 	} else {
 		ctx, cancel := context.WithTimeout(context.Background(), hookDecideTimeout)
 		defer cancel()

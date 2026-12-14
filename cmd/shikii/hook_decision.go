@@ -12,18 +12,27 @@ import (
 	"github.com/hayaenfj/shikii/internal/systemone"
 )
 
-// hookEndpoints are where the hook sends. The standard is TypeSafe's Jev (when there is a key), then the local model. The first one that can send, in the spec's send_to order, is used.
-// Even with a key, a project that chose local (or SHIKII_MODEL=local) means local only (modelChoiceFor). store is the project's store.
+// hookEndpoints are where the hook sends: only to a decision model somebody named. A key names TypeSafe's Jev, and the choice "local"
+// (the project's, else SHIKII_MODEL: modelChoiceFor) names the local model. With neither the hooks ask nothing, not even a local model
+// that happens to be running (decided 2026-12-14: most of the built-in questions changed no result, so a model is no longer a
+// requirement). With a key and no choice the local model stays the second endpoint, as before. The first one that can send, in the
+// spec's send_to order, is used. store is the project's store.
 func hookEndpoints(store string) []decide.Endpoint {
 	var eps []decide.Endpoint
 	choice := modelChoiceFor(store)
-	if key := hostedKey(); key != "" && choice != "local" {
+	key := hostedKey()
+	if key != "" && choice != "local" {
 		eps = append(eps, decide.Endpoint{Kind: "hosted", Client: systemone.New(hookHostedURL, key, "jev-latest")})
 	}
-	if choice != "hosted" {
+	if choice == "local" || (key != "" && choice != "hosted") {
 		eps = append(eps, decide.Endpoint{Kind: "local", Client: systemone.New(hookLocalURL, "", "jev-latest")})
 	}
 	return eps
+}
+
+// asksModel reports whether the hooks of the project of store ask a decision model at all: a key is set, or local was chosen.
+func asksModel(store string) bool {
+	return len(hookEndpoints(store)) > 0
 }
 
 // usesHosted reports whether the decisions of the project of store use Jev (a key is set and neither the project nor SHIKII_MODEL
@@ -41,6 +50,9 @@ func hookDecide(agent, specID string, inputs map[string]string, project string, 
 func hookDecideWithCommit(agent, specID string, inputs map[string]string, project string, commit workCommitter, originals ...map[string]string) (*decide.Decision, hookOut, error) {
 	if commit == nil {
 		commit = func(action func() error) error { return action() }
+	}
+	if !asksModel(agent) {
+		return nil, hookOut{}, nil // no decision model was named: nothing is asked, recorded or logged
 	}
 	sp, err := spec.Load(hookSpecPath(agent, specID))
 	if err != nil {

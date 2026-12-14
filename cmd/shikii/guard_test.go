@@ -323,6 +323,7 @@ func TestStatusCountsSpotChecksRitualsAndModel(t *testing.T) {
 	model := fakeAgentModel(t, func(string) float64 { return .1 })
 	hookEnv(t, model)
 	t.Setenv("TYPESAFE_API_KEY", "test-key")
+	t.Setenv("SHIKII_MODEL", "") // the key alone names Jev
 	repo := gitRepo(t)
 	initAt(t, repo)
 	root := filepath.Join(repo, ".shikii")

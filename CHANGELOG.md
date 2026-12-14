@@ -2,6 +2,27 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
+## 0.48.0 — shikii works without a decision model
+
+Until now shikii asked a decision model about the agent's work on every request, and without an API key it started a local model of about 7.6 GB. A decision model is now optional. There is something to do only if you used the local model without an API key (see "Before you update").
+
+### Changes
+
+- Without a TypeSafe API key and without choosing the local model, shikii asks no decision model and downloads nothing. The wiki, the lessons handed to the agent, the work records and the guards work as before.
+- With a TypeSafe API key, nothing changes: the built-in questions go to Jev.
+- The local model (Ternary-Bonsai-27B) stays available. shikii asks it where you chose it: set `SHIKII_MODEL=local`, or choose the local model for a project on its page (Settings) or with `shikii init --model local`.
+- `shikii reflect place`, which finds the page a new lesson belongs to, returns the pages closest by search when no decision model is set. These pages are not judged, and the reply says so.
+- `shikii hook install`, `shikii doctor` and the page say when no decision model is set. A local model that is not running is no longer reported as missing in that case.
+
+### Before you update
+
+- If you used the local model without an API key, set `SHIKII_MODEL=local` in the environment of your shell and your agent, or choose the local model for the project. Without this, shikii stops asking the local model after the update, even when it is running.
+
+### Limits
+
+- Without a decision model, shikii records no answers to the built-in questions, so no new truths are collected for them.
+- The commands you run yourself (`shikii decide`, `shikii calibrate`, `shikii tune`) work as before, with `--local` or an API key.
+
 ## 0.47.3 — A question whose answer is always the same is asked less often
 
 After each request that changed files, shikii asks the decision model whether the changes were within what was asked. When the answer to this question is always the same, shikii now asks it less often. Apart from updating, there is nothing for you to do.

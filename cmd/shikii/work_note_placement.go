@@ -17,7 +17,7 @@ func placeNewWorkNote(book notebook.Book, w *workState, n workNote, d notebook.D
 		}
 		ambiguous := false
 		for _, p := range placed.Placements[0].Candidates {
-			ambiguous = ambiguous || !p.SameTopic.Calibrated || p.SameTopic.Band != "discard"
+			ambiguous = ambiguous || p.SameTopic == nil || !p.SameTopic.Calibrated || p.SameTopic.Band != "discard"
 		}
 		if ambiguous {
 			ref := w.PendingKeys[pendingKey]

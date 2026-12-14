@@ -190,6 +190,10 @@ func TestMain(m *testing.M) {
 	for _, k := range testUnsetVariables {
 		os.Unsetenv(k)
 	}
+	// The hooks ask a decision model only where one was named (0.48.0). The tests written before that ask a fake local model, so they
+	// run as a machine that chose the local model. A test of the machine that named none sets SHIKII_MODEL to "" itself
+	// (hook_no_model_test.go).
+	os.Setenv("SHIKII_MODEL", "local")
 	// On macOS the standard temporary folder (/var/folders/...) is a link to /private/var/folders/...: git and os.Getwd answer with the
 	// path with the link resolved, and a test that compared the path of its temporary folder with the one a command found failed
 	// (six tests, found by the audit of 0.46.7: the root of the project, the list of registered projects). The tests take the resolved

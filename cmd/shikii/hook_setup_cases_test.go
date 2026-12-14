@@ -588,6 +588,12 @@ func TestHookAutoTunesWhenTruthsPileUp(t *testing.T) {
 		t.Fatalf("one new truth is below hookTuneEvery: no second run")
 	}
 	answer(4)
+	// the tune is due, but on a machine that named no decision model nothing is scored
+	t.Setenv("SHIKII_MODEL", "")
+	if err := hookMaybeTune(agent, "needs-plan"); err != nil || logHas("auto-tune needs-plan") != 1 {
+		t.Fatalf("no decision model is named, and the wordings were scored: %v, %d runs", err, logHas("auto-tune needs-plan"))
+	}
+	t.Setenv("SHIKII_MODEL", "local")
 	runHook(t, "stop", map[string]any{"session_id": "t4", "cwd": cwd})
 	if logHas("auto-tune needs-plan") != 2 {
 		t.Fatalf("after %d more truths the tune must run again", hookTuneEvery)
@@ -816,7 +822,7 @@ func TestInitAndUpdateAddNoSection(t *testing.T) {
 	}
 	out := capture(t, func() error { return cmdHook([]string{"install", "--yes"}) })
 	// Shared writers must understand this version's learning metadata before it is saved.
-	if !strings.Contains(out, "reopen") || !strings.Contains(out, "0.47.3 or later") || !strings.Contains(out, "before saving learning") || !strings.Contains(out, "new work context") {
+	if !strings.Contains(out, "reopen") || !strings.Contains(out, "0.48.0 or later") || !strings.Contains(out, "before saving learning") || !strings.Contains(out, "new work context") {
 		t.Fatalf("the update must name the supported version and restart requirement before saving learning: %s", out)
 	}
 	if b, _ := os.ReadFile(filepath.Join(plain, "AGENTS.md")); string(b) != human {
@@ -1105,6 +1111,7 @@ func TestHookSendsToJevWhenKeyIsSet(t *testing.T) {
 	repo := gitRepo(t)
 	agent := hookEnv(t, nil, repo) // no local model (a closed port)
 	t.Setenv("TYPESAFE_API_KEY", "test-key")
+	t.Setenv("SHIKII_MODEL", "") // the key alone names Jev
 	old := hookHostedURL
 	hookHostedURL = jev.URL
 	t.Cleanup(func() { hookHostedURL = old })

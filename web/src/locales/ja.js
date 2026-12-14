@@ -6,7 +6,7 @@ export default {
   modelChoiceLabel: 'このプロジェクトで見立てを出すAI', modelChoiceDefault: '環境変数で指定された設定を優先', modelChoiceHosted: 'TypeSafeのJev', modelChoiceLocal: '手元のモデル',
   modelNoKey: 'TYPESAFE_API_KEYが設定されていないので、Jevには送れません。キーを設定するまで、AIの見立ては付きません。', modelLocalNote: 'APIキーがあっても、このプロジェクトの依頼・返答・ファイルの抜粋は、このマシンの外に出ません。手元のモデルが動いていない時は、次の依頼の時にshikiiが起動します。',
   modelSaved: 'このプロジェクトのAIを変えました。次の見立てから使います', modelFailed: m => 'AIを変えられませんでした: ' + m,
-  summaryModel: (name, endpoint) => '答えを出すAI(モデル): ' + (name || '不明') + (endpoint ? '（' + endpoint + '）' : ''),
+  summaryModel: (name, endpoint) => name === 'none' ? '答えを出すAI(モデル): 指定されていません。shikiiは、エージェントの作業についてモデルに聞きません。wiki、教訓、作業の記録、止める検査は、モデルが無くても動きます。' : '答えを出すAI(モデル): ' + (name || '不明') + (endpoint ? '（' + endpoint + '）' : ''),
   summarySpecWording: '新しい聞き方が、「答える」の画面で、あなたが確かめるのを待っています', summarySpecAuto: 'AIがひとりで決めています(確かめた正解が十分に集まったため)', summarySpecLearning: (n, min) => '学習中' + n + ' / ' + min + '件(正解が' + min + '件集まると、AIがひとりで決められるか試します)',
   summarySpecResults: n => '結果待ち' + n + '件', summarySpecMachine: n => 'AIだけが答える問いです(あなたは答えません)。結果待ちは' + n + '件です',
   readonlyNote: 'この記録の正解は、次の依頼や振り返りの結果から付きます。あなたが答える必要はありません。',

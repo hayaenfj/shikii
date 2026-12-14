@@ -156,6 +156,7 @@ This comparison is with the public description of the memory feature as checked 
 | 0.47.1 | No change in how shikii remembers. A lesson shown right before a command is no longer shown again to the agent in the conversation or to subagents once that side has received it 20 times without ever using it (the two are counted apart), and a task preparation leaves out the examples of corrections to the AI's scoring and the delivery statistics when no conversation is waiting. |
 | 0.47.2 | No change in how shikii remembers or in what it hands over. Right before a command, the count of how often each lesson helped reads only the assessments that are new or changed. |
 | 0.47.3 | No change in how shikii remembers or in the lessons it hands over. The question asked after the work, whether the changes were within what was asked, is asked on 1 request in 20 once 300 truths all have the same answer. |
+| 0.48.0 | A decision model is optional. With no API key and no local model chosen, shikii hands over the lessons without asking a model whether each one applies, and finds the page for a new lesson by search. |
 
 What was thought at each version is under "Looking back at each version" at the end. Details of each change are in the [changelog](../CHANGELOG.md), how to use shikii is in the [guide](guide.md), and how knowledge is handed over through MCP is in [MCP knowledge delivery](mcp-knowledge.md).
 
@@ -682,3 +683,13 @@ After a request that changed files, shikii asks the decision model whether the c
 1 in 20 was chosen from what the remaining questions are for: to notice another model and to let truths still come in. At about 15 questions a day in that project, another model is noticed within a day in half the cases and within four days in 95% of them, and 95% of the questions are gone. On the requests where the question is not asked, the agent does not score it and no truth is recorded for it. When a usable truth with the other answer arrives or another model answers, this stop ends, and the question is asked every time again until one of the two stops applies again (the answers cannot be told apart, or 300 truths with one answer are found again). No other question is stopped for having one answer.
 
 What these numbers do not show: the delay was computed from that project's pace in December 2026, not observed, and a project that changes files less often waits longer.
+
+### In 0.48.0, shikii works without a decision model
+
+0.48.0 makes the decision model optional. The hooks ask a model only where one is named: a TypeSafe API key names Jev, and `SHIKII_MODEL=local` (or the project's own choice) names the local model. With neither, no model is asked or started.
+
+The reason is what the built-in questions did in the project where shikii is developed. In December 2026, of the eight questions only one changed a result: the question that ranks the pages a new lesson may belong to. The question asked before a lesson is handed over had been asked about 4,000 times and had dropped no lesson, because its "no" was not right often enough for shikii to trust it. Two questions had truths with one answer only, two could not tell their answers apart and were already asked on 1 request in 20, one was still collecting truths, and one had no records.
+
+What changes for remembering when no model is named: a lesson that matches the request or the command is handed over without a model's check, and `shikii reflect place` returns the pages closest by search instead of judged candidates. The assessments of delivered lessons (helpful, unused) come from the agent's reflection, not from a model, so the delivery still learns from them.
+
+What these numbers do not show: they come from one project and one model, and a project with other lessons may have a question that works better there. A project that wants the questions keeps them by naming a model.

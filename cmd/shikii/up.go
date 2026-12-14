@@ -134,6 +134,15 @@ func upBlockedByHosted(store string) string {
 	return "TYPESAFE_API_KEY is set, so decisions go to TypeSafe's Jev and the local model (llama-server) is not started. To use the local model, set SHIKII_MODEL=local (or shikii init --model local in a project) and then run shikii up"
 }
 
+// upHooksNote says, after the local model is up, that the hooks of this project do not ask it: they ask the local model only where
+// local was chosen. Empty when they do.
+func upHooksNote(store string) string {
+	if modelChoiceFor(store) == "local" {
+		return ""
+	}
+	return "note: the hooks do not ask this model. They ask the local model only where it was chosen: set SHIKII_MODEL=local, or run shikii init --model local in a project."
+}
+
 // upBlocked is upBlockedByHosted for shikii up's --store: without it, the project of the current folder (outside a project, the
 // machine's setting alone), so shikii up run by hand in a project that chose local starts the model even with a key.
 func upBlocked(store string) string {
@@ -236,6 +245,9 @@ wait:
 		kind = "decision model, passed through by shikii-readout"
 	}
 	fmt.Fprintf(stdout, "\nready. model=%s (%s)\n  shikii decide <spec> --local %s -i …\n  shikii serve --local %s\nCtrl-C stops everything.\n", probe(front).model, kind, front, front)
+	if note := upHooksNote(*store); note != "" {
+		fmt.Fprintln(stdout, note)
+	}
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	select {

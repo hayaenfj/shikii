@@ -22,6 +22,9 @@ func hookMaybeCalibrate(agent, specID string) error {
 // hookMaybeCalibrateWith is hookMaybeCalibrate reading the spec's records and labels through truths, so the checks that run back to
 // back at Stop decode them once. Once a calibration is started the reads are forgotten: it may write new records and labels.
 func hookMaybeCalibrateWith(agent, specID string, truths *specTruths) error {
+	if !asksModel(agent) {
+		return nil // no decision model was named: the hooks ask nothing, so there is no line to draw and no model to replay on
+	}
 	path := hookSpecPath(agent, specID)
 	sp, err := spec.Load(path)
 	if err != nil {
@@ -169,6 +172,9 @@ func hookMaybeTune(agent, specID string) error {
 
 // hookMaybeTuneWith is hookMaybeTune reading the spec's records and labels through truths (see hookMaybeCalibrateWith).
 func hookMaybeTuneWith(agent, specID string, truths *specTruths) error {
+	if !asksModel(agent) {
+		return nil // no decision model was named: there is no model to score the wordings on
+	}
 	path := hookSpecPath(agent, specID)
 	sp, err := spec.Load(path)
 	if err != nil || len(sp.Variants) == 0 {

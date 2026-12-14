@@ -161,7 +161,7 @@ During work that touched production data, do not send to outside AI. If there is
 - **The market is one month old.** Make our own way of calling, and we'll be left behind by updates to llama.cpp and OpenRouter. Ride thinly on top of the common format
 - **Right answers are biased.** If right answers come only from "ask a person", the high-confidence region can't be checked. Weak right answers from undos and the passage of time help, but it is still biased. The distribution of right answers is attached to the result of drawing the line
 - **The weight of weak right answers.** "Not undone = right" is lenient. Count it lightly
-- **OpenJev cannot be used commercially.** The recommendation is TypeSafe's Jev, and the local default when no key can be set is Ternary-Bonsai-27B (Apache 2.0. Switched from Kev-4B in 0.7.0)
+- **OpenJev cannot be used commercially.** The recommendation is TypeSafe's Jev, and the local default (chosen with `SHIKII_MODEL=local`) is Ternary-Bonsai-27B (Apache 2.0. Switched from Kev-4B in 0.7.0)
 
 ## 9. What we haven't checked yet
 

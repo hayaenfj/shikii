@@ -8,7 +8,7 @@ export default {
   modelChoiceLabel: 'The AI this project\'s decisions use', modelChoiceDefault: 'Prefer the setting given in environment variables', modelChoiceHosted: 'TypeSafe\'s Jev', modelChoiceLocal: 'The local model',
   modelNoKey: 'TYPESAFE_API_KEY is not set, so nothing can go to Jev: decisions get no answer until the key is set.', modelLocalNote: 'This project\'s requests, replies and file excerpts stay on this machine even with an API key. If the local model is not running, shikii starts it at the next request.',
   modelSaved: 'Changed this project\'s AI (from the next decision on)', modelFailed: m => 'Could not change the AI: ' + m,
-  summaryModel: (name, endpoint) => 'The AI that answers (model): ' + (name || 'unknown') + (endpoint ? ' (' + endpoint + ')' : ''),
+  summaryModel: (name, endpoint) => name === 'none' ? 'The AI that answers (model): none is set. shikii asks no model about the agent\'s work; the wiki, the lessons, the work records and the guards work without one.' : 'The AI that answers (model): ' + (name || 'unknown') + (endpoint ? ' (' + endpoint + ')' : ''),
   summarySpecWording: 'a new wording waits for your check on "Answer"', summarySpecAuto: 'The AI decides on its own (enough truths were checked)', summarySpecLearning: (n, min) => 'learning ' + n + ' / ' + min + ' (with ' + min + ' truths the AI tries deciding on its own)',
   summarySpecResults: n => 'awaiting results ' + n, summarySpecMachine: n => 'answered by the AI only (you do not answer). Awaiting results ' + n,
   readonlyNote: 'This record\'s truth comes from results (the next request or reflection). Nothing for you to answer.',

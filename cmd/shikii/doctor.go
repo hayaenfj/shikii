@@ -52,8 +52,11 @@ func cmdDoctor(args []string) error {
 		}
 	}
 	// 2. the local model (with a key Jev is used, so a missing one is not treated as lacking)
+	named := asksModel(*storeDir)
 	if usesHosted(*storeDir) {
 		fmt.Fprintf(stdout, "ok   model: TypeSafe Jev (TYPESAFE_API_KEY is set, so the local model is not started. To use it, set SHIKII_MODEL=local)\n")
+	} else if !named {
+		fmt.Fprintf(stdout, "ok   decision model: none named, so the hooks ask no model (the wiki, the lessons, the work records and the guards work without one). To use one, set TYPESAFE_API_KEY (TypeSafe Jev) or SHIKII_MODEL=local\n")
 	}
 	if *local != "" {
 		pr := probe(*local)
@@ -61,6 +64,8 @@ func cmdDoctor(args []string) error {
 		switch {
 		case !pr.up && usesHosted(*storeDir):
 			fmt.Fprintf(stdout, "ok   local model at %s: not running (not needed while Jev is used)\n", shownLocal)
+		case !pr.up && !named:
+			fmt.Fprintf(stdout, "ok   local model at %s: not running (not needed: no decision model is named)\n", shownLocal)
 		case !pr.up:
 			fmt.Fprintf(stdout, "MISSING local model at %s: unreachable → shikii up   (starts %s behind shikii-readout; or shikii up --gguf <file> for any GGUF)\n", shownLocal, defaultModel)
 		case pr.decisionModel:

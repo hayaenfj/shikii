@@ -242,7 +242,7 @@ func hookInstall(args []string, install bool) error {
 			fmt.Fprintf(stdout, "   %s: put shikii's hooks under the key \"shikii\" (Antigravity agy: SessionStart, PreInvocation, Stop, PreToolUse running `%s hook agy <event>`; other keys stay), and register the shikii MCP server in %s if it is not there\n", tilde(agyHooksPath(home)), tilde(shikiiBinaryPath()), tilde(agyMCPPath(home)))
 		}
 		fmt.Fprintf(stdout, "   The hooks measure the agent's own thinking before a turn (will this request change files? should it agree on an approach first?) and after it (were the changes within what was asked? was the request completed?). Model-based advice waits for calibration; past exchanges from the same project can be quoted before similar requests without labeling them as truths. They never stop a tool, except that a guard the person enabled refuses a command right before it runs. Claude Code, Codex, Antigravity (agy) and OpenCode 2.x.\n")
-		fmt.Fprintf(stdout, "   Recommended model: TypeSafe Jev. With TYPESAFE_API_KEY in the environment the hooks send there and start no local model. Without a key, the local model (%s) is started in the background by the hooks when it is not running (install starts it now if llama-server is on PATH). The answer page is one per project: the first request's hook starts it on a free port, records it in ~/.shikii/agent/pages/, and opens it in the browser\n", hookLocalURL)
+		fmt.Fprintf(stdout, "   Decision model: none is needed. Without one the hooks ask no model and download nothing; the wiki, the lessons handed to the agent, the work records and the guards work as they are. To use one, put TYPESAFE_API_KEY in the environment (TypeSafe Jev; the hooks send there and start no local model), or set SHIKII_MODEL=local (the local model on %s, started in the background by the hooks when it is not running; install starts it now if llama-server is on PATH). The answer page is one per project: the first request's hook starts it on a free port, records it in ~/.shikii/agent/pages/, and opens it in the browser\n", hookLocalURL)
 		// shown before it is added: Codex will no longer ask before each call of shikii's MCP tools (codex_tools_allowed.go). The
 		// preview decides as the install below does: on the registration as fixCodexServer leaves it (a command that is gone is
 		// pointed at this binary first), on whether the file can be written (personFileWritable, as the write finds it: the mode
@@ -404,6 +404,8 @@ func hookInstall(args []string, install bool) error {
 	if install {
 		if usesHosted("") {
 			fmt.Fprintf(stdout, "model: TypeSafe Jev (%s; the key is in the environment). No local model is started. SHIKII_MODEL=local selects the local model instead\n", hookHostedURL)
+		} else if modelChoiceFor("") != "local" {
+			fmt.Fprintln(stdout, "decision model: none named, so the hooks ask no model and nothing is downloaded. To use one, put TYPESAFE_API_KEY in the environment (TypeSafe Jev) or set SHIKII_MODEL=local (the local model)")
 		} else if modelUp() {
 			fmt.Fprintf(stdout, "local model: already answering on %s\n", hookLocalURL)
 		} else if _, err := lookPath("llama-server"); err != nil {

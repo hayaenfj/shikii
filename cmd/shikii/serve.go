@@ -115,6 +115,9 @@ func cmdServe(args []string) error {
 	// A model that never comes up closes the listener with its error; whichever closes it, Serve ends the same way (re-audit C-6).
 	modelErr := make(chan error, 1)
 	go func() {
+		if !pageWaitsForLocalModel(o.storeDir) {
+			return
+		}
 		if err := waitForLocalModel(o.ef.local, usesHosted(o.storeDir), systemone.WaitReady); err != nil {
 			modelErr <- err
 			ln.Close()
@@ -181,3 +184,10 @@ var watchReply = func(check func()) (stop func()) {
 
 // replyNow is the clock a reply in flight sets its write deadline from; tests move it so a deadline is already past instead of waiting.
 var replyNow = time.Now
+
+// pageWaitsForLocalModel reports whether the page a hook started waits for the local model: only when local was chosen for its
+// project. The hook always passes --local, so the flag names nothing: with a key the decisions go to Jev, and with neither a key nor
+// the choice no model is asked, and a page that waited would close after the wait ran out.
+func pageWaitsForLocalModel(store string) bool {
+	return modelChoiceFor(store) == "local"
+}

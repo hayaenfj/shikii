@@ -67,7 +67,7 @@ shikii update
 
 ## プロジェクトごとの有効化
 
-インストールの後、使いたいプロジェクトで`shikii --init`を一度実行します(`shikii init`も同じです)。shikiiのhookが入っていない機械で最初のプロジェクトを初期化すると、hookもインストールします(`shikii hook install --yes`と同じです)。TypeSafeのAPIキーが無く、`llama-server`が入っている機械では、手元のモデルを裏で起動します。初回は、モデルを取ってきます。すでにプロジェクトがあってhookが無い機械では、そこではインストールせず、インストールするコマンドを表示します。エージェントに「このプロジェクトでshikiiを使いたい」と頼んでもかまいません。初期化では、既製の問い、wiki、止める検査と作業記録の保存先、MCP、作法、画面への入口をそろえ、最後に`.shikii/project.json`を書きます。既製の問いは、hookの4問、wikiの2問、配送の1問lesson-applies、道具の1問quote-supports(chitenが調査報告の引用について聞く問い)です。hookは、このファイルがあるフォルダとその下でだけ動きます。初期化していない場所には、保存先もGitの除外も作りません。サブフォルダからも、同じプロジェクトルートを使います。初期化し直しても、今ある設定、会話、正解はそのまま残ります。状態は`shikii doctor`で確かめられます。
+インストールの後、使いたいプロジェクトで`shikii --init`を一度実行します(`shikii init`も同じです)。shikiiのhookが入っていない機械で最初のプロジェクトを初期化すると、hookもインストールします(`shikii hook install --yes`と同じです)。手元のモデルを裏で起動するのは、`SHIKII_MODEL=local`で手元のモデルを選んでいて、`llama-server`が入っている機械だけです。初回は、モデルを取ってきます。APIキーが無く、手元のモデルも選んでいない時は、モデルを起動せず、モデルに聞きません。すでにプロジェクトがあってhookが無い機械では、そこではインストールせず、インストールするコマンドを表示します。エージェントに「このプロジェクトでshikiiを使いたい」と頼んでもかまいません。初期化では、既製の問い、wiki、止める検査と作業記録の保存先、MCP、作法、画面への入口をそろえ、最後に`.shikii/project.json`を書きます。既製の問いは、hookの4問、wikiの2問、配送の1問lesson-applies、道具の1問quote-supports(chitenが調査報告の引用について聞く問い)です。hookは、このファイルがあるフォルダとその下でだけ動きます。初期化していない場所には、保存先もGitの除外も作りません。サブフォルダからも、同じプロジェクトルートを使います。初期化し直しても、今ある設定、会話、正解はそのまま残ります。状態は`shikii doctor`で確かめられます。
 
 `.shikii/`の中身:
 
@@ -336,9 +336,9 @@ export TYPESAFE_API_KEY=...       # APIキーは環境変数だけから読む�
 shikii doctor                     # hosted に「key present」と出れば、hook・既製の問い・pii: false の判定は Jev へ
 ```
 
-推奨は、TypeSafeのJevです。APIキーがあれば、hookと既製の問いはJevへ送られ、手元のモデルは起動しません(`shikii up`を流しても受け付けず、手元のモデルは起動しません。ダウンロードするものもありません)。APIキーを置いたまま手元のモデルを使うなら、`SHIKII_MODEL=local`にします。Jevに固定するなら、`SHIKII_MODEL=hosted`にします(CLI・MCP・`serve`・hookのどれでも同じです)。プロジェクトごとに選ぶこともできます。選ぶには、画面(メニューの「設定」)を使うか、`shikii init --model local` / `shikii init --model hosted`を実行します。画面では、環境変数で指定された設定を優先するか、Jevか、手元のモデルかを選びます。選んだ設定は`.shikii/project.json`に残ります。そのプロジェクトの判定では、この設定が`SHIKII_MODEL`やAPIキーよりも優先されます。localを選んだプロジェクトでは、hook(と、そのプロジェクトのフォルダで動かす`shikii up`)が、手元のモデルを起動します。`pii: true`の判定は、APIキーがあっても手元のモデルにしか送りません。そのため、APIキーを置いたまま、手元のモデルで答えさせるには、`SHIKII_MODEL=local shikii up`で起動します。
+決定モデルは任意です。APIキーが無く、手元のモデルも選んでいない時、hookはモデルに何も聞かず、何もダウンロードしません。`shikii reflect place`は、検索で近い記事を返します。wiki、教訓、作業の記録、止める検査は、そのまま動きます。モデルを使う時の推奨は、TypeSafeのJevです。APIキーがあれば、hookと既製の問いはJevへ送られ、手元のモデルは起動しません(`shikii up`を流しても受け付けず、手元のモデルは起動しません。ダウンロードするものもありません)。APIキーを置いたまま手元のモデルを使うなら、`SHIKII_MODEL=local`にします。Jevに固定するなら、`SHIKII_MODEL=hosted`にします(CLI・MCP・`serve`・hookのどれでも同じです)。プロジェクトごとに選ぶこともできます。選ぶには、画面(メニューの「設定」)を使うか、`shikii init --model local` / `shikii init --model hosted`を実行します。画面では、環境変数で指定された設定を優先するか、Jevか、手元のモデルかを選びます。選んだ設定は`.shikii/project.json`に残ります。そのプロジェクトの判定では、この設定が`SHIKII_MODEL`やAPIキーよりも優先されます。localを選んだプロジェクトでは、hook(と、そのプロジェクトのフォルダで動かす`shikii up`)が、手元のモデルを起動します。`pii: true`の判定は、APIキーがあっても手元のモデルにしか送りません。そのため、APIキーを置いたまま、手元のモデルで答えさせるには、`SHIKII_MODEL=local shikii up`で起動します。
 
-### APIキーを置けない時の手元のモデル(llama.cpp)
+### 手元のモデル(llama.cpp)
 
 ```sh
 brew install llama.cpp            # Homebrewの公式formula
@@ -357,13 +357,13 @@ shikii up                         # llama-server を :8086 に、shikii-readout 
 | 接続先 | 条件 | URLの例 |
 |---|---|---|
 | Jev(推奨) | `TYPESAFE_API_KEY`と、外部への送信を許可するspec(`pii: false`) | 指定は不要(`--hosted https://api.typesafe.ai`が既定) |
-| llama.cpp | APIキーを置けない時に使う。通常のGGUF(手元の標準はTernary-Bonsai-27B)を、`shikii-readout`を通して使う。OpenJevなどの決定モデルは、そのまま通す | `--local http://127.0.0.1:8080`(`shikii up`が起動するreadoutのポート) |
+| llama.cpp | 手元のモデル。hookが聞くのは、`SHIKII_MODEL=local`(またはプロジェクトの設定)で選んだ時。通常のGGUF(手元の標準はTernary-Bonsai-27B)を、`shikii-readout`を通して使う。OpenJevなどの決定モデルは、そのまま通す | `--local http://127.0.0.1:8080`(`shikii up`が起動するreadoutのポート) |
 | Ollama | v0.35.0以上と、System One対応の決定モデル。このバージョンでは、実機での推論は未検証 | `--local http://127.0.0.1:11434 --model nimble` |
 | LM Studio | Jev互換のSystem One対応APIと、読み込み済みの決定モデル。このバージョンでは、実機での推論は未検証 | `--local http://127.0.0.1:1234 --model <読み込み済みのモデルID>` |
 
 参照: [OllamaのSystem One](https://docs.ollama.com/api/systemone)、[LM StudioのSystem One](https://lmstudio.ai/docs/developer/jev-compat/systemone)、[TypeSafeのAPI](https://docs.typesafe.ai/introduction/quickstart)。この表は、公式の仕様とクライアントを照らし合わせたものです。接続先の実機で推論が成功することを、保証する表ではありません。ローカルのクライアントは、Authorizationを付けません。そのため、認証を必須にした構成では、別に確かめる必要があります。
 
-既製のhookは、APIキーがあればJevを、無ければ`127.0.0.1:8080`を使う固定の構成です。OllamaやLM Studioへ自動で切り替わることはありません。会話の整理と参照は、決定モデルが止まっていても動きます。Ollamaは、ローカルのURLを通してクラウドのモデルも呼べます。そのため、手元だけで扱う判定には、ローカルのモデルを選んでください。詳しくは、[Ollamaのクラウドモデルの説明](https://docs.ollama.com/capabilities/decision)を参照してください。
+既製のhookは、APIキーがあればJevを、手元のモデルを選んだ時(`SHIKII_MODEL=local`、またはプロジェクトの設定)は`127.0.0.1:8080`を使い、どちらでもなければモデルを使わない、固定の構成です。OllamaやLM Studioへ自動で切り替わることはありません。会話の整理と参照は、決定モデルが止まっていても動きます。Ollamaは、ローカルのURLを通してクラウドのモデルも呼べます。そのため、手元だけで扱う判定には、ローカルのモデルを選んでください。詳しくは、[Ollamaのクラウドモデルの説明](https://docs.ollama.com/capabilities/decision)を参照してください。
 
 ### `--hosted`と`--local`の例
 
@@ -572,7 +572,7 @@ MCPでは、同じ計画を、クライアントが人に質問として見せ�
 |---|---|
 | `shikii init`(`shikii --init`) | このプロジェクトで使えるようにする。用意するのは、既製の問い、wiki、止める検査と作業記録のフォルダ、MCP、エージェントへの作法、画面への入口。hookが無い機械で最初のプロジェクトなら、hookも設定する。2回流しても安全 |
 | `shikii new <id>` | 質問に答えるだけで、`.shikii/decisions/<id>.yaml`を作る(`--from`を付けると、見本を写す) |
-| `shikii up` | 手元のモデルを起動する(llama-serverと、普通のGGUFなら`shikii-readout`も)。APIキーがある時は、何も起動しない |
+| `shikii up` | 手元のモデルを起動する(llama-serverと、普通のGGUFなら`shikii-readout`も)。APIキーがある時は、何も起動しない。hookがこのモデルに聞くのは、手元のモデルを選んだ時だけ(`SHIKII_MODEL=local`、またはプロジェクトの設定) |
 | `shikii serve` | HTTPの窓口と、答え合わせの画面を出す |
 | `shikii mcp` | 同じ機能を、stdioのMCPサーバーとして出す(`shikii_specs`・`shikii_decide`・`shikii_label`・`shikii_status`・`shikii_tune`・`shikii_wiki`・`shikii_review`・`shikii_reflect`) |
 | `shikii doctor` | APIキー・手元のモデル・保存先の状態を確かめる。hookとCodexのMCPの登録が動かすshikiiの実行ファイルが、今もあって動かせるかも確かめる(無い時は直し方を出す)。Codexがshikiiのhookを信頼した記録があるかも知らせる。記録は、`~/.codex/config.toml`を、Codex 0.172.0が書く形で読む。Codexは、信頼していないhookを何も言わずに飛ばす。信頼するには、Codexの`/hooks`を使う。確かめるのは、shikiiが書く形のとおりのhookだけ。その形は、単引用符で囲んだパスか、パスに使う文字だけの裸のパスの後に` hook <出来事>`が続き、本体の名前が`shikii`のもの。ほかの書き方でshikiiを動かすcommandは、手で書かれていて確かめていないと伝える。たとえば、`~`・`$HOME`・引用符を使ったもの、別のcommandの後につないだもの、出来事の後ろに語が続くもの。こうしたcommandには、`hook install`も`uninstall`も手を触れず、全体をそのまま残す |

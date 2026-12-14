@@ -11,10 +11,10 @@ AIエージェントに仕事を任せると、同じ説明や訂正を何度も
 **一度言えば覚え、二度は言わせない。任せられる範囲も広がっていく。**
 
 [![Go](https://img.shields.io/badge/Go-1.27-00ADD8?style=flat-square)](../../go.mod)
-[![Tests](https://img.shields.io/badge/tests-3514%20go%20tests%20%2B%20CI-00ADD8?style=flat-square)](../../.github/workflows/test.yml)
+[![Tests](https://img.shields.io/badge/tests-3521%20go%20tests%20%2B%20CI-00ADD8?style=flat-square)](../../.github/workflows/test.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue?style=flat-square)](../../LICENSE)
 [![Status](https://img.shields.io/badge/status-prototype-orange?style=flat-square)](../decision-ops-framework.ja.md)
-[![Version](https://img.shields.io/badge/version-0.47.3-00ADD8?style=flat-square)](../../CHANGELOG_ja.md)
+[![Version](https://img.shields.io/badge/version-0.48.0-00ADD8?style=flat-square)](../../CHANGELOG_ja.md)
 
 **最近のバージョン**
 
@@ -86,7 +86,7 @@ AIエージェントに仕事を任せると、同じ説明や訂正を何度も
 | やりたいこと | 必要なもの |
 |---|---|
 | 普段の会話から学び、訂正を検査にする | Claude Code、Codex、Antigravity(agy)、OpenCode 2.xのどれか。shikii。利用するプロジェクトでの`shikii --init`。教訓はサブエージェントにも届く |
-| 既製の問いに答えさせる | 推奨: TypeSafeのJev（環境変数`TYPESAFE_API_KEY`を置く。ダウンロードするものは無い）。APIキーを置けない時: llama.cpp（`llama-server`）とTernary-Bonsai-27Bを、`shikii up`で起動する構成（ダウンロードは約7.6GB、動作中のメモリは約10GB） |
+| 既製の問いに答えさせる（任意） | 決定モデル。決定モデルが無くてもshikiiは使えます。無い時は、既製の問いを聞きません。答えさせるには、TypeSafeのJevを使うか（環境変数`TYPESAFE_API_KEY`を置く。ダウンロードするものは無い）、`SHIKII_MODEL=local`で手元のモデルを使います。手元のモデルは、llama.cpp（`llama-server`）とTernary-Bonsai-27Bを`shikii up`で起動する構成です（ダウンロードは約7.6GB、動作中のメモリは約10GB） |
 | 業務の判定に別のモデルを使う | 下の表にある、System One形式の接続先 |
 | インストールする | macOSかLinux（amd64かarm64）、sh、curl、tar、awk、shasumかsha256sum（どちらのOSにも初めからある）。Goは不要 |
 | ソースからインストールする | Go 1.27以上、Git、sh。画面は同梱済みなので、Node.jsは不要 |
@@ -95,19 +95,21 @@ AIエージェントに仕事を任せると、同じ説明や訂正を何度も
 
 | 接続先 | 準備するもの |
 |---|---|
-| Jev（TypeSafe AI） | 推奨。`TYPESAFE_API_KEY`。APIキーがあれば、既製の問いと、`send_to`に`hosted`を含む業務の判定が、ここへ送られる。[公式仕様](https://docs.typesafe.ai/introduction/quickstart) |
-| llama.cpp | APIキーを置けない時に使う。通常のチャット用GGUFを、同梱の`shikii-readout`を通して使う（手元の標準はTernary-Bonsai-27B。`shikii up`が両方を起動する）。OpenJevのような学習済みの決定モデルは、そのまま通す。Kev-4Bは使えない。[実行例](../../integrations/readout.ja.md) |
+| Jev（TypeSafe AI） | 決定モデルを使う時の推奨。`TYPESAFE_API_KEY`。APIキーがあれば、既製の問いと、`send_to`に`hosted`を含む業務の判定が、ここへ送られる。[公式仕様](https://docs.typesafe.ai/introduction/quickstart) |
+| llama.cpp | 手元のモデル。`SHIKII_MODEL=local`か、プロジェクトごとの設定で選ぶ。通常のチャット用GGUFを、同梱の`shikii-readout`を通して使う（手元の標準はTernary-Bonsai-27B。`shikii up`が両方を起動する）。OpenJevのような学習済みの決定モデルは、そのまま通す。Kev-4Bは使えない。[実行例](../../integrations/readout.ja.md) |
 | Ollama / LM Studio | `/v1/systemone`と決定モデルを使う。業務の判定向け。このバージョンでは未検証 |
 
 ## 始め方
 
-### 1. TypeSafeのAPIキーを置く（推奨）
+### 1. 決定モデルを選ぶ（任意）
 
-[TypeSafe AI](https://docs.typesafe.ai/introduction/quickstart)でAPIキーを取得し、シェルとエージェントの環境変数に置きます（`export TYPESAFE_API_KEY=…`）。ダウンロードするものは無く、普通のPCで動きます。APIキーがあれば、hook(依頼の前後などに自動で動く処理)からの問い合わせも、既製の問いも、Jevへ送られ、手元のモデルは起動しません（`shikii up`も起動しません）。既製の問いに答えるために、依頼文・エージェントの返答・wikiの教訓がTypeSafeへ送られます。これらは手元の記録にも残ります。
+shikiiは、決定モデルが無くても使えます。APIキーが無く、手元のモデルも選んでいない時、hookはモデルに何も聞かず、何もダウンロードしません。wiki、エージェントに伝える教訓、作業の記録、止める検査は、そのまま動きます。既製の問いを聞くのは、次の2つのどちらかでモデルを指定した時だけです。要らなければ、手順2へ進んでください。
+
+**TypeSafeのJev（モデルを使う時の推奨）。** [TypeSafe AI](https://docs.typesafe.ai/introduction/quickstart)でAPIキーを取得し、シェルとエージェントの環境変数に置きます（`export TYPESAFE_API_KEY=…`）。ダウンロードするものは無く、普通のPCで動きます。APIキーがあれば、hook(依頼の前後などに自動で動く処理)からの問い合わせも、既製の問いも、Jevへ送られ、手元のモデルは起動しません（`shikii up`も起動しません）。既製の問いに答えるために、依頼文・エージェントの返答・wikiの教訓がTypeSafeへ送られます。これらは手元の記録にも残ります。
 
 どちらのモデルを使うかは、プロジェクトごとにも選べます。選ぶには、画面(メニューの「設定」)を使うか、`shikii init --model local` / `shikii init --model hosted`を実行します。`local`を選んだプロジェクトは、APIキーがあっても、依頼・返答・ファイルの抜粋をこの機械の外へ出しません。選んだ設定は`.shikii/project.json`に残ります。この設定は、環境変数`SHIKII_MODEL`(`local`か`hosted`)やAPIキーよりも優先されます。`--model`を付けずに`shikii init`をやり直しても、設定は変わりません。
 
-**APIキーを置けない時は、llama.cppを使います。** この方法では、モデルが手元の機械で動きます。27Bのモデルなので、動作中に約10GBのメモリが要り、普通のPCでは重いことがあります。macOSでHomebrewを使っているなら、次のとおりです。
+**手元のモデル: llama.cpp。** シェルとエージェントの環境変数に`SHIKII_MODEL=local`を置くか、上の方法でプロジェクトに手元のモデルを選びます。この方法では、モデルが手元の機械で動き、hookは手元のモデルに聞きます。27Bのモデルなので、動作中に約10GBのメモリが要り、普通のPCでは重いことがあります。macOSでHomebrewを使っているなら、次のとおりです。
 
 ```sh
 brew install llama.cpp
@@ -134,7 +136,7 @@ export PATH="$HOME/.local/bin:$PATH"
 shikii hook install --yes
 ```
 
-シェルの設定でも、`~/.local/bin`をPATHに加えてください。続けて、手順3で利用するプロジェクトを初期化します。バージョンを指定する時は、両方のコマンドの`@latest`を、`@v0.47.3`のようなタグに置き換えます。
+シェルの設定でも、`~/.local/bin`をPATHに加えてください。続けて、手順3で利用するプロジェクトを初期化します。バージョンを指定する時は、両方のコマンドの`@latest`を、`@v0.48.0`のようなタグに置き換えます。
 
 Goを上げた後や、実行ファイルを移した後にhookが働かなくなったら、上のインストーラーのコマンドをもう一度流してください。多くの場合、実行ファイルそのものが消えています。たとえばmiseのようなGoのバージョン管理ツールでは、Goを上げると、`go install`が置いたバージョンごとのフォルダが丸ごと消えます。`shikii`がまだ動く時は、`shikii doctor`が、hookやCodexの登録が動かないshikiiを指していないかを確かめ、直し方を示します。
 
@@ -244,14 +246,14 @@ shikiiがエージェントにインストールしたものを外します。�
 hookをインストールすると、shikiiは次の時に動きます。ここでは、人の依頼1つと、それに対するエージェントの作業と返事をまとめて、「1回の依頼」と呼びます。
 
 1. **セッションの始め。** どの依頼にも当てはまる決まりと、進んでいる作業の様子を、エージェントに伝えます。前回の見直しから24時間以上たち、その間に終わった依頼が5件以上あれば、記憶のひと休み(`shikii nap`)を頼みます。
-2. **依頼の前。** 依頼を記録し、次のものをそろえてエージェントに伝えます。今回の依頼、それまでの会話、関係する教訓、前の作業が残したこと、見直しを待っている記事です。前の依頼の続きにすぎない発言(「ok」「続けて」など)は、前の依頼にまとめます。決定モデルには、「始める前に進め方を合わせるべきか」を聞きます。
+2. **依頼の前。** 依頼を記録し、次のものをそろえてエージェントに伝えます。今回の依頼、それまでの会話、関係する教訓、前の作業が残したこと、見直しを待っている記事です。前の依頼の続きにすぎない発言(「ok」「続けて」など)は、前の依頼にまとめます。決定モデルを指定している時は、決定モデルに「始める前に進め方を合わせるべきか」を聞きます。
 3. **作業の途中。** Claude CodeとCodexでは、ファイルを変える直前とコマンドを流す直前に、その名前が出てくる教訓を伝えます。有効にしたコマンドの止める検査は、その場でコマンドを止めます。サブエージェントには、起動する時に、いつもの決まりを伝えます。仕事に必要な知識は、サブエージェントが自分でwikiから探します。エージェントは、話題が移った時や迷った時に、wikiを探し直したり、決定モデルに聞いたりできます。
-4. **終える時。** 結果が保存されたか、届いた教訓を振り返ったか、記事を分類したか、返事の言語がそろっているかを確かめます。また、その依頼の間に変わったファイル・足した行・コミットに、止める検査を当てます。足りないものがあれば、具体的な操作をエージェントへ返します。全部そろってから、決定モデルに「変更は範囲内か」「頼まれたことを終えたか」を聞いて、答えを記録します。
+4. **終える時。** 結果が保存されたか、届いた教訓を振り返ったか、記事を分類したか、返事の言語がそろっているかを確かめます。また、その依頼の間に変わったファイル・足した行・コミットに、止める検査を当てます。足りないものがあれば、具体的な操作をエージェントへ返します。全部そろってから、決定モデルを指定している時は、決定モデルに「変更は範囲内か」「頼まれたことを終えたか」を聞いて、答えを記録します。
 5. **次の依頼の時。** 前の答えには、その後に起きたことから正解が付きます。正解の元になるのは、次の依頼までに戻された変更、言い直された依頼、まとめられたり置き換えられたりした教訓、振り返りで役に立った・使われなかったと評価された教訓です。結果から答えが決まらない問いだけが、人の答えを待ちます。待っている数は、画面に出ます。
 
 ### 決定モデルに聞くこと
 
-決定モデルは、文章を書かず、はい/いいえや各選択肢の確率だけを返すモデルです。推奨はTypeSafeのJevです。APIキーを置けない時は、手元のTernary-Bonsai-27Bを使います。shikiiは、エージェント自身の仕事についての次の問いを、初めから持っています。
+決定モデルは、文章を書かず、はい/いいえや各選択肢の確率だけを返すモデルです。決定モデルは任意です。下の問いを聞くのは、TypeSafeのJevのAPIキーを置いた時か、`SHIKII_MODEL=local`で手元のモデル(Ternary-Bonsai-27B)を選んだ時だけです。どちらも無い時、shikiiは下の問いを聞きません。`shikii reflect place`は、判定した候補の代わりに、検索で近い記事を返します。shikiiは、エージェント自身の仕事についての次の問いを、初めから持っています。
 
 | 問い | 聞く時 |
 |---|---|

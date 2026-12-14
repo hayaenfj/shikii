@@ -261,12 +261,13 @@ func processAlive(pid int) bool {
 	return syscall.Kill(pid, 0) == nil
 }
 
-// ensureModel starts `shikii up` in the background if the local model (hookLocalURL) does not answer. Without llama-server it does not start and writes one line on how to install to hook.log (once per 10 minutes).
+// ensureModel starts `shikii up` in the background if local was chosen (the project's choice, else SHIKII_MODEL) and the local model
+// (hookLocalURL) does not answer. Without that choice nothing is started: with a key the decisions go to Jev, and with neither the
+// hooks ask no model. Without llama-server it does not start and writes one line on how to install to hook.log (once per 10 minutes).
 // The first run downloads the model, so for the few turns until it answers there are simply no records. The hook does not wait for this.
-// store is the project's store: a project that chose local gets the local model even when a key is set.
 func ensureModel(agent, store string) {
-	if usesHosted(store) || modelUp() {
-		return // with a key, Jev is the standard (unless the project or SHIKII_MODEL chose local). The local model is not started
+	if modelChoiceFor(store) != "local" || modelUp() {
+		return
 	}
 	startOnce(agent, "model", func() int {
 		if _, err := lookPath("llama-server"); err != nil {

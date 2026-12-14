@@ -57,6 +57,7 @@ func undecidedConflict(specID string, rec store.Record, labeled map[string]store
 // Fixed rules (there are no options).
 const (
 	placeCandidatesMax = 24  // max pages compared (when there are more, the ones matching the search words best)
+	placeSearchTop     = 8   // max candidates returned from the search alone, when no decision model was named
 	placeConflictTop   = 3   // number of top candidates asked about contradiction
 	placeParallel      = 4   // number of questions sent to the local model at once
 	placeChosenWeight  = 1.0 // pages added to or replaced (a clear result)
@@ -80,7 +81,7 @@ type placeCandidate struct {
 	AppliesTo string          `json:"applies_to"`
 	Kind      string          `json:"kind,omitempty"` // the candidate page's kind and scene (the values carried over when merging)
 	Scene     string          `json:"scene,omitempty"`
-	SameTopic placeJudgement  `json:"same_topic"`
+	SameTopic *placeJudgement `json:"same_topic,omitempty"` // nil when no decision model was named: the candidate came from the search alone
 	Conflict  *placeJudgement `json:"conflict,omitempty"`
 }
 
@@ -154,6 +155,21 @@ func placeDraftsWithCommit(root, scope string, drafts []notebook.Draft, commit w
 			return res, errors.New("a draft asking for an insertion point needs lesson and applies_to")
 		}
 		pl := placement{Draft: i, Title: strings.TrimSpace(d.Title), Candidates: []placeCandidate{}, Note: placeNote}
+		if !asksModel(root) {
+			found, _, err := placeSearchPages(book, live, d, placeSearchTop)
+			if err != nil {
+				return res, err
+			}
+			pl.Note = placeSearchNote
+			if len(found) == 0 {
+				pl.Note = "The search found no existing page close to this draft, and no decision model is named to compare the pages, so this becomes a new page unless you know a page on the same topic."
+			}
+			for _, p := range found {
+				pl.Candidates = append(pl.Candidates, placeCandidate{PageID: p.ID, Revision: p.Revision, Title: p.Title, AppliesTo: p.AppliesTo, Kind: p.Kind, Scene: p.Scene})
+			}
+			res.Placements = append(res.Placements, pl)
+			continue
+		}
 		pages, err := placeCandidatePages(book, live, d)
 		if err != nil {
 			return res, err
@@ -187,12 +203,12 @@ func placeDraftsWithCommit(root, scope string, drafts []notebook.Draft, commit w
 			if judged[j] == nil || judged[j].Band == decide.Abstain {
 				continue
 			}
-			pl.Candidates = append(pl.Candidates, placeCandidate{PageID: p.ID, Revision: p.Revision, Title: p.Title, AppliesTo: p.AppliesTo, Kind: p.Kind, Scene: p.Scene, SameTopic: judgement(judged[j])})
+			pl.Candidates = append(pl.Candidates, placeCandidate{PageID: p.ID, Revision: p.Revision, Title: p.Title, AppliesTo: p.AppliesTo, Kind: p.Kind, Scene: p.Scene, SameTopic: judgedPtr(judged[j])})
 		}
 		if len(pl.Candidates) == 0 {
 			return res, errors.New("the local model does not answer about insertion points (check that it is running, then call place again)")
 		}
-		sort.SliceStable(pl.Candidates, func(a, b int) bool { return pl.Candidates[a].SameTopic.P > pl.Candidates[b].SameTopic.P })
+		sort.SliceStable(pl.Candidates, func(a, b int) bool { return pl.Candidates[a].SameTopic.P > pl.Candidates[b].SameTopic.P }) // every candidate here was judged
 		for j := 0; j < len(pl.Candidates) && j < placeConflictTop; j++ {
 			c := &pl.Candidates[j]
 			existing := ""
@@ -215,18 +231,24 @@ func placeDraftsWithCommit(root, scope string, drafts []notebook.Draft, commit w
 	return res, nil
 }
 
+func judgedPtr(d *decide.Decision) *placeJudgement {
+	j := judgement(d)
+	return &j
+}
+
 func judgement(d *decide.Decision) placeJudgement {
 	return placeJudgement{P: d.P, Band: string(d.Band), Calibrated: d.IsCalibrated, TraceID: d.TraceID}
 }
 
-// placeCandidatePages are the pages to compare. Over the limit, take them in order of how well they match the draft's words.
-func placeCandidatePages(book notebook.Book, live []notebook.Page, d notebook.Draft) ([]notebook.Page, error) {
-	if len(live) <= placeCandidatesMax {
-		return live, nil
-	}
+// placeSearchNote is the note of a placement made from the search alone.
+const placeSearchNote = "No decision model is named, so these are the pages closest to the draft by search, closest first, not judged. Read in full the ones that may be the same topic; to add to one, use shikii wiki patch on it first (with its id and revision), and make a new page only when none is on the same topic."
+
+// placeSearchPages are the live pages the search finds for the draft's words, closest first, at most max: the candidates when no
+// decision model was named, and the first pages compared when there are more than placeCandidatesMax.
+func placeSearchPages(book notebook.Book, live []notebook.Page, d notebook.Draft, max int) ([]notebook.Page, map[string]bool, error) {
 	v, err := book.Query(strings.TrimSpace(d.Title + " " + d.Lesson + " " + d.AppliesTo))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	byID := map[string]notebook.Page{}
 	for _, p := range live {
@@ -236,10 +258,22 @@ func placeCandidatePages(book notebook.Book, live []notebook.Page, d notebook.Dr
 	seen := map[string]bool{}
 	if v.Search != nil {
 		for _, c := range v.Search.Candidates {
-			if p, ok := byID[c.ID]; ok && !seen[c.ID] && len(picked) < placeCandidatesMax {
+			if p, ok := byID[c.ID]; ok && !seen[c.ID] && len(picked) < max {
 				picked, seen[c.ID] = append(picked, p), true
 			}
 		}
+	}
+	return picked, seen, nil
+}
+
+// placeCandidatePages are the pages to compare. Over the limit, take them in order of how well they match the draft's words.
+func placeCandidatePages(book notebook.Book, live []notebook.Page, d notebook.Draft) ([]notebook.Page, error) {
+	if len(live) <= placeCandidatesMax {
+		return live, nil
+	}
+	picked, seen, err := placeSearchPages(book, live, d, placeCandidatesMax)
+	if err != nil {
+		return nil, err
 	}
 	for _, p := range live {
 		if !seen[p.ID] && len(picked) < placeCandidatesMax {

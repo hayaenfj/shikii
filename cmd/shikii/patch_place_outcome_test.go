@@ -128,7 +128,7 @@ func (f *patchPlaceFixture) expectTruths(t *testing.T, when string, place, confl
 			}
 		}
 	}
-	labels("wiki-place", func(c placeCandidate) *placeJudgement { return &c.SameTopic }, place)
+	labels("wiki-place", func(c placeCandidate) *placeJudgement { return c.SameTopic }, place)
 	labels("wiki-conflict", func(c placeCandidate) *placeJudgement { return c.Conflict }, conflict)
 }
 
