@@ -397,6 +397,7 @@ func TestCIScansSecretsAndVulnerabilities(t *testing.T) {
 			Steps []struct {
 				Uses string            `yaml:"uses"`
 				With map[string]string `yaml:"with"`
+				Env  map[string]string `yaml:"env"`
 				Run  string            `yaml:"run"`
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
@@ -416,12 +417,17 @@ func TestCIScansSecretsAndVulnerabilities(t *testing.T) {
 			got = append(got, "uses "+action+" "+st.With["fetch-depth"]+st.With["go-version-file"])
 		default:
 			got = append(got, strings.TrimSpace(st.Run))
+			if strings.Contains(st.Run, "api.github.com") && st.Env["GH_TOKEN"] != "${{ github.token }}" {
+				// unauthenticated, the runners' shared address runs out of API requests and the download fails with 403 (4 times
+				// from 2026-11-16 to 2026-12-20)
+				t.Errorf("the step that calls api.github.com does not get the job's token in GH_TOKEN: %q", st.Env)
+			}
 		}
 	}
 	want := []string{
 		"uses actions/checkout 0",
 		"uses actions/setup-go go.mod",
-		`curl -fsSL -H 'Accept: application/octet-stream' -o /tmp/gitleaks.tar.gz https://api.github.com/repos/gitleaks/gitleaks/releases/assets/378332058
+		`curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' -o /tmp/gitleaks.tar.gz https://api.github.com/repos/gitleaks/gitleaks/releases/assets/378332058
 echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tar.gz" | sha256sum -c -
 tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
 /tmp/gitleaks git --redact --no-banner .`,
