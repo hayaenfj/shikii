@@ -138,6 +138,7 @@ func upBlockedByHosted(store string) string {
 // local was chosen. Empty when they do.
 // upReady is what shikii up prints once the model answers: how to ask it, and upHooksNote where the hooks do not.
 func upReady(store, model, kind, front string) string {
+	store = upStore(store)
 	out := fmt.Sprintf("\nready. model=%s (%s)\n  shikii decide <spec> --local %s -i …\n  shikii serve --local %s\nCtrl-C stops everything.\n", model, kind, front, front)
 	if note := upHooksNote(store); note != "" {
 		out += note + "\n"
@@ -155,10 +156,16 @@ func upHooksNote(store string) string {
 // upBlocked is upBlockedByHosted for shikii up's --store: without it, the project of the current folder (outside a project, the
 // machine's setting alone), so shikii up run by hand in a project that chose local starts the model even with a key.
 func upBlocked(store string) string {
+	return upBlockedByHosted(upStore(store))
+}
+
+// upStore is the project shikii up runs for: its --store, else the project of the current folder (outside a project "", the
+// machine's setting alone). Both the decision to start the model and what is printed once it is ready follow it.
+func upStore(store string) string {
 	if store == "" {
 		store, _, _ = currentProjectStore()
 	}
-	return upBlockedByHosted(store)
+	return store
 }
 
 func cmdUp(args []string) error {

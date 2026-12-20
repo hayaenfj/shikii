@@ -313,3 +313,20 @@ func TestUpByHandFollowsTheProjectOfTheCurrentFolder(t *testing.T) {
 		t.Fatalf("in a project that chose nothing, the key keeps the local model from starting")
 	}
 }
+
+// What shikii up prints once the model answers follows the same project as the decision to start it: run by hand without --store in
+// a project that chose local, it does not say that the hooks do not ask the model.
+func TestUpReadyByHandFollowsTheProjectOfTheCurrentFolder(t *testing.T) {
+	t.Setenv("TYPESAFE_API_KEY", "")
+	t.Setenv("DECISIONS_API_KEY", "")
+	t.Setenv("SHIKII_MODEL", "")
+	t.Setenv("HOME", t.TempDir())
+	t.Chdir(filepath.Dir(modelStore(t, "local")))
+	if out := upReady("", "m", "k", "http://127.0.0.1:1"); strings.Contains(out, "the hooks do not ask this model") {
+		t.Fatalf("in a project that chose local, shikii up does not say that the hooks do not ask the model:\n%s", out)
+	}
+	t.Chdir(filepath.Dir(modelStore(t, "")))
+	if out := upReady("", "m", "k", "http://127.0.0.1:1"); !strings.Contains(out, "the hooks do not ask this model") {
+		t.Fatalf("in a project that chose nothing (and no key), shikii up says that the hooks do not ask the model:\n%s", out)
+	}
+}
