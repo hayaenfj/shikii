@@ -626,3 +626,29 @@ func TestTheMCPServerAndTheHooksPageAskNoModelWhereNoneIsNamed(t *testing.T) {
 		t.Fatal("a serve a person starts with --local names the local model for that process")
 	}
 }
+
+// With a key and the local model not chosen, decisions go to Jev and shikii up does not start the local model, so doctor does not call
+// its tools missing either. Where the project chose local, a key changes nothing: they are still reported.
+func TestDoctorDoesNotCallTheLocalToolsMissingWhileJevIsUsed(t *testing.T) {
+	t.Setenv("TYPESAFE_API_KEY", "test-key")
+	t.Setenv("DECISIONS_API_KEY", "")
+	t.Setenv("SHIKII_MODEL", "")
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("PATH", t.TempDir())
+	oldLook := lookPath
+	lookPath = func(string) (string, error) { return "", os.ErrNotExist }
+	t.Cleanup(func() { lookPath = oldLook })
+	root := modelStore(t, "")
+	if msg := upBlocked(root); msg == "" {
+		t.Fatal("with a key, shikii up does not start the local model (the premise of this test)")
+	}
+	out := capture(t, func() error { return cmdDoctor([]string{"--store", root, "--hosted", "", "--local", ""}) })
+	if strings.Contains(out, "MISSING llama-server") || strings.Contains(out, "MISSING shikii-readout") {
+		t.Fatalf("Jev is used and shikii up would not start the local model, yet doctor calls its tools missing: %s", out)
+	}
+	local := modelStore(t, "local")
+	out = capture(t, func() error { return cmdDoctor([]string{"--store", local, "--hosted", "", "--local", ""}) })
+	if !strings.Contains(out, "MISSING llama-server") {
+		t.Fatalf("the project chose local: a missing llama-server is reported even with a key: %s", out)
+	}
+}

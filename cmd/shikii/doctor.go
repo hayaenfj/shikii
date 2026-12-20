@@ -32,7 +32,8 @@ func cmdDoctor(args []string) error {
 	if err := resolveStoreFlag(fs); err != nil {
 		return err
 	}
-	// 1. tools (the local model's tools are not something missing where no decision model is named)
+	// 1. tools (the local model's tools are not something missing where no decision model is named, nor while Jev is used: shikii up
+	// does not start the local model then)
 	named := asksModel(*storeDir)
 	tool := func(name, found, fix string) {
 		switch {
@@ -40,6 +41,8 @@ func cmdDoctor(args []string) error {
 			fmt.Fprintf(stdout, "ok   %s: %s\n", name, found)
 		case !named:
 			fmt.Fprintf(stdout, "ok   %s: not installed (not needed: no decision model is named)\n", name)
+		case usesHosted(*storeDir):
+			fmt.Fprintf(stdout, "ok   %s: not installed (not needed while Jev is used)\n", name)
 		default:
 			fmt.Fprintf(stdout, "MISSING %s: %s\n", name, fix)
 		}
