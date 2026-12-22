@@ -131,7 +131,7 @@ func upBlockedByHosted(store string) string {
 	if !usesHosted(store) {
 		return ""
 	}
-	return "TYPESAFE_API_KEY is set, so decisions go to TypeSafe's Jev and the local model (llama-server) is not started. To use the local model, set SHIKII_MODEL=local (or shikii init --model local in a project) and then run shikii up"
+	return hostedKeyName() + " is set, so decisions go to TypeSafe's Jev and the local model (llama-server) is not started. To use the local model, " + useLocalAdvice(store) + " and then run shikii up"
 }
 
 // upHooksNote says, after the local model is up, that the hooks of this project do not ask it: they ask the local model only where
@@ -159,10 +159,11 @@ func upBlocked(store string) string {
 	return upBlockedByHosted(upStore(store))
 }
 
-// upStore is the project shikii up runs for: its --store, else the project of the current folder (outside a project "", the
-// machine's setting alone). Both the decision to start the model and what is printed once it is ready follow it.
+// upStore is the project shikii up runs for: its --store, else the project of the current folder (outside a project, a .shikii there
+// with no choice of its own: the machine's setting alone). --store .shikii is the project of the current folder too, as it is for the
+// other commands (resolveStoreFlag). Both the decision to start the model and what is printed once it is ready follow it.
 func upStore(store string) string {
-	if store == "" {
+	if store == "" || store == ".shikii" {
 		store, _, _ = currentProjectStore()
 	}
 	return store

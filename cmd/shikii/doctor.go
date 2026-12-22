@@ -61,7 +61,7 @@ func cmdDoctor(args []string) error {
 	}
 	// 2. the local model (with a key Jev is used, so a missing one is not treated as lacking)
 	if usesHosted(*storeDir) {
-		fmt.Fprintf(stdout, "ok   model: TypeSafe Jev (TYPESAFE_API_KEY is set, so the local model is not started. To use it, set SHIKII_MODEL=local)\n")
+		fmt.Fprintf(stdout, "ok   model: TypeSafe Jev (%s is set, so the local model is not started. To use it, %s)\n", hostedKeyName(), useLocalAdvice(*storeDir))
 	} else if !named {
 		fmt.Fprintf(stdout, "ok   decision model: none named (%s). The wiki, the lessons, the work records and the guards work without one\n", noModelNamed(*storeDir))
 	}

@@ -62,6 +62,26 @@ func hostedKey() string {
 	return os.Getenv("TYPESAFE_API_KEY")
 }
 
+// hostedKeyName is the name of the environment variable hostedKey takes the key from ("" without a key), for the messages that say a key is set.
+func hostedKeyName() string {
+	if os.Getenv("DECISIONS_API_KEY") != "" {
+		return "DECISIONS_API_KEY"
+	}
+	if os.Getenv("TYPESAFE_API_KEY") != "" {
+		return "TYPESAFE_API_KEY"
+	}
+	return ""
+}
+
+// useLocalAdvice says how to make the decisions of the project of store use the local model while Jev is used. The project's own
+// choice comes before SHIKII_MODEL (modelChoiceFor), so where the project chose Jev only shikii init --model local changes it.
+func useLocalAdvice(store string) string {
+	if projectModel(store) == "hosted" {
+		return "run shikii init --model local in this project (it chose Jev, and its choice comes before SHIKII_MODEL)"
+	}
+	return "set SHIKII_MODEL=local (or shikii init --model local in a project)"
+}
+
 // modelChoiceFor is the model the decisions of the project of store use: the project's own choice (shikii init --model), else
 // SHIKII_MODEL. It is the one place that decides it.
 func modelChoiceFor(store string) string {
