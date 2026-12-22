@@ -422,13 +422,16 @@ func TestCIScansSecretsAndVulnerabilities(t *testing.T) {
 				// from 2026-11-16 to 2026-12-20)
 				t.Errorf("the step that calls api.github.com does not get the job's token in GH_TOKEN: %q", st.Env)
 			}
+			if st.Env["GH_TOKEN"] != "" && strings.Contains(st.Run, "/tmp/gitleaks git") {
+				t.Errorf("the step that gets the job's token also runs gitleaks: give the token to the download alone")
+			}
 		}
 	}
 	want := []string{
 		"uses actions/checkout 0",
 		"uses actions/setup-go go.mod",
-		`curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' -o /tmp/gitleaks.tar.gz https://api.github.com/repos/gitleaks/gitleaks/releases/assets/378332058
-echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tar.gz" | sha256sum -c -
+		`curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' -o /tmp/gitleaks.tar.gz https://api.github.com/repos/gitleaks/gitleaks/releases/assets/378332058`,
+		`echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tar.gz" | sha256sum -c -
 tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
 /tmp/gitleaks git --redact --no-banner .`,
 		"go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...",
