@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"go/ast"
 	gconstant "go/constant"
 	"go/token"
@@ -417,14 +418,6 @@ func TestCIScansSecretsAndVulnerabilities(t *testing.T) {
 			got = append(got, "uses "+action+" "+st.With["fetch-depth"]+st.With["go-version-file"])
 		default:
 			got = append(got, strings.TrimSpace(st.Run))
-			if strings.Contains(st.Run, "api.github.com") && st.Env["GH_TOKEN"] != "${{ github.token }}" {
-				// unauthenticated, the runners' shared address runs out of API requests and the download fails with 403 (4 times
-				// from 2026-11-16 to 2026-12-20)
-				t.Errorf("the step that calls api.github.com does not get the job's token in GH_TOKEN: %q", st.Env)
-			}
-			if st.Env["GH_TOKEN"] != "" && strings.Contains(st.Run, "/tmp/gitleaks git") {
-				t.Errorf("the step that gets the job's token also runs gitleaks: give the token to the download alone")
-			}
 		}
 	}
 	want := []string{
@@ -439,12 +432,104 @@ tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
 	if !slices.Equal(got, want) {
 		t.Fatalf("the security job's steps differ from the fixed sequence:\n got %q\nwant %q", got, want)
 	}
+	if problems, err := securityTokenProblems(b); err != nil || len(problems) > 0 {
+		t.Fatalf("the job's token reaches more than the download of gitleaks: %v %v", problems, err)
+	}
 	mod, err := os.ReadFile("../../go.mod")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(mod), "\ntoolchain go1.27.5\n") {
 		t.Error("go.mod's toolchain is not go1.27.5 (GO-2026-6809 was fixed in go1.27.3, GO-2026-6859 in go1.27.4, GO-2026-7038, 7049, 7051 and 7052 in go1.27.5)")
+	}
+}
+
+// securityTokenProblems lists where the security job of a workflow lets its token go beyond the one place allowed: the env of the
+// step that downloads gitleaks from api.github.com (unauthenticated, the runners' shared address runs out of API requests and the
+// download fails with 403: 4 times from 2026-11-16 to 2026-12-20). The token is allowed nowhere else: not in the env of the workflow
+// or the job, not in another step, and not left in .git/config by actions/checkout (persist-credentials must be false).
+func securityTokenProblems(b []byte) ([]string, error) {
+	var wf struct {
+		Env  map[string]string `yaml:"env"`
+		Jobs map[string]struct {
+			Env   map[string]string `yaml:"env"`
+			Steps []struct {
+				Uses string            `yaml:"uses"`
+				With map[string]string `yaml:"with"`
+				Env  map[string]string `yaml:"env"`
+				Run  string            `yaml:"run"`
+			} `yaml:"steps"`
+		} `yaml:"jobs"`
+	}
+	if err := yaml.Unmarshal(b, &wf); err != nil {
+		return nil, err
+	}
+	holds := func(env map[string]string) bool {
+		for _, v := range env {
+			if strings.Contains(v, "github.token") || strings.Contains(v, "secrets.") {
+				return true
+			}
+		}
+		return false
+	}
+	var problems []string
+	if holds(wf.Env) {
+		problems = append(problems, "the workflow's env")
+	}
+	job := wf.Jobs["security"]
+	if holds(job.Env) {
+		problems = append(problems, "the security job's env")
+	}
+	downloads := 0
+	for i, st := range job.Steps {
+		isDownload := strings.Contains(st.Run, "api.github.com/repos/gitleaks/") && !strings.Contains(st.Run, "/tmp/gitleaks git")
+		switch {
+		case isDownload && st.Env["GH_TOKEN"] != "${{ github.token }}":
+			problems = append(problems, fmt.Sprintf("step %d downloads gitleaks without the job's token in GH_TOKEN", i))
+		case isDownload:
+			downloads++
+		case holds(st.Env):
+			problems = append(problems, fmt.Sprintf("step %d gets the token", i))
+		}
+		if strings.HasPrefix(st.Uses, "actions/checkout@") && st.With["persist-credentials"] != "false" {
+			problems = append(problems, fmt.Sprintf("step %d (actions/checkout) leaves the token in .git/config", i))
+		}
+	}
+	if downloads != 1 {
+		problems = append(problems, fmt.Sprintf("%d steps download gitleaks with the token, want 1", downloads))
+	}
+	return problems, nil
+}
+
+// A negative case for securityTokenProblems: each way of letting the token go further than the download fails, the allowed shape passes.
+func TestSecurityTokenProblemsFailWhereTheyMust(t *testing.T) {
+	const checkout = "      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n          persist-credentials: false\n"
+	const download = "      - env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          curl -H \"Authorization: Bearer $GH_TOKEN\" https://api.github.com/repos/gitleaks/gitleaks/releases/assets/1\n"
+	const scan = "      - run: /tmp/gitleaks git .\n"
+	wf := func(top, job, steps string) []byte {
+		return []byte(top + "jobs:\n  security:\n" + job + "    steps:\n" + steps)
+	}
+	for _, c := range []struct {
+		name string
+		doc  []byte
+		ok   bool
+	}{
+		{"the allowed shape", wf("", "", checkout+download+scan), true},
+		{"the token on another step", wf("", "", checkout+download+"      - env:\n          GH_TOKEN: ${{ github.token }}\n        run: go run x\n"), false},
+		{"the token under another name", wf("", "", checkout+download+"      - env:\n          TOKEN: ${{ github.token }}\n        run: /tmp/gitleaks git .\n"), false},
+		{"the token in the job's env", wf("", "    env:\n      GH_TOKEN: ${{ github.token }}\n", checkout+download+scan), false},
+		{"the token in the workflow's env", wf("env:\n  GH_TOKEN: ${{ github.token }}\n", "", checkout+download+scan), false},
+		{"checkout keeps its default", wf("", "", "      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n"+download+scan), false},
+		{"the download without the token", wf("", "", checkout+"      - run: curl https://api.github.com/repos/gitleaks/gitleaks/releases/assets/1\n"+scan), false},
+		{"the download and the scan in one step", wf("", "", checkout+"      - env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          curl https://api.github.com/repos/gitleaks/gitleaks/releases/assets/1\n          /tmp/gitleaks git .\n"), false},
+	} {
+		problems, err := securityTokenProblems(c.doc)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got := len(problems) == 0; got != c.ok {
+			t.Errorf("%s: allowed = %v, want %v (%v)", c.name, got, c.ok, problems)
+		}
 	}
 }
 
