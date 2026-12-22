@@ -2,14 +2,17 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
-## 0.48.1 — `shikii up` and `shikii doctor` report the local model correctly
+## 0.48.1 — `shikii up`, `shikii doctor` and `shikii hook install` follow the project's choice of model
 
-Two messages about the local model were wrong. Apart from updating, there is nothing for you to do.
+Some commands looked at the wrong project, or gave advice that did not work, when they spoke about the local model. Apart from updating, there is nothing for you to do.
 
 ### Fixes
 
 - `shikii up`, run without `--store` in a project that chose the local model, no longer says that the hooks do not ask the model once it is ready. It now follows the project of the current folder, as its decision to start the model already did.
 - With a TypeSafe API key and the local model not chosen, `shikii doctor` no longer reports `llama-server` and `shikii-readout` as missing. `shikii up` does not start the local model then, so neither is needed.
+- `shikii up --store .shikii`, typed in a folder below a project, now reads the project of the current folder, as the other commands do.
+- `shikii hook install` now decides whether to start the local model for the project of the current folder, which is the project the `shikii up` it starts follows. Before, in a project that chose Jev, it could start a `shikii up` that stopped at once.
+- While Jev is used, `shikii doctor` and `shikii up` now name the key that is set (`TYPESAFE_API_KEY` or `DECISIONS_API_KEY`). In a project that chose Jev, they now tell you to run `shikii init --model local`, because `SHIKII_MODEL=local` does not change that project's choice.
 
 ## 0.48.0 — shikii works without a decision model
 
