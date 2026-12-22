@@ -157,6 +157,7 @@ This comparison is with the public description of the memory feature as checked 
 | 0.47.2 | No change in how shikii remembers or in what it hands over. Right before a command, the count of how often each lesson helped reads only the assessments that are new or changed. |
 | 0.47.3 | No change in how shikii remembers or in the lessons it hands over. The question asked after the work, whether the changes were within what was asked, is asked on 1 request in 20 once 300 truths all have the same answer. |
 | 0.48.0 | A decision model is optional. With no API key and no local model chosen, shikii hands over the lessons without asking a model whether each one applies, and finds the page for a new lesson by search. |
+| 0.48.1 | No change in how shikii remembers or in the lessons it hands over. `shikii up` and `shikii doctor` say correctly whether the local model is used. |
 
 What was thought at each version is under "Looking back at each version" at the end. Details of each change are in the [changelog](../CHANGELOG.md), how to use shikii is in the [guide](guide.md), and how knowledge is handed over through MCP is in [MCP knowledge delivery](mcp-knowledge.md).
 
@@ -693,3 +694,7 @@ The reason is what the built-in questions did in the project where shikii is dev
 What changes for remembering when no model is named: a lesson that matches the request or the command is handed over without a model's check, and `shikii reflect place` returns the pages closest by search instead of judged candidates. The assessments of delivered lessons (helpful, unused) come from the agent's reflection, not from a model, so the delivery still learns from them.
 
 What these numbers do not show: they come from one project and one model, and a project with other lessons may have a question that works better there. A project that wants the questions keeps them by naming a model.
+
+### In 0.48.1, nothing changes for remembering
+
+0.48.1 changes neither how shikii remembers nor which lessons it hands over. It corrects two messages about the local model: what `shikii up` prints once the model is ready, when it runs in a project that chose the local model, and what `shikii doctor` says about `llama-server` and `shikii-readout` while Jev is used.

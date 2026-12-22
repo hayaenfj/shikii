@@ -2,6 +2,15 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
+## 0.48.1 — `shikii up` and `shikii doctor` report the local model correctly
+
+Two messages about the local model were wrong. Apart from updating, there is nothing for you to do.
+
+### Fixes
+
+- `shikii up`, run without `--store` in a project that chose the local model, no longer says that the hooks do not ask the model once it is ready. It now follows the project of the current folder, as its decision to start the model already did.
+- With a TypeSafe API key and the local model not chosen, `shikii doctor` no longer reports `llama-server` and `shikii-readout` as missing. `shikii up` does not start the local model then, so neither is needed.
+
 ## 0.48.0 — shikii works without a decision model
 
 Until now shikii asked a decision model about the agent's work on every request, and without an API key it started a local model of about 7.6 GB. A decision model is now optional. There is something to do only if you used the local model without an API key (see "Before you update").
