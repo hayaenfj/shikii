@@ -150,7 +150,7 @@ func upHooksNote(store string) string {
 	if modelChoiceFor(store) == "local" {
 		return ""
 	}
-	return "note: the hooks do not ask this model. They ask the local model only where it was chosen: set SHIKII_MODEL=local, or run shikii init --model local in a project."
+	return "note: the hooks do not ask this model. They ask the local model only where it was chosen: " + useLocalAdvice(store) + "."
 }
 
 // upBlocked is upBlockedByHosted for shikii up's --store: without it, the project of the current folder (outside a project, the

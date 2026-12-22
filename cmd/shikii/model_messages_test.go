@@ -115,3 +115,73 @@ func TestHookInstallStartsTheModelForTheProjectTheUpItStartsFollows(t *testing.T
 		t.Fatalf("install says what the project here uses (Jev), not that the local model is starting: %s", out)
 	}
 }
+
+// Without a key shikii up starts the model even in a project that chose Jev, and the note it prints once ready gives the same advice as
+// the messages above: SHIKII_MODEL=local does not change that project's choice.
+func TestUpReadyNoteGivesAWayThatWorksInAProjectThatChoseJev(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("TYPESAFE_API_KEY", "")
+	t.Setenv("DECISIONS_API_KEY", "")
+	t.Setenv("SHIKII_MODEL", "local")
+	hosted := modelStore(t, "hosted")
+	if msg := upBlocked(hosted); msg != "" {
+		t.Fatalf("precondition: without a key shikii up starts the model: %s", msg)
+	}
+	out := upReady(hosted, "m", "k", "http://127.0.0.1:1")
+	if !strings.Contains(out, "the hooks do not ask this model") || !strings.Contains(out, "shikii init --model local") || strings.Contains(out, "set SHIKII_MODEL=local") {
+		t.Fatalf("the project chose Jev: the note says that the hooks do not ask the model and points to shikii init --model local alone: %s", out)
+	}
+}
+
+// Where the project of the current folder chose local and the machine chose nothing, hook install starts shikii up for that project
+// (with its --store), so the up it starts does not fall back to the machine's setting and stop.
+func TestHookInstallPassesTheProjectToTheUpItStarts(t *testing.T) {
+	repo := gitRepo(t)
+	hookEnv(t, nil, repo)
+	t.Setenv("DECISIONS_API_KEY", "")
+	t.Setenv("TYPESAFE_API_KEY", "")
+	t.Setenv("SHIKII_MODEL", "")
+	oldLook := lookPath
+	lookPath = func(string) (string, error) { return "/usr/local/bin/llama-server", nil }
+	t.Cleanup(func() { lookPath = oldLook })
+	store := filepath.Join(repo, ".shikii")
+	chooseProjectModel(t, store, "local")
+	t.Chdir(repo)
+	spawned = nil
+	out := capture(t, func() error { return cmdHook([]string{"install", "--yes"}) })
+	if !strings.Contains(out, "local model: starting") {
+		t.Fatalf("precondition: install starts the local model for the project that chose it: %s", out)
+	}
+	for _, s := range spawned {
+		if strings.HasPrefix(s, "up") {
+			if got, _ := filepath.EvalSymlinks(strings.TrimPrefix(s, "up --store ")); !strings.HasPrefix(s, "up --store ") || got != mustEvalSymlinks(t, store) {
+				t.Fatalf("install started %q, want shikii up --store %s", s, store)
+			}
+			return
+		}
+	}
+	t.Fatalf("install said it starts the local model and started no shikii up: %v", spawned)
+}
+
+func mustEvalSymlinks(t *testing.T, path string) string {
+	t.Helper()
+	p, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// hook install names the key that is set, as doctor and shikii up do.
+func TestHookInstallNamesTheKeySet(t *testing.T) {
+	repo := gitRepo(t)
+	hookEnv(t, nil, repo)
+	t.Setenv("TYPESAFE_API_KEY", "")
+	t.Setenv("DECISIONS_API_KEY", "test-key")
+	t.Setenv("SHIKII_MODEL", "")
+	t.Chdir(repo)
+	out := capture(t, func() error { return cmdHook([]string{"install", "--yes"}) })
+	if !strings.Contains(out, "model: TypeSafe Jev") || !strings.Contains(out, "DECISIONS_API_KEY") {
+		t.Fatalf("install says that Jev is used and names the key that is set (DECISIONS_API_KEY): %s", out)
+	}
+}

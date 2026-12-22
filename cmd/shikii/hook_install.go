@@ -405,7 +405,7 @@ func hookInstall(args []string, install bool) error {
 		// the shikii up started below follows the project of the current folder (upStore), so what install says and starts follows it too
 		store := upStore("")
 		if usesHosted(store) {
-			fmt.Fprintf(stdout, "model: TypeSafe Jev (%s; the key is in the environment). No local model is started. To use the local model, %s\n", hookHostedURL, useLocalAdvice(store))
+			fmt.Fprintf(stdout, "model: TypeSafe Jev (%s; the key is in %s). No local model is started. To use the local model, %s\n", hookHostedURL, hostedKeyName(), useLocalAdvice(store))
 		} else if modelChoiceFor(store) != "local" {
 			fmt.Fprintf(stdout, "decision model: none named (%s). Nothing is downloaded\n", noModelNamed(store))
 		} else if modelUp() {
