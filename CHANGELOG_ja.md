@@ -12,7 +12,8 @@
 - TypeSafeのAPIキーがあり、手元のモデルを選んでいない時に、`shikii doctor`が`llama-server`と`shikii-readout`を足りないと表示していた問題を修正しました。この時`shikii up`は手元のモデルを起動しないので、どちらも要りません。
 - プロジェクトの下のフォルダで`shikii up --store .shikii`を実行した時、ほかのコマンドと同じく、今いるフォルダのプロジェクトを読むようにしました。
 - `shikii hook install`が手元のモデルを今すぐ起動するかを、今いるフォルダのプロジェクトで決めるようにしました。起動する`shikii up`が従うのと同じプロジェクトです。これまでは、Jevを選んだプロジェクトで、起動してすぐ止まる`shikii up`を起動することがありました。
-- Jevを使っている間、`shikii doctor`と`shikii up`が、置いてあるキーの名前(`TYPESAFE_API_KEY`か`DECISIONS_API_KEY`)を出すようにしました。Jevを選んだプロジェクトでは、`shikii init --model local`を実行するよう案内するようにしました。そのプロジェクトの選択は、`SHIKII_MODEL=local`では変わらないためです。
+- Jevを使っている間、`shikii doctor`・`shikii up`・`shikii hook install`が、置いてあるキーの名前(`TYPESAFE_API_KEY`か`DECISIONS_API_KEY`)を出すようにしました。
+- Jevを選んだプロジェクトでは、`shikii doctor`・`shikii up`・`shikii hook install`が、手元のモデルを使うには`shikii init --model local`を実行するよう案内するようにしました。そのプロジェクトの選択は、`SHIKII_MODEL=local`では変わらないためです。
 
 ## 0.48.0 — 決定モデルが無くてもshikiiを使えるようになりました
 

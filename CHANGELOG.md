@@ -12,7 +12,8 @@ Some commands looked at the wrong project, or gave advice that did not work, whe
 - With a TypeSafe API key and the local model not chosen, `shikii doctor` no longer reports `llama-server` and `shikii-readout` as missing. `shikii up` does not start the local model then, so neither is needed.
 - `shikii up --store .shikii`, typed in a folder below a project, now reads the project of the current folder, as the other commands do.
 - `shikii hook install` now decides whether to start the local model for the project of the current folder, which is the project the `shikii up` it starts follows. Before, in a project that chose Jev, it could start a `shikii up` that stopped at once.
-- While Jev is used, `shikii doctor` and `shikii up` now name the key that is set (`TYPESAFE_API_KEY` or `DECISIONS_API_KEY`). In a project that chose Jev, they now tell you to run `shikii init --model local`, because `SHIKII_MODEL=local` does not change that project's choice.
+- While Jev is used, `shikii doctor`, `shikii up` and `shikii hook install` now name the key that is set (`TYPESAFE_API_KEY` or `DECISIONS_API_KEY`).
+- In a project that chose Jev, `shikii doctor`, `shikii up` and `shikii hook install` now tell you to run `shikii init --model local` to use the local model, because `SHIKII_MODEL=local` does not change that project's choice.
 
 ## 0.48.0 — shikii works without a decision model
 
