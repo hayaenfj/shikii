@@ -11,6 +11,7 @@
 package handoff
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -163,7 +164,8 @@ func (b Book) Open(p string) (*os.File, Entry, error) {
 	return f, Entry{Path: clean, Size: opened.Size(), Modified: opened.ModTime().UTC(), Kind: KindOf(clean)}, nil
 }
 
-// Read reads one item. Text returns its contents; images and others return only kind and size (view them on the page).
+// Read reads one item. Text returns its contents, whatever the extension of its name (write takes any name); images and others return
+// only kind and size (view them on the page).
 func (b Book) Read(p string) (File, error) {
 	f, e, err := b.Open(p)
 	if err != nil {
@@ -171,7 +173,7 @@ func (b Book) Read(p string) (File, error) {
 	}
 	defer f.Close()
 	out := File{Entry: e}
-	if e.Kind != "text" {
+	if e.Kind == "image" || (e.Kind != "text" && e.Size > readMax) {
 		out.Note = "Not text, so the contents are not returned. View it under \"Work records\" in the knowledge section of the page, or open the file directly"
 		return out, nil
 	}
@@ -182,7 +184,7 @@ func (b Book) Read(p string) (File, error) {
 	if err != nil {
 		return File{}, err
 	}
-	if !utf8.Valid(data) {
+	if !utf8.Valid(data) || (e.Kind != "text" && bytes.IndexByte(data, 0) >= 0) {
 		out.Note = "Not UTF-8 text, so the contents are not returned"
 		return out, nil
 	}

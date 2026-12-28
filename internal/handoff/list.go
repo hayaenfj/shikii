@@ -93,6 +93,9 @@ func (w *walk) run() {
 		var err error
 		if !past {
 			folders, err = w.read(rel)
+			if rel != "" && errors.Is(err, fs.ErrNotExist) {
+				folders, err = nil, nil // gone since the folder above it was read: nothing to list there
+			}
 		}
 
 		w.mu.Lock()
@@ -167,6 +170,9 @@ func (b Book) List() ([]Entry, error) {
 	var mu sync.Mutex
 	_, err := b.eachFile(time.Time{}, func(p string, d fs.DirEntry) error {
 		e, err := entryOf(p, d)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil // gone since its folder was read, as in Folder
+		}
 		if err != nil {
 			return err
 		}
@@ -201,6 +207,9 @@ func (b Book) Newest(n int, want func(p string) bool, deadline time.Time) (found
 			return nil
 		}
 		e, err := entryOf(p, d)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil // gone since its folder was read, as in Folder
+		}
 		if err != nil {
 			return err
 		}
