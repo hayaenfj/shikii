@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"strconv"
 	"strings"
@@ -197,12 +198,18 @@ func queueItemOf(specID string, rec store.Record, labels map[string]store.Label,
 }
 
 func reviewTargets(st store.Store, source store.Feedback) []reviewTarget {
+	return reviewTargetsFrom(st, source, st.FindRecord)
+}
+
+// reviewTargetsFrom is reviewTargets with the way a record is found: FindRecord reads the whole file for each one, so a caller that asks
+// about many conversations reads the records once and finds them there.
+func reviewTargetsFrom(st store.Store, source store.Feedback, find func(specID, traceID string) (*store.Record, error)) []reviewTarget {
 	out := []reviewTarget{}
 	for _, target := range source.Targets {
 		if !store.ReviewSpec(target.Spec) {
 			continue
 		}
-		rec, err := st.FindRecord(target.Spec, target.TraceID)
+		rec, err := find(target.Spec, target.TraceID)
 		if err != nil || !rec.ReviewPending || rec.Inputs["request"] != source.Request {
 			continue
 		}
@@ -217,16 +224,23 @@ func reviewQuery(st store.Store, scope string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return reviewQueryFeedback(st, scope, recent)
+	return reviewQueryFeedback(st, scope, recent, reviewQueryMax)
 }
 
-func reviewQueryFeedback(st store.Store, scope string, recent []store.Feedback) (map[string]any, error) {
+// reviewQueryMax is how many conversations one review query returns, with their whole text.
+const reviewQueryMax = 2
+
+// reviewQueryFeedback returns the oldest max conversations that wait for a score (0: all of them, for the reflection, which lists the
+// later ones as heads and counts the rest).
+func reviewQueryFeedback(st store.Store, scope string, recent []store.Feedback, max int) (map[string]any, error) {
 	var err error
 	pending := []reviewTask{}
 	examples := []map[string]any{}
 	qualities := map[string]store.ReviewStats{}
 	grades := map[string]map[string]store.Review{}
 	labels := map[string]map[string]store.Label{}
+	records := map[string][]store.Record{}
+	byTrace := map[string]*store.Record{} // spec, a zero byte, trace_id
 	for _, id := range hookSpecs[2:] {
 		grades[id], err = st.Reviews(id)
 		if err != nil {
@@ -237,6 +251,19 @@ func reviewQueryFeedback(st store.Store, scope string, recent []store.Feedback) 
 			return nil, err
 		}
 		qualities[id] = store.ReviewQuality(grades[id], labels[id])
+		records[id], err = st.Records(id, 0)
+		if err != nil {
+			return nil, err
+		}
+		for i := len(records[id]) - 1; i >= 0; i-- { // newest first: the newest record of a trace_id stays
+			byTrace[id+"\x00"+records[id][i].TraceID] = &records[id][i]
+		}
+	}
+	find := func(specID, traceID string) (*store.Record, error) {
+		if rec := byTrace[specID+"\x00"+traceID]; rec != nil {
+			return rec, nil
+		}
+		return nil, fs.ErrNotExist
 	}
 	// Return old unprocessed conversations first, so they are not pushed out forever by new ones.
 	for i := len(recent) - 1; i >= 0; i-- {
@@ -258,7 +285,7 @@ func reviewQueryFeedback(st store.Store, scope string, recent []store.Feedback) 
 			continue
 		}
 		task := reviewTask{Source: source, Targets: []reviewTarget{}}
-		for _, target := range reviewTargets(st, source) {
+		for _, target := range reviewTargetsFrom(st, source, find) {
 			if _, ok := grades[target.Spec][target.TraceID]; ok {
 				continue
 			}
@@ -270,18 +297,14 @@ func reviewQueryFeedback(st store.Store, scope string, recent []store.Feedback) 
 		if len(task.Targets) > 0 {
 			pending = append(pending, task)
 		}
-		if len(pending) == 2 {
+		if max > 0 && len(pending) == max {
 			break
 		}
 	}
 	// Return examples a person corrected to the next scorer. The raw text and the earlier AI scores are kept.
 	// The scores are in this project's own store, so a score's path is not compared: one given before the folder was moved counts too (0.9.7).
 	for _, id := range hookSpecs[2:] {
-		records, err := st.Records(id, 0)
-		if err != nil {
-			return nil, err
-		}
-		for _, rec := range records {
+		for _, rec := range records[id] {
 			grade, ok := grades[id][rec.TraceID]
 			l, human := labels[id][rec.TraceID]
 			if !ok || !human || !store.HumanSource(l.Source) || l.At.Before(grade.At) || store.Partial(l.Truth) || grade.Truth == l.Truth {
@@ -385,7 +408,7 @@ func reviewMiss(st store.Store, scope string, recent []store.Feedback, req revie
 		return fmt.Errorf("trace_id %s is no target of conversation %s, whose targets are %s (sources[].targets[].trace_id)", quoted(req.TraceID), quoted(source.ID), have)
 	}
 	waiting := []string{}
-	if q, err := reviewQueryFeedback(st, scope, recent); err == nil {
+	if q, err := reviewQueryFeedback(st, scope, recent, reviewQueryMax); err == nil {
 		for _, task := range q["pending"].([]reviewTask) {
 			waiting = append(waiting, cut(task.Source.ID, reviewMissIDMax))
 		}

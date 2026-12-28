@@ -148,8 +148,8 @@ func reflectQueryParts(book notebook.Book, headsMax int, pendingOnly bool, viewe
 			memories[key] = append(memories[key], item)
 		}
 	}
-	// With the first 2 items of each queue, every target of the first 2 conversations combined is present.
-	reviews, err := reviewQueryFeedback(st, scope, recent)
+	// Every conversation that waits for a score, not the first ones: the heads carry their targets, and what is beyond them is counted.
+	reviews, err := reviewQueryFeedback(st, scope, recent, 0)
 	if err != nil {
 		return v, nil, err
 	}
