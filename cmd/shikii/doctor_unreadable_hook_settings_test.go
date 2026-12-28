@@ -8,15 +8,14 @@ import (
 )
 
 // The doctor's line for a hook settings file that cannot be read said that "hook install --yes stops on it too". Since hook install goes
-// on past a file it leaves as written (a file with comments, a key given twice) and prints the hooks to add, the sentence was wrong for
-// those files. It says what holds for every file the doctor cannot read: hook install does not rewrite it.
+// on past a file it leaves as written and prints the hooks to add, the sentence was wrong for such files. It says what holds for every file the doctor cannot read: hook install does not rewrite it.
 func TestDoctorDoesNotSayHookInstallStopsOnAFileItCannotRead(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	writeHookFiles(t, home, "/gone/shikii hook stop")
 	settings := filepath.Join(home, ".claude", "settings.json")
 	b, _ := os.ReadFile(settings)
-	if err := os.WriteFile(settings, append([]byte("// my settings\n"), b...), 0o644); err != nil {
+	if err := os.WriteFile(settings, append([]byte("not JSON "), b...), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	var line string

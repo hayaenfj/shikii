@@ -379,7 +379,7 @@ func TestDoctorSaysWhenItCannotReadTheHookSettings(t *testing.T) {
 	writeHookFiles(t, home, "/gone/shikii hook stop")
 	settings := filepath.Join(home, ".claude", "settings.json")
 	b, _ := os.ReadFile(settings)
-	if err := os.WriteFile(settings, append([]byte("// my settings\n"), b...), 0o644); err != nil {
+	if err := os.WriteFile(settings, append([]byte("not JSON "), b...), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(home, ".codex", "config.toml"), []byte("[mcp_servers.shikii\n"), 0o644); err != nil {

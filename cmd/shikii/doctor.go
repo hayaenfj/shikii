@@ -148,7 +148,7 @@ func registeredBinaryLines(home, exe string) []string {
 		}
 	}
 	for _, target := range hookTargets {
-		where := "hooks in ~/" + filepath.ToSlash(target.rel)
+		where, fix := "hooks in ~/"+filepath.ToSlash(target.rel), fix
 		body, err := os.ReadFile(filepath.Join(home, target.rel))
 		if os.IsNotExist(err) {
 			continue
@@ -158,6 +158,7 @@ func registeredBinaryLines(home, exe string) []string {
 			if err = json.NewDecoder(strings.NewReader(string(body))).Decode(&config); err != nil {
 				if commented, ok := readHookSettings(body); ok { // comments: shikii leaves the file as written, and reads its hooks
 					config, err = commented, nil
+					fix = "change them by hand: the file has comments, so shikii does not rewrite it; " + shellQuote(exe) + " hook install --yes shows the hooks to write there"
 				}
 			}
 		}
@@ -193,7 +194,7 @@ func registeredBinaryLines(home, exe string) []string {
 		}
 		sort.Strings(relative)
 		for _, command := range relative {
-			lines = append(lines, fmt.Sprintf("note %s: %s names shikii by a relative path, so doctor did not check what it runs; hook install --yes replaces it with this shikii's absolute path", where, command))
+			lines = append(lines, fmt.Sprintf("note %s: %s names shikii by a relative path, so doctor did not check what it runs → %s", where, command, fix))
 		}
 		sort.Strings(hand)
 		for _, command := range hand {

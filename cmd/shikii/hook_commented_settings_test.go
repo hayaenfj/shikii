@@ -98,3 +98,14 @@ func TestHookUninstallNamesAHandWrittenHook(t *testing.T) {
 		t.Errorf("the hand-written hook is not named:\n%s", out)
 	}
 }
+
+// doctor's way to repair a gone program must work: hook install --yes does not rewrite a file with comments, it prints what to write.
+func TestDoctorSaysTheHandEditForACommentedFile(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	writeFileT(t, filepath.Join(home, ".claude", "settings.json"), "{ // mine\n \"hooks\": {\"Stop\": [{\"hooks\": [{\"type\": \"command\", \"command\": \"/gone/shikii hook stop\"}]}]}}\n")
+	out := strings.Join(registeredBinaryLines(home, "/new/shikii"), "\n")
+	if !strings.Contains(out, "MISSING hooks in ~/.claude/settings.json") || !strings.Contains(out, "by hand") {
+		t.Errorf("the repair for a commented file is a hand edit:\n%s", out)
+	}
+}
