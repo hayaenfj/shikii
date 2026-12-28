@@ -16,7 +16,7 @@ inputs:
     required: false
     default: .shikii
   version:
-    description: shikii ref to build (branch, tag or commit)
+    description: shikii ref to build (branch, tag or full commit hash)
     required: false
     default: main
 runs:
@@ -27,10 +27,15 @@ runs:
         go-version: "1.27"
     - name: build shikii
       shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
       run: |
         set -eu
         tmp="$(mktemp -d)"
-        git clone --depth 1 --branch "${{ inputs.version }}" https://github.com/hayaenfj/shikii "$tmp/shikii"
+        # git clone --branch takes no commit, so the ref is fetched
+        git init -q "$tmp/shikii"
+        git -C "$tmp/shikii" fetch -q --depth 1 https://github.com/hayaenfj/shikii "$VERSION"
+        git -C "$tmp/shikii" checkout -q FETCH_HEAD
         (cd "$tmp/shikii" && go build -o "$RUNNER_TEMP/shikii" ./cmd/shikii)
     - name: shikii check
       shell: bash
