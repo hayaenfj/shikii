@@ -96,7 +96,7 @@ func cmdUninstall(args []string) error {
 	for _, t := range hookTargets {
 		path := filepath.Join(home, t.rel)
 		for _, c := range handWrittenShikiiHooksIn(path) { // shikii cannot tell what a hook written another way runs, so it stays: say so (0.10)
-			left = append(left, fmt.Sprintf("%s: the hook %q looks like it runs shikii but was written by hand, so it is left as it is; remove it by hand if it is shikii's", tilde(path), c))
+			left = append(left, handWrittenLeft(tilde(path), c))
 		}
 	}
 	// 1b) OpenCode's plugin folder (opencode_plugin.go): shikii's two files only. A folder, file or link of the person's with that name stays

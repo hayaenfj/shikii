@@ -155,7 +155,11 @@ func registeredBinaryLines(home, exe string) []string {
 		}
 		var config map[string]any
 		if err == nil && strings.TrimSpace(string(body)) != "" { // an empty file is the same as {} (as editHooks reads it)
-			err = json.NewDecoder(strings.NewReader(string(body))).Decode(&config)
+			if err = json.NewDecoder(strings.NewReader(string(body))).Decode(&config); err != nil {
+				if commented, ok := readHookSettings(body); ok { // comments: shikii leaves the file as written, and reads its hooks
+					config, err = commented, nil
+				}
+			}
 		}
 		if err != nil {
 			lines = append(lines, fmt.Sprintf("WARN %s: cannot read it (%v) → fix it by hand; hook install --yes does not rewrite it", where, err))

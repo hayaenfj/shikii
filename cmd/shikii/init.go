@@ -272,15 +272,7 @@ func agentsWithShikiiHook(home string) []string {
 		if err != nil {
 			continue
 		}
-		var config map[string]any
-		if json.Unmarshal(body, &config) != nil {
-			_, _, err := readJSONSettings(body, "hooks")
-			jc := (*jsoncSettings)(nil)
-			if !errors.As(err, &jc) {
-				continue
-			}
-			config = map[string]any{"hooks": jc.section}
-		}
+		config, _ := readHookSettings(body)
 		if slices.ContainsFunc(commandsOfHookSettings(config), func(command string) bool {
 			return isShikiiHook(command) || handWrittenShikiiHook(command)
 		}) {

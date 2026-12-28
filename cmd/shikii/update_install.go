@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -183,8 +182,8 @@ func finishUpdate(ctx context.Context, exe string) error {
 		if err != nil {
 			return errors.New("cannot check the hook settings")
 		}
-		var config map[string]any
-		if json.Unmarshal(body, &config) != nil {
+		config, ok := readHookSettings(body)
+		if !ok {
 			return errors.New("cannot read the hook settings. Check them with shikii hook install --yes")
 		}
 		for _, command := range commandsOfHookSettings(config) { // read leniently, as editHooks does: an entry of another shape is skipped

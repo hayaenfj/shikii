@@ -164,14 +164,19 @@ func handWrittenShikiiHook(command string) bool {
 	return shikiiBefore.MatchString(strings.TrimSpace(c[:i])) && shikiiHookEvent(event)
 }
 
+// handWrittenLeft is how both uninstalls say that a hand-written hook stays.
+func handWrittenLeft(file, command string) string {
+	return fmt.Sprintf("%s: the hook %q looks like it runs shikii but was written by hand, so it is left as it is; remove it by hand if it is shikii's", file, command)
+}
+
 // handWrittenShikiiHooksIn lists the hand-written shikii hooks (handWrittenShikiiHook) in a hook settings file, sorted; none when the
 // file cannot be read.
 func handWrittenShikiiHooksIn(path string) []string {
 	body, err := os.ReadFile(path)
-	var config map[string]any
-	if err != nil || json.Unmarshal(body, &config) != nil {
+	if err != nil {
 		return nil
 	}
+	config, _ := readHookSettings(body)
 	seen := map[string]bool{}
 	var out []string
 	for _, c := range commandsOfHookSettings(config) {
@@ -182,6 +187,18 @@ func handWrittenShikiiHooksIn(path string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// readHookSettings reads the settings of a hook file to look at its hooks, also when it has comments; ok is false when it cannot be read.
+func readHookSettings(body []byte) (config map[string]any, ok bool) {
+	if json.Unmarshal(body, &config) == nil {
+		return config, true
+	}
+	_, _, err := readJSONSettings(body, "hooks")
+	if jc := (*jsoncSettings)(nil); errors.As(err, &jc) {
+		return map[string]any{"hooks": jc.section}, true
+	}
+	return nil, false
 }
 
 // commandsOfHookSettings lists the command of every handler in the settings of a hook file, read leniently as editHooks does: an entry of
@@ -394,6 +411,11 @@ func hookInstall(args []string, install bool) error {
 			fmt.Fprintf(stdout, "%s: hooks were already there, nothing changed (%s)\n", tilde(settings), t.who)
 		default:
 			fmt.Fprintf(stdout, "%s: no shikii hooks found, nothing changed (%s)\n", tilde(settings), t.who)
+		}
+		if !install {
+			for _, c := range handWrittenShikiiHooksIn(settings) {
+				fmt.Fprintln(stdout, handWrittenLeft(tilde(settings), c))
+			}
 		}
 	}
 	if err := hookInstallOpencodePlugin(home, install); err != nil {

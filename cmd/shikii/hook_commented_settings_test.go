@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -59,5 +60,41 @@ func TestInitSeesTheHooksInACommentedSettingsFile(t *testing.T) {
 	writeFileT(t, filepath.Join(home, ".claude", "settings.json"), "{ // my note\n \"hooks\": {\n"+handHookLines(hookEventsFor("Claude Code"))+"}}\n")
 	if got := agentsWithShikiiHook(home); len(got) != 1 || got[0] != "Claude Code" {
 		t.Errorf("the hooks are there: %v", got)
+	}
+}
+
+// A hook a person wrote in another form stays theirs, and uninstall names it in a file with comments too.
+func TestAHandWrittenHookInACommentedFileIsNamed(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	const hand = "$HOME/go/bin/shikii hook user-prompt-submit"
+	writeFileT(t, path, "{ // mine\n \"hooks\": {\"UserPromptSubmit\": [{\"hooks\": [{\"type\": \"command\", \"command\": \""+hand+"\"}]}]}}\n")
+	if got := handWrittenShikiiHooksIn(path); len(got) != 1 || got[0] != hand {
+		t.Errorf("the hand-written hook is not named: %q", got)
+	}
+}
+
+// doctor and the end of an update read the hooks of a commented file as install does.
+func TestDoctorAndUpdateReadACommentedSettingsFile(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	writeFileT(t, filepath.Join(home, ".claude", "settings.json"), "{ // my note\n \"hooks\": {\n"+handHookLines(hookEventsFor("Claude Code"))+"}}\n")
+	out := strings.Join(registeredBinaryLines(home, "/new/shikii"), "\n")
+	if strings.Contains(out, "cannot read it") {
+		t.Error("doctor cannot read the commented file that install and init read")
+	}
+	if err := finishUpdate(context.Background(), "/new/shikii"); err != nil {
+		t.Errorf("update: %v", err)
+	}
+}
+
+// hook uninstall names it as well: "no shikii hooks found" alone hid a hook that stops working once the program is gone.
+func TestHookUninstallNamesAHandWrittenHook(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	const hand = "$HOME/go/bin/shikii hook stop"
+	writeFileT(t, filepath.Join(home, ".claude", "settings.json"), `{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "`+hand+`"}]}]}}`)
+	out := capture(t, func() error { return cmdHook([]string{"uninstall", "--yes"}) })
+	if !strings.Contains(out, hand) {
+		t.Errorf("the hand-written hook is not named:\n%s", out)
 	}
 }
