@@ -149,15 +149,18 @@ func registeredBinaryLines(home, exe string) []string {
 	}
 	for _, target := range hookTargets {
 		where, fix := "hooks in ~/"+filepath.ToSlash(target.rel), fix
+		handNote := "hook install --yes leaves it as it is and adds shikii's own hook, so you may have two: remove yours if so"
 		body, err := os.ReadFile(filepath.Join(home, target.rel))
 		if os.IsNotExist(err) {
 			continue
 		}
 		var config map[string]any
 		if err == nil && strings.TrimSpace(string(body)) != "" { // an empty file is the same as {} (as editHooks reads it)
-			if err = json.NewDecoder(strings.NewReader(string(body))).Decode(&config); err != nil {
+			err = json.NewDecoder(strings.NewReader(string(body))).Decode(&config)
+			if !json.Valid(body) {
 				if commented, ok := readHookSettings(body); ok { // comments: shikii leaves the file as written, and reads its hooks
 					config, err = commented, nil
+					handNote = "hook install --yes changes nothing in this file, which has comments"
 					fix = "change them by hand: the file has comments, so shikii does not rewrite it; " + shellQuote(exe) + " hook install --yes shows the hooks to write there"
 				}
 			}
@@ -198,7 +201,7 @@ func registeredBinaryLines(home, exe string) []string {
 		}
 		sort.Strings(hand)
 		for _, command := range hand {
-			lines = append(lines, fmt.Sprintf("note %s: %s was written by hand, so doctor did not check what it runs; hook install --yes leaves it as it is and adds shikii's own hook, so you may have two: remove yours if so", where, command))
+			lines = append(lines, fmt.Sprintf("note %s: %s was written by hand, so doctor did not check what it runs; %s", where, command, handNote))
 		}
 	}
 	// OpenCode's plugin runs the binary written into its index.ts (opencode_plugin.go)

@@ -9,11 +9,11 @@ import (
 	"testing"
 )
 
-const commentedSettings = "{\n  // my note\n  \"model\": \"opus\"\n}\n"
+const settingsWithComment = "{\n  // my note\n  \"model\": \"opus\"\n}\n"
 
 func TestHookUninstallPassesACommentedFileWithoutShikii(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
-	os.WriteFile(path, []byte(commentedSettings), 0o600)
+	os.WriteFile(path, []byte(settingsWithComment), 0o600)
 	if changed, err := editHooksTo(path, false, hookEventsFor("Claude Code"), true); err != nil || changed {
 		t.Errorf("no shikii hook in the file: nothing to remove: changed %v, err %v", changed, err)
 	}
@@ -30,7 +30,7 @@ func TestHookInstallSeesTheHooksAddedByHandAsItSaid(t *testing.T) {
 	if changed, err := editHooksTo(path, true, hookEventsFor("Claude Code"), true); err != nil || changed {
 		t.Errorf("the hooks are there as install printed them: changed %v, err %v", changed, err)
 	}
-	os.WriteFile(path, []byte(commentedSettings), 0o600)
+	os.WriteFile(path, []byte(settingsWithComment), 0o600)
 	if _, err := editHooksTo(path, true, hookEventsFor("Claude Code"), true); err == nil {
 		t.Error("without them install must still say what to add")
 	}
@@ -107,5 +107,45 @@ func TestDoctorSaysTheHandEditForACommentedFile(t *testing.T) {
 	out := strings.Join(registeredBinaryLines(home, "/new/shikii"), "\n")
 	if !strings.Contains(out, "MISSING hooks in ~/.claude/settings.json") || !strings.Contains(out, "by hand") {
 		t.Errorf("the repair for a commented file is a hand edit:\n%s", out)
+	}
+}
+
+// Settings that are no object hold no hooks shikii can read: doctor says so, with comments or without.
+func TestDoctorNamesSettingsThatAreNoObject(t *testing.T) {
+	for _, body := range []string{"[]", `"x"`, "// c\n[]\n"} {
+		home := t.TempDir()
+		t.Setenv("HOME", home)
+		writeFileT(t, filepath.Join(home, ".claude", "settings.json"), body)
+		if out := strings.Join(registeredBinaryLines(home, "/new/shikii"), "\n"); !strings.Contains(out, "WARN hooks in ~/.claude/settings.json: cannot read it") {
+			t.Errorf("%q: doctor says nothing about the file: %q", body, out)
+		}
+	}
+}
+
+// A comment after the settings is a comment too: doctor gives the hand edit, update goes on, and install prints the hooks to add.
+func TestACommentAfterTheSettingsIsRead(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	path := filepath.Join(home, ".claude", "settings.json")
+	writeFileT(t, path, `{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "/gone/shikii hook stop"}]}]}}`+"\n// mine\n")
+	if out := strings.Join(registeredBinaryLines(home, "/new/shikii"), "\n"); !strings.Contains(out, "MISSING") || !strings.Contains(out, "by hand") {
+		t.Errorf("the repair is a hand edit: %s", out)
+	}
+	if err := finishUpdate(context.Background(), "/new/shikii"); err != nil {
+		t.Errorf("update: %v", err)
+	}
+	if _, err := editHooksTo(path, true, hookEventsFor("Claude Code"), true); err == nil || strings.Contains(err.Error(), "something follows") {
+		t.Errorf("install must read the comment as one: %v", err)
+	}
+}
+
+// hook install adds nothing to a file with comments, so doctor's note on a hand-written hook must not say that it does.
+func TestDoctorsNoteOnAHandWrittenHookInACommentedFile(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	writeFileT(t, filepath.Join(home, ".claude", "settings.json"), `{ // mine
+ "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "$HOME/go/bin/shikii hook stop"}]}]}}`)
+	if out := strings.Join(registeredBinaryLines(home, "/new/shikii"), "\n"); !strings.Contains(out, "written by hand") || strings.Contains(out, "adds shikii's own hook") {
+		t.Errorf("doctor's note: %s", out)
 	}
 }

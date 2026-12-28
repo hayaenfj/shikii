@@ -365,17 +365,15 @@ func readJSONSettings(b []byte, key string) (map[string]any, map[string]any, err
 			// (0.46.9 called it JSONC): init and hook install say what to add by hand and go on with the other files
 			return nil, nil, &jsoncSettings{personFileError{errors.New("the settings are not an object, so shikii left the file as written")}, nil}
 		}
-		if plain, err := hujson.Standardize(append([]byte(nil), b...)); err == nil && json.Valid(plain) {
-			jc := &jsoncSettings{personFileError{errors.New("it has comments (JSONC), which a rewrite would drop, so shikii left it as written")}, nil}
-			var c map[string]any
-			if json.Unmarshal(plain, &c) == nil {
-				jc.section, _ = c[key].(map[string]any)
-			}
+		if jc := commentedSettings(b, key); jc != nil {
 			return nil, nil, jc
 		}
 		return nil, nil, fmt.Errorf("check the JSON (broken settings are not overwritten): %w", err)
 	}
 	if _, err := dec.Token(); err != io.EOF {
+		if jc := commentedSettings(b, key); jc != nil { // what follows is a comment
+			return nil, nil, jc
+		}
 		return nil, nil, errors.New("check the JSON (broken settings are not overwritten): something follows the settings object")
 	}
 	if cfg == nil { // a bare null decodes into a nil map (confirmation audit 1)
@@ -396,6 +394,20 @@ func readJSONSettings(b []byte, key string) (map[string]any, map[string]any, err
 		return nil, nil, fmt.Errorf("check the JSON (broken settings are not overwritten): %q is not an object", key)
 	}
 	return cfg, section, nil
+}
+
+// commentedSettings reads settings that are JSON but for comments and trailing commas; nil when they are anything else.
+func commentedSettings(b []byte, key string) *jsoncSettings {
+	plain, err := hujson.Standardize(append([]byte(nil), b...))
+	if err != nil || !json.Valid(plain) {
+		return nil
+	}
+	jc := &jsoncSettings{personFileError{errors.New("it has comments (JSONC), which a rewrite would drop, so shikii left it as written")}, nil}
+	var c map[string]any
+	if json.Unmarshal(plain, &c) == nil {
+		jc.section, _ = c[key].(map[string]any)
+	}
+	return jc
 }
 
 // readAsWritten reports whether the decoded settings hold the file's text unchanged. Go's decoder never fails on bytes that are not UTF-8

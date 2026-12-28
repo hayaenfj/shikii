@@ -17,6 +17,8 @@ import (
 
 	shikii "github.com/hayaenfj/shikii"
 	"github.com/hayaenfj/shikii/internal/handoff"
+
+	"github.com/tailscale/hujson"
 )
 
 // hookEvents are 6, for Claude Code and Codex alike: before thinking (UserPromptSubmit), after thinking (Stop), at the session's start
@@ -189,16 +191,17 @@ func handWrittenShikiiHooksIn(path string) []string {
 	return out
 }
 
-// readHookSettings reads the settings of a hook file to look at its hooks, also when it has comments; ok is false when it cannot be read.
+// readHookSettings reads the settings of a hook file to look at its hooks, also when it has comments; ok is false when it cannot be read
+// or holds no object.
 func readHookSettings(body []byte) (config map[string]any, ok bool) {
 	if json.Unmarshal(body, &config) == nil {
 		return config, true
 	}
-	_, _, err := readJSONSettings(body, "hooks")
-	if jc := (*jsoncSettings)(nil); errors.As(err, &jc) {
-		return map[string]any{"hooks": jc.section}, true
+	plain, err := hujson.Standardize(append([]byte(nil), body...))
+	if err != nil || json.Unmarshal(plain, &config) != nil {
+		return nil, false
 	}
-	return nil, false
+	return config, true
 }
 
 // commandsOfHookSettings lists the command of every handler in the settings of a hook file, read leniently as editHooks does: an entry of
