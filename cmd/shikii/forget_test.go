@@ -466,3 +466,40 @@ func TestUsageListsForget(t *testing.T) {
 		}
 	}
 }
+
+// The copy of the session's own conversation is a source like the others: when the work state of another session names it, it stays, and
+// the report says why.
+func TestForgetKeepsTheConversationCopyAnotherSessionNames(t *testing.T) {
+	w := newForgetWorld(t)
+	path := sessionPath(w.root, w.B)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state map[string]any
+	if err := json.Unmarshal(data, &state); err != nil {
+		t.Fatal(err)
+	}
+	state["evidence_of_this_test"] = []string{"source:" + w.tA}
+	data, err = json.Marshal(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := w.old
+	if err := os.Chtimes(path, old, old); err != nil {
+		t.Fatal(err)
+	}
+	out, err := forgetCommand(t, w.A, "--apply")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !fileExists(filepath.Join(w.root, "records", "wiki-sources", w.name, w.tA+".json")) {
+		t.Errorf("the source %s, which session %s names, was removed:\n%s", w.tA, w.B, out)
+	}
+	if !strings.Contains(out, "source "+w.tA+": named by the work state of another session ("+w.B+")") {
+		t.Errorf("the report does not say why it stays:\n%s", out)
+	}
+}

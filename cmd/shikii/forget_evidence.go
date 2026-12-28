@@ -591,15 +591,21 @@ func (r *forgetRun) latestOf(id string) (string, bool) {
 	return path, true
 }
 
-// heldByOthers finds, for the sources the sessions made, the working states of other sessions that name them: those sessions read or
+// heldByOthers finds, for the sources the sessions made and the copies of their conversations (named by the request's id), the working states of other sessions that name them: those sessions read or
 // wrote the same source, and it is theirs too.
 func (r *forgetRun) heldByOthers() (map[string]string, error) {
 	held := map[string]string{}
 	check := func(label string, data []byte) {
-		for id := range r.made {
+		find := func(id string) {
 			if held[id] == "" && bytes.Contains(data, []byte(id)) {
 				held[id] = "named by the work state of another session (" + label + ")"
 			}
+		}
+		for id := range r.made {
+			find(id)
+		}
+		for id := range r.turns {
+			find(id)
 		}
 	}
 	own := map[string]bool{}
