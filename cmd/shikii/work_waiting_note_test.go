@@ -1,10 +1,12 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/hayaenfj/shikii/internal/notebook"
+	"github.com/hayaenfj/shikii/internal/store"
 )
 
 func routingNote(title string, sources ...string) map[string]any {
@@ -148,5 +150,113 @@ func TestNextNamesTheUncitedTrialBeforeTheResultRef(t *testing.T) {
 	reply, err = workCall(t, b, "record", map[string]any{"receipt": p["receipt"], "result": map[string]any{"changed": "tried it and judged the trial", "evidence": []string{"observed1"}}})
 	if err != nil || reply["complete"] != true {
 		t.Fatalf("doing what next says ends the work: %v %v", reply, err)
+	}
+}
+
+// The same ref sent again with other edits, or into another place, is another resolution: nothing of it is saved, so the reply says so.
+func TestAnotherResolutionOfASavedNoteIsNotCalledSaved(t *testing.T) {
+	b, receipt, waiting, _, candidate, _ := waitingNote(t)
+	edit := func(before, after string) map[string]any {
+		return waitingRecord(t, b, receipt, map[string]any{"notes": []any{map[string]any{"ref": waiting, "target": candidate, "edits": []any{map[string]any{"field": "lesson", "before": before, "after": after}}}}})
+	}
+	edit("goes to accounting", "goes to accounting and legal")
+	r2 := edit("accounting and legal", "accounting, legal and audit")
+	pages, _ := b.Live()
+	found := false
+	for _, p := range pages {
+		found = found || strings.Contains(p.Lesson, "legal and audit")
+	}
+	if !found && r2["errors"] == nil {
+		t.Error("the second, different edits were dropped and the reply says saved, no error")
+	}
+}
+
+func TestTargetNewAfterAMergeIsNotCalledSaved(t *testing.T) {
+	b, receipt, waiting, _, candidate, _ := waitingNote(t)
+	waitingRecord(t, b, receipt, map[string]any{"notes": []any{map[string]any{"ref": waiting, "target": candidate, "edits": []any{map[string]any{"field": "lesson", "before": "goes to accounting", "after": "goes to accounting and legal"}}}}})
+	r2 := waitingRecord(t, b, receipt, map[string]any{"notes": []any{map[string]any{"ref": waiting, "target": "new"}}})
+	pages, _ := b.Live()
+	if r2["errors"] == nil && len(pages) == 1 {
+		t.Error("target new was asked, no article was made, and the reply says saved")
+	}
+}
+
+// Two notes of one content share an obligation. When one draft is published, the other still waits, and pending_notes names it.
+func TestTwoWaitingDraftsOfOneContentBothStayNamed(t *testing.T) {
+	for _, how := range []string{"required", "second", "first"} {
+		t.Run(how, func(t *testing.T) {
+			b, receipt, w0, _, _, _ := waitingNote(t)
+			waitingRecord(t, b, receipt, map[string]any{"notes": []any{map[string]any{"ref": w0, "target": "new"}}})
+			r := waitingRecord(t, b, receipt, map[string]any{"observations": []any{map[string]any{"kind": "test", "title": "m1", "content": "m1"}, map[string]any{"kind": "test", "title": "m2", "content": "m2"}},
+				"notes": []any{routingNote("Invoice routing archive goes to storage", "new1"), routingNote("Invoice routing archive goes to storage", "new2")}})
+			pend := r["pending"].([]any)
+			notes := loopObject(t, r["reasoning"])["pending_notes"]
+			if len(pend) != 2 {
+				t.Fatalf("setup: two drafts must wait: %v", pend)
+			}
+			ref := loopObject(t, pend[0])["ref"].(string)
+			if how == "second" {
+				ref = loopObject(t, pend[1])["ref"].(string)
+			}
+			if how == "required" {
+				for k := range loopObject(t, notes) {
+					ref = k
+				}
+			}
+			r = waitingRecord(t, b, receipt, map[string]any{"notes": []any{map[string]any{"ref": ref, "target": "new"}}})
+			r = waitingRecord(t, b, receipt, map[string]any{"result": map[string]any{"changed": "end", "evidence": []string{"observed1"}}})
+			re := loopObject(t, r["reasoning"])
+			if re["complete"] != true && re["pending_notes"] == nil {
+				t.Error("stays open and names nothing to resolve")
+			}
+			// an article of that content exists now, so the draft goes into it
+			prep, err := workCall(t, b, "prepare", map[string]any{"query": "Invoice routing archive goes to storage", "receipt": receipt})
+			if err != nil {
+				t.Fatal(err)
+			}
+			target := ""
+			for _, k := range prep["knowledge"].([]any) {
+				if a := loopObject(t, k); a["article"] != nil && loopObject(t, a["article"])["title"] == "Invoice routing archive goes to storage" {
+					target = a["ref"].(string)
+				}
+			}
+			for ref := range loopObject(t, re["pending_notes"]) {
+				r = waitingRecord(t, b, prep["receipt"], map[string]any{"notes": []any{map[string]any{"ref": ref, "target": target, "edits": []any{map[string]any{"field": "lesson", "before": "goes to storage", "after": "goes to cold storage"}}}}})
+				if r["errors"] != nil {
+					t.Errorf("the draft that is named cannot be resolved: %v", r["errors"])
+				}
+			}
+			receipt = prep["receipt"]
+			waitingDone(t, waitingFinish(t, b, receipt, r))
+		})
+	}
+}
+
+// 0.48.1 left the draft of a published note behind, and the work never closed. The next record drops it; a draft that says anything the
+// article does not hold is kept and named.
+func TestADraftLeftBehindByAPublishedNoteIsDropped(t *testing.T) {
+	b, receipt, waiting, _, _, _ := waitingNote(t)
+	waitingRecord(t, b, receipt, map[string]any{"notes": []any{map[string]any{"ref": waiting, "target": "new"}}})
+	pages, err := b.Live()
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(pages, func(p notebook.Page) bool { return strings.Contains(p.Title, "legal") })
+	if i < 0 {
+		t.Fatalf("setup: %v", pages)
+	}
+	page := pages[i]
+	left := notebook.Draft{Title: page.Title, Lesson: page.Lesson, Body: &page.Body, AppliesTo: page.AppliesTo, Kind: page.Kind, Scene: page.Scene, Sources: []string{page.Sources[0].ID}}
+	corrected := left
+	corrected.Correction = &store.Correction{}
+	for name, draft := range map[string]notebook.Draft{"published": left, "says more": corrected} {
+		w := &workState{Nonce: "n", Reasoning: &reasoningProgress{}, Pending: map[string]notebook.Draft{"note9": draft}, PendingOrigins: map[string]string{"note9": "k"}, PendingKeys: map[string]string{"k": "note9"}}
+		commit := func(do func() error) error { return do() }
+		if err := requireWaitingDrafts(b, w, func() error { return nil }, commit); err != nil {
+			t.Fatal(name, err)
+		}
+		if kept := len(w.Pending) == 1 && len(w.Reasoning.RequiredNotes) == 1; kept != (name == "says more") {
+			t.Errorf("%s: pending %v, required %v", name, w.Pending, w.Reasoning.RequiredNotes)
+		}
 	}
 }

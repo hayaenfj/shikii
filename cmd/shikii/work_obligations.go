@@ -363,8 +363,16 @@ func requiredPublicationIntent(w *workState, n workNote, draft notebook.Draft) s
 	return workHash(n)
 }
 
-// resolvedWorkNote is the note this work saved from the pending ref n names, when n resolves it the same way again: with target new,
-// or into the article it was saved in.
+// noteResolution says how n resolves the ref it names: into which article, with which edits.
+func noteResolution(w *workState, n workNote) string {
+	if article, ok := w.Articles[n.Target]; ok {
+		n.Target = article.ID
+	}
+	return workHash(n)
+}
+
+// resolvedWorkNote is the note this work saved from the pending ref n names, when n resolves it the same way again. Another target or
+// other edits are another resolution, and nothing of it was saved.
 func resolvedWorkNote(w *workState, n workNote) (workItem, bool) {
 	if n.Ref == "" || !reflect.DeepEqual(n.Draft, notebook.Draft{}) {
 		return workItem{}, false
@@ -372,8 +380,11 @@ func resolvedWorkNote(w *workState, n workNote) (workItem, bool) {
 	if _, waits := w.Pending[n.Ref]; waits {
 		return workItem{}, false
 	}
+	if w.Resolved[n.Ref] != noteResolution(w, n) {
+		return workItem{}, false
+	}
 	for _, item := range w.Saved {
-		if item.Kind == "note" && item.Ref == n.Ref && (n.Target == "new" || n.Target != "" && w.Articles[n.Target].ID == item.ID) {
+		if item.Kind == "note" && item.Ref == n.Ref {
 			return item, true
 		}
 	}
@@ -419,6 +430,69 @@ func retireWaitingDraft(w *workState, note *workRequiredNote) {
 	delete(w.PendingKeys, w.PendingOrigins[note.Pending])
 	delete(w.PendingOrigins, note.Pending)
 	delete(w.Pending, note.Pending)
+}
+
+// requireWaitingDrafts gives every draft that still waits for its placement an obligation of its own: notes that differ only in their
+// sources share one, and the one that was published took it along. Without it the work stayed open and named nothing to resolve.
+// A draft that an article already holds with its sources is dropped: 0.48.1 left one behind when the note was resolved by its required
+// ref, and work it left open closes at its next record.
+func requireWaitingDrafts(book notebook.Book, w *workState, save func() error, commit workCommitter) error {
+	named := map[string]bool{}
+	for _, note := range w.Reasoning.RequiredNotes {
+		if note.PendingWork == w.Nonce {
+			named[note.Pending] = true
+		}
+	}
+	var live []notebook.Page
+	for _, pending := range sortedRefs(w.Pending) {
+		if named[pending] {
+			continue
+		}
+		draft := w.Pending[pending]
+		if live == nil {
+			var err error
+			if live, err = book.Live(); err != nil {
+				return err
+			}
+		}
+		if slices.ContainsFunc(live, func(page notebook.Page) bool { return holdsDraft(page, draft) }) {
+			delete(w.PendingKeys, w.PendingOrigins[pending])
+			delete(w.PendingOrigins, pending)
+			delete(w.Pending, pending)
+			continue
+		}
+		ref, _, err := reserveRequiredNote(book, w, workNote{Draft: draft}, save, commit)
+		if err != nil {
+			return err
+		}
+		entry := w.Reasoning.RequiredNotes[ref]
+		if named[entry.Pending] && entry.PendingWork == w.Nonce {
+			continue // a third draft of the same content: it gets its obligation when this one is resolved
+		}
+		entry.Pending, entry.PendingWork, entry.Sources = pending, w.Nonce, map[string]string{}
+		for _, id := range draft.Sources { // a waiting draft holds the ids of its sources
+			entry.Sources[id] = id
+		}
+		named[pending] = true
+	}
+	return nil
+}
+
+// holdsDraft reports whether the article says what the draft says, from all of the draft's sources. A draft with anything else in it
+// (a correction, links, passages) is never held: it keeps waiting.
+func holdsDraft(page notebook.Page, draft notebook.Draft) bool {
+	text := func(p *string, held string) bool { return p == nil || strings.TrimSpace(*p) == strings.TrimSpace(held) }
+	if page.Title != draft.Title || page.Lesson != draft.Lesson || page.AppliesTo != draft.AppliesTo || page.Kind != draft.Kind || page.Scene != draft.Scene || !text(draft.Body, page.Body) || !text(draft.Rationale, page.Rationale) {
+		return false
+	}
+	for _, id := range draft.Sources {
+		if !slices.ContainsFunc(page.Sources, func(source notebook.Source) bool { return source.ID == id }) {
+			return false
+		}
+	}
+	draft.Title, draft.Lesson, draft.AppliesTo, draft.Kind, draft.Scene, draft.ChangeReason = "", "", "", "", "", ""
+	draft.Sources, draft.Body, draft.Rationale, draft.CreateOnly = nil, nil, nil, false
+	return reflect.DeepEqual(draft, notebook.Draft{})
 }
 
 // Only a completed repair can retire its earlier uncertain reservations.

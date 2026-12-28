@@ -58,6 +58,12 @@ func (b *workRecordBatch) recordNotes(noteRefs []string) ([]string, bool) {
 			}
 		}
 		if e == nil && pending == nil && item.ID != "" {
+			if n.Ref != "" {
+				if w.Resolved == nil {
+					w.Resolved = map[string]string{}
+				}
+				w.Resolved[n.Ref] = noteResolution(w, n)
+			}
 			noteSources = append(noteSources, sources...)
 		}
 		if item.Ref == "" {

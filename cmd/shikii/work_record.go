@@ -281,7 +281,13 @@ func recordWork(root, scope string, req workRequest) (reply any, retErr error) {
 		return result, nil
 	}
 	batch.recordReflection(noteSources)
-	if w.Reasoning != nil && len(req.Notes) > 0 {
+	waiting := w.Reasoning != nil && len(w.Pending) > 0
+	if waiting {
+		if e := requireWaitingDrafts(book, w, save, commit); e != nil {
+			add(workItem{Ref: "note", Kind: "note", Error: e.Error()})
+		}
+	}
+	if w.Reasoning != nil && (len(req.Notes) > 0 || waiting) {
 		w.Reasoning.WikiPending = len(w.Reasoning.RequiredNotes) > 0 || reasoningPublicationsPending(w)
 		if e := save(); e != nil {
 			add(workItem{Ref: "reasoning", Kind: "reasoning", Error: e.Error()})
