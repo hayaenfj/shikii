@@ -43,11 +43,10 @@ func cmdDrift(args []string) error {
 	if (c.Method == "platt" || c.Method == "vector") && !c.UsableConstants() {
 		return fmt.Errorf("drift: calibration for %s has constants that cannot be applied (a temperature above 0, and a bias and biases that are finite numbers, are needed; temperature %g, bias %g); the block is broken or hand-written, run check, which names the line", *model, c.Temperature, c.Bias)
 	}
-	all, err := (store.Store{Dir: *storeDir}).Labels(sp.ID, sp.Hash(), *model)
+	labels, err := linedLabels(store.Store{Dir: *storeDir}, sp, sp.Hash(), *model)
 	if err != nil {
 		return err
 	}
-	labels := store.LatestPerInput(all)
 	if len(labels) == 0 {
 		return fmt.Errorf("drift: no labels in store for (hash=%s, model=%s)", sp.Hash(), *model)
 	}

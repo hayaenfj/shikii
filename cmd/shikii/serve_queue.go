@@ -122,6 +122,9 @@ func (s *server) handleRedo(w http.ResponseWriter, r *http.Request) {
 	}
 	if l, ok := labeled[rec.TraceID]; ok && store.HumanSource(l.Source) {
 		copied, err := store.LabelsFor(&newRec, l.Truth, l.Weight, l.Source)
+		for i := range copied {
+			copied[i].At = l.At // the answer is as old as it was: copied, it must not beat a newer one on the same text
+		}
 		if err == nil {
 			err = s.st.AppendLabels(copied)
 		}

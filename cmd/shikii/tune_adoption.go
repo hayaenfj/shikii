@@ -37,10 +37,9 @@ func adoptWording(res *tuneResult, ef endpointFlags, storeDir, labeledPath strin
 	}
 	lab := labeledPath
 	if lab == "" {
-		if base.Eval.Labeled != "" {
+		lab = "none"
+		if _, err := os.Stat(base.Eval.Labeled); err == nil { // a missing file is left out, as the run left it out (named, calibrate refuses it)
 			lab = base.Eval.Labeled
-		} else {
-			lab = "none"
 		}
 	}
 	// Adopting and calibrating go together: wording that cannot get a line does not become a version (if kept, serve would use a new version with no calibration and act would silently disappear)

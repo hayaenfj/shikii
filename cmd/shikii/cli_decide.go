@@ -148,9 +148,9 @@ func attachReceipt(sp *spec.Spec, st store.Store, d *decide.Decision) {
 		return
 	}
 	r := &decide.Receipt{SpecHash: c.SpecHash, Model: c.Model, Method: c.Method, FittedAt: c.FittedAt, N: c.N, NHuman: c.NHuman, PrecisionAtFit: c.PrecisionAt}
-	if labels, err := st.Labels(sp.ID, c.SpecHash, d.Model); err == nil {
+	if labels, err := linedLabels(st, sp, c.SpecHash, d.Model); err == nil {
 		var human []store.Label
-		for _, l := range store.LatestPerInput(labels) {
+		for _, l := range labels {
 			if store.HumanSource(l.Source) {
 				human = append(human, l)
 			}

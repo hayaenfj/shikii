@@ -79,8 +79,8 @@ func labelsFromFile(sp *spec.Spec, path string, ef endpointFlags, st store.Store
 		switch {
 		case given != nil:
 			l.Raw = given // probability brought in: the model is not called
-		case func() bool { _, ok := stored[store.HashInputs(r.Inputs)]; return ok }():
-			prior := stored[store.HashInputs(r.Inputs)]
+		case func() bool { _, ok := stored[store.HashInputs(sp.StateInputs(r.Inputs))]; return ok }():
+			prior := stored[store.HashInputs(sp.StateInputs(r.Inputs))]
 			l.Raw, l.Model, l.TraceID, l.InputsHash = prior.Raw, prior.Model, prior.TraceID, prior.InputsHash
 			l.Inputs = copyInputs(r.Inputs)
 			if !prior.At.IsZero() {

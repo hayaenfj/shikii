@@ -407,6 +407,9 @@ func runTune(o tuneOpts) (*tuneResult, error) {
 	}
 	// --write in the terminal is a statement that someone has read it. Keep it as the meaning check
 	recordMeaningCheck(res, true, "", "terminal --write")
+	if labeledPath == "" {
+		labeledPath = "none" // the run used no file: neither does the calibration of its winner
+	}
 	newPath, err := adoptWording(res, o.ef, o.storeDir, labeledPath, stdout)
 	saveTuneResult(res)
 	if err != nil {

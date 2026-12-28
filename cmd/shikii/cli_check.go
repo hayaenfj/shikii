@@ -182,14 +182,29 @@ func liftedWithoutTruth(c spec.Calibration, labels []store.Label) (option string
 	return option, bias, mean, lifted
 }
 
-// collectLabels combines store labels with eval.labeled rows that have raw (noul). The model is not called.
-// Raw rows do not say which model's probabilities they are, so use them only when the calibration was fitted on the same file (fitted_on matches).
-func collectLabels(sp *spec.Spec, st store.Store, model, fittedOn string) ([]store.Label, error) {
-	all, err := st.Labels(sp.ID, sp.Hash(), model)
+// linedLabels are the store's truths a line is drawn and judged on: without an outcome's truths a person's checks showed to be wrong
+// (calibrate leaves them out too), the latest truth per input.
+func linedLabels(st store.Store, sp *spec.Spec, hash, model string) ([]store.Label, error) {
+	_, all, err := st.Counts(sp.ID)
 	if err != nil {
 		return nil, err
 	}
-	labels := store.LatestPerInput(all) // counted like calibrate (the latest truth per input)
+	labels := []store.Label{}
+	for _, l := range all {
+		if l.SpecHash == hash && l.Model == model { // as Labels keeps them
+			labels = append(labels, l)
+		}
+	}
+	return store.LatestPerInput(store.WithoutUntrustedOutcome(labels, store.OutcomeAgreement(all), sp.Thresholds.Act)), nil
+}
+
+// collectLabels combines store labels with eval.labeled rows that have raw (noul). The model is not called.
+// Raw rows do not say which model's probabilities they are, so use them only when the calibration was fitted on the same file (fitted_on matches).
+func collectLabels(sp *spec.Spec, st store.Store, model, fittedOn string) ([]store.Label, error) {
+	labels, err := linedLabels(st, sp, sp.Hash(), model) // counted like calibrate
+	if err != nil {
+		return nil, err
+	}
 	if sp.Eval.Labeled == "" || sp.Eval.Labeled != fittedOn {
 		return labels, nil
 	}
