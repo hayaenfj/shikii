@@ -147,13 +147,16 @@ func reasoningView(r *reasoningProgress) reasoningStatus {
 	if trialPendingCount(r) > 0 {
 		v.Next = "Recover pending trial/comparison captures with the same reference. Cite challenged trial results in reasoning update or finish; a report is not proof of success."
 	}
+	if n := len(v.UnreviewedTrials); n > 0 && n == trialPendingCount(r) && !v.WikiPending { // nothing to recover: only the citation is missing
+		v.Next = "Cite each trial of unreviewed_trials (its result challenged the expectation) in the evidence of a reasoning update, then record the result: citing it in result.evidence alone does not settle it, and until then the ending is refused."
+	}
 	if r.Result != nil && !v.Complete {
 		v.ResultSource = r.Result.Source
-		if r.Result.Ready {
+		if r.Result.Ready && !v.WikiPending && len(v.UnreviewedTrials) == 0 { // a result ref cannot finish the work while a note waits: next stays the one that names the notes
 			v.Next = "Record result:{ref:<result_source>} to finish the saved report without repeating its body or pinned evidence."
 		}
 	}
-	if r.Result != nil && r.Result.Ready && r.Result.ReviewGeneration != r.Generation && !v.Complete {
+	if r.Result != nil && r.Result.Ready && r.Result.ReviewGeneration != r.Generation && !v.Complete && !v.WikiPending && len(v.UnreviewedTrials) == 0 {
 		v.Next = "Work changed after the saved report. Record the changed result or an explicit ending review; the old result ref cannot cover new work."
 	}
 	if len(v.PendingResults) > 0 {

@@ -30,9 +30,16 @@ func placeNewWorkNote(book notebook.Book, w *workState, n workNote, d notebook.D
 				w.Pending[ref] = d
 				w.PendingOrigins[ref] = key
 			}
+			if w.placedNow == nil {
+				w.placedNow = map[string]bool{}
+			}
+			w.placedNow[ref] = true
 			// The active obligation can be absent (recordNotes reserves it again when an earlier note of the batch retired a
 			// shared one). Placement must never dereference a retired obligation; Pending and PendingOrigins still hold the draft.
 			if required := activeRequiredNote(w); required != nil {
+				if required.Pending != ref {
+					retireWaitingDraft(w, required)
+				}
 				required.Pending = ref
 				required.PendingWork = w.Nonce
 			}

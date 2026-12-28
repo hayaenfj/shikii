@@ -129,6 +129,9 @@ func reserveRequiredNote(book notebook.Book, w *workState, n workNote, save func
 		}
 	}
 	if ref == "" {
+		if _, done := resolvedWorkNote(w, n); done {
+			return "", n, nil // the same resolution sent again (its reply was lost, or another item of the record failed)
+		}
 		if _, known := w.Pending[n.Ref]; n.Ref != "" && !known {
 			return "", n, errors.New("unknown pending or required note reference")
 		}
@@ -178,6 +181,11 @@ func reserveRequiredNote(book notebook.Book, w *workState, n workNote, save func
 		if err = save(); err != nil {
 			return ref, n, err
 		}
+	}
+	if _, waits := w.Pending[entry.Pending]; n.Ref == ref && waits && entry.PendingWork == w.Nonce && reflect.DeepEqual(n.Draft, notebook.Draft{}) {
+		// The required ref and the ref its reply gave out name one draft that waits here: resolve that one, not a second copy of it.
+		n.Ref = entry.Pending
+		return ref, n, nil
 	}
 	_, pendingHere := w.Pending[n.Ref]
 	if n.Ref == ref || n.Ref != "" && n.Ref == entry.Pending && !pendingHere {
@@ -355,6 +363,23 @@ func requiredPublicationIntent(w *workState, n workNote, draft notebook.Draft) s
 	return workHash(n)
 }
 
+// resolvedWorkNote is the note this work saved from the pending ref n names, when n resolves it the same way again: with target new,
+// or into the article it was saved in.
+func resolvedWorkNote(w *workState, n workNote) (workItem, bool) {
+	if n.Ref == "" || !reflect.DeepEqual(n.Draft, notebook.Draft{}) {
+		return workItem{}, false
+	}
+	if _, waits := w.Pending[n.Ref]; waits {
+		return workItem{}, false
+	}
+	for _, item := range w.Saved {
+		if item.Kind == "note" && item.Ref == n.Ref && (n.Target == "new" || n.Target != "" && w.Articles[n.Target].ID == item.ID) {
+			return item, true
+		}
+	}
+	return workItem{}, false
+}
+
 func activeRequiredNote(w *workState) *workRequiredNote {
 	if w.Reasoning == nil || w.ActiveNote == "" {
 		return nil
@@ -383,6 +408,17 @@ func bindRequiredPublication(w *workState, expected store.KnowledgeReference, in
 		slices.Sort(note.ExpectedKeys)
 		note.Expected = &workNotePublication{ID: expected.ID, Revision: expected.Revision, Intent: intent}
 	}
+}
+
+// retireWaitingDraft drops a draft that waits for its placement when a later record replaced or published it: nothing lists it any
+// more, and it kept the work open. The drafts of one record that share an obligation each keep waiting (placedNow).
+func retireWaitingDraft(w *workState, note *workRequiredNote) {
+	if note.PendingWork != w.Nonce || w.placedNow[note.Pending] {
+		return
+	}
+	delete(w.PendingKeys, w.PendingOrigins[note.Pending])
+	delete(w.PendingOrigins, note.Pending)
+	delete(w.Pending, note.Pending)
 }
 
 // Only a completed repair can retire its earlier uncertain reservations.

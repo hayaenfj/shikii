@@ -10,6 +10,9 @@ import (
 
 func recordWorkNote(book notebook.Book, w *workState, n workNote, resolve func([]string) ([]string, error), save func() error, commit workCommitter) (workItem, any, error) {
 	item := workItem{Ref: n.Ref, Kind: "note"}
+	if prior, done := resolvedWorkNote(w, n); done {
+		return prior, nil, nil
+	}
 	d, err := prepareWorkNoteDraft(w, n, resolve)
 	if err != nil {
 		return item, nil, err

@@ -52,6 +52,7 @@ func (b *workRecordBatch) recordNotes(noteRefs []string) ([]string, bool) {
 					e = err
 				} else {
 					finishRequiredPublication(w, entry)
+					retireWaitingDraft(w, entry)
 					delete(w.Reasoning.RequiredNotes, noteRefs[i])
 				}
 			}

@@ -207,6 +207,7 @@ type workState struct {
 	CoverageShown   []string                            `json:"coverage_shown,omitempty"`
 	CoverageHandled []string                            `json:"coverage_handled,omitempty"` // sources of the results whose coverage was handled: newest first, at most workCoverageHandledMax (work_coverage.go)
 	CoverageLeft    []string                            `json:"coverage_left,omitempty"`    // sources of the results whose row of remaining was given to the ledger: newest first, at most workCoverageHandledMax
+	placedNow       map[string]bool                     // the pending note refs this record gave out; never saved
 	citingEvidence  bool                                // a refusal names what evidence can cite, not every source; never saved
 }
 type workToken struct {
@@ -762,7 +763,7 @@ func cmdWork(args []string) error {
 	if cliDefault {
 		req.MaxBytes = cliPrepareBytes
 	}
-	root, scope, err := currentProjectStore()
+	root, scope, err := agentProjectStore()
 	if err != nil {
 		return err
 	}
