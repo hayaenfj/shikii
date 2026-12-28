@@ -11,7 +11,7 @@ import (
 )
 
 // adoptWording writes the winner as a new version and calibrates on the spot. It marks the result as adopted (saving json / md is the caller's job).
-func adoptWording(res *tuneResult, ef endpointFlags, storeDir, labeledPath string, reports ...io.Writer) (string, error) {
+func adoptWording(res *tuneResult, ef endpointFlags, storeDir string, reports ...io.Writer) (string, error) {
 	base, err := spec.Load(res.SpecPath)
 	if err != nil {
 		return "", err
@@ -35,8 +35,8 @@ func adoptWording(res *tuneResult, ef endpointFlags, storeDir, labeledPath strin
 	if err != nil {
 		return "", err
 	}
-	lab := labeledPath
-	if lab == "" {
+	lab := res.Labeled
+	if lab == "" { // a run of 0.48.1 or earlier does not say
 		lab = "none"
 		if _, err := os.Stat(base.Eval.Labeled); err == nil { // a missing file is left out, as the run left it out (named, calibrate refuses it)
 			lab = base.Eval.Labeled

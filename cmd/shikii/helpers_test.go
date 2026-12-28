@@ -799,7 +799,7 @@ func wordingCheckFixture(t *testing.T) (agent, repo string, res *tuneResult) {
 	}
 	saveTuneResult(res)
 	old := wordingAdopt
-	wordingAdopt = func(r *tuneResult, ef endpointFlags, storeDir, labeled string, reports ...io.Writer) (string, error) {
+	wordingAdopt = func(r *tuneResult, ef endpointFlags, storeDir string, reports ...io.Writer) (string, error) {
 		base, err := os.ReadFile(r.SpecPath)
 		if err != nil {
 			return "", err

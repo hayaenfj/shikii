@@ -360,10 +360,10 @@ func TestAuditPageAdoptDuringAgentAdoption(t *testing.T) {
 	t.Cleanup(srv.Close)
 	inner := wordingAdopt
 	var adoptCode, reviewCode int
-	wordingAdopt = func(r *tuneResult, ef endpointFlags, storeDir, labeled string, reports ...io.Writer) (string, error) {
+	wordingAdopt = func(r *tuneResult, ef endpointFlags, storeDir string, reports ...io.Writer) (string, error) {
 		adoptCode, _ = postJSON(t, srv.URL+"/v1/tune/adopt", map[string]any{"spec": res.SpecID, "run": res.Run, "meaning_same": true})
 		reviewCode, _ = postJSON(t, srv.URL+"/v1/tune/review", map[string]any{"spec": res.SpecID, "run": res.Run, "keep": true})
-		return inner(r, ef, storeDir, labeled, reports...)
+		return inner(r, ef, storeDir, reports...)
 	}
 	if out, err := submitWordingCheck(t, checkBody(res, "same")); err != nil || out["adopted"] != true {
 		t.Fatalf("the agent's adoption: %v %v", out, err)

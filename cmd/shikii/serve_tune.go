@@ -308,7 +308,7 @@ func (s *server) handleTuneAdopt(w http.ResponseWriter, r *http.Request) {
 				err = fmt.Errorf("adopt panicked: %v", r)
 			}
 		}()
-		return adoptWording(res, s.o.ef, s.o.storeDir, "", &buf)
+		return adoptWording(res, s.o.ef, s.o.storeDir, &buf)
 	}()
 	saveTuneResult(res)
 	if err != nil {

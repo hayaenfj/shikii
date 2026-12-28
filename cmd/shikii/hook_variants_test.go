@@ -239,9 +239,9 @@ func TestPatch099WordingAdoptionUsesTheHooksEndpoints(t *testing.T) {
 	t.Setenv("SHIKII_MODEL", "")
 	var got endpointFlags
 	adopt := wordingAdopt
-	wordingAdopt = func(r *tuneResult, ef endpointFlags, storeDir, labeled string, reports ...io.Writer) (string, error) {
+	wordingAdopt = func(r *tuneResult, ef endpointFlags, storeDir string, reports ...io.Writer) (string, error) {
 		got = ef
-		return adopt(r, ef, storeDir, labeled, reports...)
+		return adopt(r, ef, storeDir, reports...)
 	}
 	if out, err := submitWordingCheck(t, checkBody(res, "same")); err != nil || out["adopted"] != true {
 		t.Fatalf("precondition: adopted: %v %v", out, err)
@@ -415,7 +415,7 @@ func TestWordingCheckIsAskedAgainOnALaterDay(t *testing.T) {
 // Audit 0.9.2 (English), medium 5: when the agent said "same" but the new wording could not be adopted (calibration failed), the person is told once.
 func TestWordingSameButNotAdoptedIsToldToThePerson(t *testing.T) {
 	agent, _, res := wordingCheckFixture(t)
-	wordingAdopt = func(r *tuneResult, ef endpointFlags, storeDir, labeled string, reports ...io.Writer) (string, error) {
+	wordingAdopt = func(r *tuneResult, ef endpointFlags, storeDir string, reports ...io.Writer) (string, error) {
 		return "", fmt.Errorf("not adopted: the new wording could not be calibrated")
 	}
 	out, err := submitWordingCheck(t, checkBody(res, "same"))
@@ -437,7 +437,7 @@ func TestWordingSameButNotAdoptedIsToldToThePerson(t *testing.T) {
 func TestWordingCheckAdoptsAfterTheFolderMoved(t *testing.T) {
 	agent, _, res := wordingCheckFixture(t)
 	var adoptedFrom string
-	wordingAdopt = func(r *tuneResult, ef endpointFlags, storeDir, labeled string, reports ...io.Writer) (string, error) {
+	wordingAdopt = func(r *tuneResult, ef endpointFlags, storeDir string, reports ...io.Writer) (string, error) {
 		if _, err := os.Stat(r.SpecPath); err != nil {
 			return "", err
 		}
@@ -481,7 +481,7 @@ func TestWordingNoticesUsePlainWordsAndTitle(t *testing.T) {
 		},
 		"failed": func(t *testing.T) (string, *tuneResult) {
 			agent, _, res := wordingCheckFixture(t)
-			wordingAdopt = func(r *tuneResult, ef endpointFlags, storeDir, labeled string, reports ...io.Writer) (string, error) {
+			wordingAdopt = func(r *tuneResult, ef endpointFlags, storeDir string, reports ...io.Writer) (string, error) {
 				return "", fmt.Errorf("not adopted: the new wording could not be calibrated")
 			}
 			if _, err := submitWordingCheck(t, checkBody(res, "same")); err != nil {

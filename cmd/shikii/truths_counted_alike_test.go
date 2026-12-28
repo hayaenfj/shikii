@@ -197,3 +197,32 @@ func TestRedoDoesNotMakeAnOldAnswerTheNewest(t *testing.T) {
 		t.Fatalf("asking the AI again turned the truth of the text back to the older answer: %s", got)
 	}
 }
+
+func TestLabeledNoneHoldsForTheAdoptionOnThePage(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	root := filepath.Join(dir, ".shikii")
+	srv := wordingSensitiveModel(t)
+	path := specWithVariants(t, dir)
+	os.WriteFile("rows.json", []byte(`[{"inputs":{"message":"fix from the file"},"truth":"change_request"}]`), 0o644)
+	nameLabeledFile(t, path, "rows.json")
+	keepTruths(t, path, root)
+	capture(t, func() error {
+		return cmdTune([]string{path, "--local", srv.URL, "--store", root, "--model", "m", "--labeled", "none"})
+	})
+	s := httptest.NewServer(newServer(serveOpts{specsDir: filepath.Dir(path), storeDir: root, ef: endpointFlags{model: "m", local: srv.URL}}))
+	defer s.Close()
+	res, err := latestTuneResult(filepath.Join(dir, "wiki"), "intent")
+	if err != nil {
+		res, err = latestTuneResult(filepath.Join(root, "wiki"), "intent")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, out := postJSON(t, s.URL+"/v1/tune/adopt", map[string]any{"spec": "intent", "run": res.Run, "meaning_same": true})
+	v2 := mustLoad(t, filepath.Join(dir, "decisions", "intent-v2.yaml"))
+	t.Logf("adopt %d %v", code, out["error"])
+	if v2.Calibration[0].FittedOn != "" {
+		t.Errorf("adopted on the page after tune --labeled none: calibrated on %q, n=%d (12 truths were scored)", v2.Calibration[0].FittedOn, v2.Calibration[0].N)
+	}
+}

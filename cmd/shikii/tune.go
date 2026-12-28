@@ -120,6 +120,7 @@ type tuneResult struct {
 	Adoptable     bool              `json:"adoptable"`
 	Decision      string            `json:"decision"`
 	Lesson        string            `json:"lesson"`
+	Labeled       string            `json:"labeled,omitempty"` // the file of truths the run used, "none" without one: the winner is calibrated on the same truths, on the page too
 	WinnerVariant *spec.Variant     `json:"winner_variant,omitempty"`
 	WinnerWording *wording          `json:"winner_wording,omitempty"`
 	Current       *wording          `json:"current_wording,omitempty"`
@@ -290,7 +291,11 @@ func runTune(o tuneOpts) (*tuneResult, error) {
 	if abs, err := filepath.Abs(specPath); err == nil {
 		specPath = abs
 	}
-	res := &tuneResult{SpecID: sp.ID, SpecPath: specPath, SpecHash: sp.Hash(), Version: sp.Version, Model: current.model, Truths: len(bank),
+	labeledUsed := labeledPath
+	if labeledUsed == "" {
+		labeledUsed = "none"
+	}
+	res := &tuneResult{SpecID: sp.ID, SpecPath: specPath, SpecHash: sp.Hash(), Version: sp.Version, Model: current.model, Truths: len(bank), Labeled: labeledUsed,
 		At: time.Now().Format(time.RFC3339), Current: wordingOf(sp)}
 	// table
 	fmt.Fprintf(stdout, "%-14s %6s %7s %9s %8s  %s\n", "candidate", "top-1", "brier", "prec@act", "rec@act", "what changes")
@@ -407,10 +412,7 @@ func runTune(o tuneOpts) (*tuneResult, error) {
 	}
 	// --write in the terminal is a statement that someone has read it. Keep it as the meaning check
 	recordMeaningCheck(res, true, "", "terminal --write")
-	if labeledPath == "" {
-		labeledPath = "none" // the run used no file: neither does the calibration of its winner
-	}
-	newPath, err := adoptWording(res, o.ef, o.storeDir, labeledPath, stdout)
+	newPath, err := adoptWording(res, o.ef, o.storeDir, stdout)
 	saveTuneResult(res)
 	if err != nil {
 		return res, err
