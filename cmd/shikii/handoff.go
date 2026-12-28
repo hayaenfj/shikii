@@ -20,6 +20,7 @@ import (
 
 func runHandoff(root string, req notebookRequest) (any, error) {
 	b := handoff.Book{Store: root}
+	req.Path = handoffName(root, req.Path)
 	switch req.Operation {
 	case "handoff_list":
 		list, err := b.List()
@@ -56,10 +57,10 @@ func cmdHandoff(args []string) error {
 		return printAgentUsage("handoff")
 	}
 	usage := usageRefusal("handoff", handoffProblem(args))
-	if len(args) == 0 {
+	if len(args) == 0 || handoffProblem(args) != "" {
 		return usage
 	}
-	root, _, err := currentProjectStore()
+	root, _, err := agentProjectStore()
 	if err != nil {
 		return err
 	}
@@ -86,7 +87,7 @@ func cmdHandoff(args []string) error {
 		if len(args) != 2 {
 			return usage
 		}
-		f, err := (handoff.Book{Store: root}).Read(args[1])
+		f, err := (handoff.Book{Store: root}).Read(handoffName(root, args[1]))
 		if err != nil {
 			return err
 		}
@@ -208,6 +209,15 @@ func (s *server) handleHandoffFile(w http.ResponseWriter, r *http.Request) {
 	}
 	h.Set("Content-Length", fmt.Sprint(e.Size))
 	_, _ = io.Copy(w, io.LimitReader(f, e.Size))
+}
+
+// handoffName takes the whole path shownHandoffPath prints back to the name in the place, on which the place's own checks then run.
+// Any other path stays as it was given.
+func handoffName(root, p string) string {
+	if name, ok := strings.CutPrefix(p, filepath.Join(root, "handoff")+string(filepath.Separator)); ok {
+		return filepath.ToSlash(name)
+	}
+	return p
 }
 
 // shownHandoffPath is how a written work record is named to the person: .shikii/handoff/<name> when the project's folder is the

@@ -234,7 +234,7 @@ func cmdNotebook(args []string) error {
 		}
 		return usageRefusal("wiki", fmt.Sprintf("wiki has no operation %q", args[0]))
 	}
-	root, scope, err := currentProjectStore()
+	root, scope, err := agentProjectStore()
 	if err != nil {
 		return err
 	}
@@ -388,7 +388,7 @@ func cmdWikiWithdraw(args []string) error {
 	if err, extra := decodeStrictObject(data, &w); err != nil || extra {
 		return fmt.Errorf("wiki withdraw needs one JSON object with id, revision, sources and reason: %v", err)
 	}
-	root, scope, err := currentProjectStore()
+	root, scope, err := agentProjectStore()
 	if err != nil {
 		return err
 	}

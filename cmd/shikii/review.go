@@ -456,7 +456,7 @@ func cmdReview(args []string) error {
 		}
 		req.Operation = "submit"
 	}
-	root, scope, err := currentProjectStore()
+	root, scope, err := agentProjectStore()
 	if err != nil {
 		return err
 	}

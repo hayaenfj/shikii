@@ -545,7 +545,7 @@ func cmdReflect(args []string) error {
 		}
 		req.Operation = args[0]
 	}
-	root, scope, err := currentProjectStore()
+	root, scope, err := agentProjectStore()
 	if err != nil {
 		return err
 	}

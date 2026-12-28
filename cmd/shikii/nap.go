@@ -825,7 +825,7 @@ func cmdNap(args []string) error {
 		}
 		return errors.New("nap takes no arguments and reads no standard input\n" + strings.TrimRight(napUsage, "\n"))
 	}
-	root, scope, err := currentProjectStore()
+	root, scope, err := agentProjectStore()
 	if err != nil {
 		return err
 	}
