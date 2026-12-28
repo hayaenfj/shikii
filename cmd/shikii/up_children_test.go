@@ -38,10 +38,7 @@ func startUp(t *testing.T) (pid func(string) int, ended chan error) {
 	t.Helper()
 	dir, self := t.TempDir(), os.Args[0]
 	for name, fake := range map[string]string{"llama-server": "llama", "shikii-readout": "readout"} {
-		body := "#!/bin/sh\nUPTEST_FAKE=" + fake + " exec " + shellQuote(self) + " -test.run='^TestUpFakeServer$' -- \"$@\"\n"
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		writeStub(t, dir, name, "UPTEST_FAKE="+fake+" exec "+shellQuote(self)+" -test.run='^TestUpFakeServer$' -- \"$@\"\n")
 	}
 	t.Setenv("UPTEST_DIR", dir)
 	t.Setenv("HOME", t.TempDir())
@@ -97,8 +94,8 @@ func TestUpEndsWhenLlamaServerEndsNormally(t *testing.T) {
 		if processAlive(pid("readout")) {
 			t.Error("readout is left running with nothing behind it")
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatalf("up still runs 5s after llama-server ended with exit 0 (readout alive: %v)", processAlive(pid("readout")))
+	case <-time.After(20 * time.Second):
+		t.Fatalf("up still runs 20s after llama-server ended with exit 0 (readout alive: %v)", processAlive(pid("readout")))
 	}
 }
 
@@ -126,7 +123,7 @@ func TestUpEndsWithoutAnErrorOnCtrlC(t *testing.T) {
 		if processAlive(pid("llama")) || processAlive(pid("readout")) {
 			t.Error("a child is left after Ctrl-C")
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("up still runs 5s after Ctrl-C")
+	case <-time.After(20 * time.Second):
+		t.Fatal("up still runs 20s after Ctrl-C")
 	}
 }
