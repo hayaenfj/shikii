@@ -25,6 +25,9 @@ func TestUpFakeServer(t *testing.T) {
 			port = os.Args[i+1]
 		}
 	}
+	if os.Getenv("UPTEST_LOADING") != "" { // as llama-server while it downloads the model: it runs, and answers nothing yet
+		port = "0"
+	}
 	os.WriteFile(filepath.Join(os.Getenv("UPTEST_DIR"), os.Getenv("UPTEST_FAKE")), []byte(strconv.Itoa(os.Getpid())), 0o600)
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGTERM)
@@ -35,6 +38,14 @@ func TestUpFakeServer(t *testing.T) {
 }
 
 func startUp(t *testing.T) (pid func(string) int, ended chan error) {
+	t.Helper()
+	pid, ended = startUpTo(t, "readout")
+	time.Sleep(1500 * time.Millisecond) // past "ready"
+	return pid, ended
+}
+
+// startUpTo starts up and waits for the named child.
+func startUpTo(t *testing.T, child string) (pid func(string) int, ended chan error) {
 	t.Helper()
 	dir, self := t.TempDir(), os.Args[0]
 	for name, fake := range map[string]string{"llama-server": "llama", "shikii-readout": "readout"} {
@@ -73,13 +84,12 @@ func startUp(t *testing.T) (pid func(string) int, ended chan error) {
 	})
 	ended = make(chan error, 1)
 	go func() { ended <- cmdUp([]string{"--port", strconv.Itoa(port)}) }()
-	for i := 0; pid("readout") == 0; i++ {
+	for i := 0; pid(child) == 0; i++ {
 		if i > 200 {
 			t.Fatal("the fakes did not start")
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	time.Sleep(1500 * time.Millisecond) // past "ready"
 	return pid, ended
 }
 
@@ -125,5 +135,26 @@ func TestUpEndsWithoutAnErrorOnCtrlC(t *testing.T) {
 		}
 	case <-time.After(20 * time.Second):
 		t.Fatal("up still runs 20s after Ctrl-C")
+	}
+}
+
+// The first run downloads the model for minutes. Told to stop then, up takes llama-server with it.
+func TestUpStoppedBeforeReadyLeavesNoLlamaServer(t *testing.T) {
+	guard := make(chan os.Signal, 1) // without up's own handler the signal would end the test process
+	signal.Notify(guard, syscall.SIGTERM)
+	defer signal.Stop(guard)
+	t.Setenv("UPTEST_LOADING", "1")
+	pid, ended := startUpTo(t, "llama")
+	syscall.Kill(os.Getpid(), syscall.SIGTERM)
+	select {
+	case err := <-ended:
+		if err != nil {
+			t.Fatalf("being told to stop is a normal end: %v", err)
+		}
+		if processAlive(pid("llama")) {
+			t.Error("llama-server is left running")
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("up does not take the signal before it is ready")
 	}
 }

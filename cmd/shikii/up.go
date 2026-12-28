@@ -211,6 +211,9 @@ func cmdUp(args []string) error {
 	fmt.Fprintln(stdout, "starting:", strings.Join(p.server, " "))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	sig := make(chan os.Signal, 1) // from before the first child: a signal while the model is still downloading must not leave it running
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sig)
 	srv := exec.CommandContext(ctx, p.server[0], p.server[1:]...)
 	srv.Stdout, srv.Stderr = os.Stderr, os.Stderr
 	if err := srv.Start(); err != nil {
@@ -227,8 +230,10 @@ func cmdUp(args []string) error {
 wait:
 	for {
 		select {
-		case err := <-exited:
-			return fmt.Errorf("llama-server exited before becoming healthy: %v", err)
+		case <-sig:
+			return nil
+		case <-exited:
+			return stoppedUnlessAsked(sig, "llama-server exited before becoming healthy", srv)
 		case <-deadline:
 			break wait
 		case <-time.After(2 * time.Second):
@@ -253,10 +258,12 @@ wait:
 	defer func() { cancel(); <-roGone }()
 	for ready := false; !ready; {
 		select {
-		case err := <-roExited:
-			return fmt.Errorf("shikii-readout exited before becoming healthy: %v", err)
-		case err := <-exited:
-			return fmt.Errorf("llama-server stopped: %v", err)
+		case <-sig:
+			return nil
+		case <-roExited:
+			return stoppedUnlessAsked(sig, "shikii-readout exited before becoming healthy", ro)
+		case <-exited:
+			return stoppedUnlessAsked(sig, "llama-server stopped", srv)
 		case <-time.After(time.Second):
 			ready = probe(front).up
 		}
@@ -266,26 +273,24 @@ wait:
 		kind = "decision model, passed through by shikii-readout"
 	}
 	fmt.Fprint(stdout, upReady(*store, probe(front).model, kind, front))
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	select {
 	case <-sig:
 		return nil
 	case <-exited: // whatever its exit code (llama-server ends with 0 when it is told to stop): readout alone answers nothing
-		return stoppedUnlessAsked(sig, "llama-server", srv)
+		return stoppedUnlessAsked(sig, "llama-server stopped", srv)
 	case <-roExited:
-		return stoppedUnlessAsked(sig, "shikii-readout", ro)
+		return stoppedUnlessAsked(sig, "shikii-readout stopped", ro)
 	}
 }
 
-// stoppedUnlessAsked is how up ends when a child ended after ready: an error that names it, or nil when the person pressed Ctrl-C. In a
+// stoppedUnlessAsked is how up ends when a child ended: an error that says what happened, or nil when the person pressed Ctrl-C. In a
 // terminal Ctrl-C reaches the children too, so one may be gone a moment before up reads its own signal.
-func stoppedUnlessAsked(sig <-chan os.Signal, name string, child *exec.Cmd) error {
+func stoppedUnlessAsked(sig <-chan os.Signal, what string, child *exec.Cmd) error {
 	select {
 	case <-sig:
 		return nil
 	case <-time.After(500 * time.Millisecond):
-		return fmt.Errorf("%s stopped (%v)", name, child.ProcessState)
+		return fmt.Errorf("%s (%v)", what, child.ProcessState)
 	}
 }
 
