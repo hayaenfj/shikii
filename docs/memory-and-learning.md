@@ -158,6 +158,7 @@ This comparison is with the public description of the memory feature as checked 
 | 0.47.3 | No change in how shikii remembers or in the lessons it hands over. The question asked after the work, whether the changes were within what was asked, is asked on 1 request in 20 once 300 truths all have the same answer. |
 | 0.48.0 | A decision model is optional. With no API key and no local model chosen, shikii hands over the lessons without asking a model whether each one applies, and finds the page for a new lesson by search. |
 | 0.48.1 | No change in how shikii remembers or in the lessons it hands over. `shikii up`, `shikii doctor` and `shikii hook install` follow the project's choice of model when they speak about the local model. |
+| 0.48.2 | No change in how lessons are chosen or handed over. An article that waits for a place closes its work once it is settled, and saving from a folder where shikii is not initialized is refused. |
 
 What was thought at each version is under "Looking back at each version" at the end. Details of each change are in the [changelog](../CHANGELOG.md), how to use shikii is in the [guide](guide.md), and how knowledge is handed over through MCP is in [MCP knowledge delivery](mcp-knowledge.md).
 
@@ -698,3 +699,7 @@ What these numbers do not show: they come from one project and one model, and a 
 ### In 0.48.1, nothing changes for remembering
 
 0.48.1 changes neither how shikii remembers nor which lessons it hands over. It corrects what `shikii up`, `shikii doctor` and `shikii hook install` say and do about the local model: they now follow the project of the current folder and its choice of model, and name the key that is set.
+
+### In 0.48.2, saving is more reliable
+
+0.48.2 does not change how lessons are chosen or handed over. When the agent settles an article that waits for a place, the work closes, and the next step shikii gives is one it accepts. `shikii wiki`, `work`, `reflect`, `review`, `nap` and `handoff` save nothing in a folder where shikii is not initialized: they say to run the command in the original project or to run `shikii init`. `shikii forget` keeps the copy of a conversation that another session still refers to.

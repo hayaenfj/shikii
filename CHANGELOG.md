@@ -2,6 +2,44 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
+## 0.48.2 — Fixes for lost text, stuck work and checks that let changes through
+
+This version fixes mistakes across the commands, the hooks and the pages. In a few cases, text you or your agent wrote could be lost, so updating is recommended. If work in a session is already stuck because an article waits for a place, updating does not free that work: ask the agent to save one more article in the same work.
+
+### Fixes
+
+**Your files and records**
+
+- `shikii tune` no longer replaces a draft in `wiki/patterns/drafts` that you are editing. When it cannot read the draft, it leaves the file as it is and names it.
+- In a folder where shikii is not initialized, such as a separate Git worktree, `shikii handoff`, `wiki`, `work`, `reflect`, `review` and `nap` no longer create a new `.shikii/`. They stop and say where to run the command. Before, a report saved there disappeared when the worktree was removed.
+- `shikii forget` now keeps the copy of a conversation that another session still refers to.
+- `shikii import` now refuses a CSV file that is not UTF-8 and says how to save it again. Before, it imported Japanese text from a Shift_JIS file as unreadable characters.
+- `shikii tune` now adds the line of a new run to the "Runs" section of a decision's page, even when you added a section after it.
+
+**The agent's work**
+
+- When the agent settles an article that waits for a place, the work now closes. Before, shikii could keep asking the agent to continue, in later requests of the same session too.
+- The next step shikii gives the agent is now one that shikii accepts.
+- When three or more conversations wait for a review, `shikii reflect` now shows what to score in all of them.
+- `shikii handoff read` now opens every text file that `shikii handoff write` saved, and accepts the full path that shikii shows. The list no longer fails when a file is deleted while it is read.
+
+**Checks and decisions**
+
+- The checks that stop a change, such as the one for forbidden words, now work when the project has a file or folder that Git cannot add. Before, they let the change through.
+- `shikii check` and `shikii drift` now use the same answers as `shikii calibrate`. Before, `shikii check` could fail a threshold that `shikii calibrate` had just written.
+- `shikii tune` can now adopt a better wording when the decision's file of labeled examples is missing, follows `--labeled none` when it adopts, and no longer counts one example twice because of an unused column.
+- `shikii calibrate` keeps the threshold it found when the following step, which adds context, fails.
+- "Ask the AI again" on an old answer no longer brings the old answer back over a newer one.
+- The model that proposes wordings for `shikii tune` now receives the newest lessons of a long page, and its proposals are read when it adds a remark after them. Pages saved with Windows line endings are read too.
+
+**Setup and pages**
+
+- `shikii up` now stops when `llama-server` or `shikii-readout` ends, and leaves neither of them running.
+- `shikii uninstall` and `shikii hook install` now recognize the hooks in a Claude Code `settings.json` that has comments.
+- `shikii doctor` now says when the program that Antigravity's settings point to is gone.
+- The GitHub Action's `version` now accepts a full commit hash.
+- On the page, an answer such as "not B" now shows the name of the choice, and the card that compares two wordings now shows the descriptions of the choices when only they differ.
+
 ## 0.48.1 — `shikii up`, `shikii doctor` and `shikii hook install` follow the project's choice of model
 
 Some commands looked at the wrong project, or gave advice that did not work, when they spoke about the local model. Apart from updating, there is nothing for you to do.
