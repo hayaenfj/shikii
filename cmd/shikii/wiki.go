@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -54,7 +55,7 @@ func readClaimPage(path string) (claimPage, string, error) {
 	if err != nil {
 		return pg, "", err
 	}
-	s := string(b)
+	s := strings.ReplaceAll(string(b), "\r\n", "\n") // a page an editor saved with CRLF is the same page
 	if !strings.HasPrefix(s, "---\n") {
 		return pg, s, nil
 	}
@@ -278,7 +279,8 @@ func runRetest(ctx context.Context, root string, rt *claimRetest, labeled string
 
 // updateClaims grows the wiki from the scoring of a tune run (the model is not called again):
 //  1. drafts a candidate that significantly beat current (pairwise wins and losses, one-sided sign test p ≤ 0.05) as a claim draft (wiki/patterns/drafts/<spec>-<candidate>.md, status draft).
-//     If the same draft exists, evidence is appended. A person rewrites the draft into a general claim, moves it to patterns/ and sets the status
+//     If the same draft exists, evidence is appended; a file there that cannot be read as that claim (a person is in the middle of
+//     rewriting it) is left as it is and named in the error, after the other candidates are done. A person rewrites the draft into a general claim, moves it to patterns/ and sets the status
 //  2. for existing claims with this spec as retest (patterns/*.md and drafts/*.md), if better and than are among this run's candidates, this run's scoring is appended as evidence
 func updateClaims(wikiDir string, sp *spec.Spec, cands []candidate, scores []candScore, run string, human int) (drafted, updated int, err error) {
 	byName := map[string]candScore{}
@@ -352,6 +354,7 @@ func updateClaims(wikiDir string, sp *spec.Spec, cands []candidate, scores []can
 		seen[pg.Retest.Better+"\x00"+pg.Retest.Than] = true
 	}
 	// 1. draft candidates that won significantly (except those that already have a claim)
+	var kept []error // the files left as they are
 	for _, c := range cands {
 		if c.name == "current" || seen[c.name+"\x00current"] {
 			continue
@@ -361,6 +364,13 @@ func updateClaims(wikiDir string, sp *spec.Spec, cands []candidate, scores []can
 			continue
 		}
 		path := filepath.Join(wikiDir, "patterns", "drafts", sp.ID+"-"+c.name+".md")
+		if _, err := os.Lstat(path); err == nil {
+			kept = append(kept, fmt.Errorf("%s was left as it is: it is not a readable claim that %s is better than current (fix its front matter, or move the file away)", path, c.name))
+			continue
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			kept = append(kept, err)
+			continue
+		}
 		pg := claimPage{
 			Claim:     fmt.Sprintf("in %s, candidate %s is right more often than current (%s)", sp.ID, c.name, describeVariant(sp, c.sp)),
 			Status:    "draft",
@@ -377,5 +387,5 @@ func updateClaims(wikiDir string, sp *spec.Spec, cands []candidate, scores []can
 		}
 		drafted++
 	}
-	return drafted, updated, nil
+	return drafted, updated, errors.Join(kept...)
 }

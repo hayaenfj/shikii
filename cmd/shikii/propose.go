@@ -81,7 +81,7 @@ func wikiContext(wikiDir string, sp *spec.Spec, model string) string {
 		}
 		s := strings.TrimSpace(string(data))
 		if len([]rune(s)) > max {
-			s = string([]rune(s)[:max]) + "\n…"
+			s = cutWikiPage(s, max)
 		}
 		fmt.Fprintf(&b, "\n### %s (%s)\n%s\n", title, filepath.Base(path), s)
 	}
@@ -102,6 +102,27 @@ func wikiContext(wikiDir string, sp *spec.Spec, model string) string {
 		}
 	}
 	return b.String()
+}
+
+// cutWikiPage cuts a page to about max characters. A decision's page lists its runs oldest first under "## Runs", and the newest lessons
+// are what a proposer needs, so the start of what is above that list and the end of the list are kept.
+func cutWikiPage(s string, max int) string {
+	const heading = "\n## Runs\n"
+	above, runs, ok := strings.Cut(s, heading)
+	if !ok {
+		return string([]rune(s)[:max]) + "\n…"
+	}
+	a, r := []rune(above), []rune(runs)
+	if keep := max - min(len(r), max/2); len(a) > keep {
+		a = append(a[:keep:keep], []rune("\n…")...)
+	}
+	if keep := max - min(len(a), max/2); len(r) > keep {
+		r = r[len(r)-keep:]
+		if i := strings.Index(string(r), "\n"); i >= 0 { // from the start of a line
+			r = []rune("…" + string(r)[i:])
+		}
+	}
+	return string(a) + "\n" + heading + string(r)
 }
 
 // modelSlug makes a wiki page name from a model name (dropping quantization and layout suffixes).
@@ -264,15 +285,15 @@ func parseProposals(content string) ([]proposal, error) {
 	var props []proposal
 	var lastErr error
 	parsed := false
-	// A [ in the preamble is fine: look for the first [ ... last ] that reads as an array
+	// A [ in the preamble is fine: look for the first [ that starts an array of proposals. What follows the array is not read, and an
+	// empty array is passed over, since the proposals may come after it
 	for i := strings.Index(content, "["); i >= 0 && i < len(content); {
-		j := strings.LastIndex(content, "]")
-		if j <= i {
-			break
-		}
-		if err := json.Unmarshal([]byte(content[i:j+1]), &props); err == nil {
+		props = nil
+		if err := json.NewDecoder(strings.NewReader(content[i:])).Decode(&props); err == nil {
 			parsed = true
-			break
+			if len(props) > 0 {
+				break
+			}
 		} else {
 			lastErr = err
 		}

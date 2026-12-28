@@ -379,7 +379,10 @@ func runTune(o tuneOpts) (*tuneResult, error) {
 	res.Run = strings.TrimSuffix(filepath.Base(runPath), ".md")
 	// Grows by itself: a candidate that won significantly becomes a claim draft, and this run is added as evidence to existing claims (the model is not called again)
 	if drafted, updated, err := updateClaims(o.wikiDir, sp, cands, scores, res.Run, humanTruths(bank)); err != nil {
-		fmt.Fprintf(stdout, "note: wiki claims not updated: %v\n", err)
+		fmt.Fprintf(stdout, "note: wiki claims not all updated: %v\n", err)
+		if drafted+updated > 0 {
+			fmt.Fprintf(stdout, "wiki: %d claim(s) drafted, %d claim(s) given new evidence from this run\n", drafted, updated)
+		}
 	} else if drafted+updated > 0 {
 		fmt.Fprintf(stdout, "wiki: %d claim(s) drafted, %d claim(s) given new evidence from this run\n", drafted, updated)
 	}
