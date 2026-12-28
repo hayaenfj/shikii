@@ -150,7 +150,12 @@ func addTrackedIgnored(ctx context.Context, top string, env, filters []string) b
 	if gitIndex(ctx, top, env, strings.NewReader(paths.String()), args...) == nil {
 		return true
 	}
-	// update-index stops at the first file it cannot read: add the ones that can be read, as git add --ignore-errors does
+	// update-index stops at the first file it cannot read, or whose required filter does not run: add the ones that can be read, as
+	// git add --ignore-errors does, without the requirement
+	if len(filters) == 0 {
+		filters = optionalFilters(ctx, top)
+		args = append(filters, args...)
+	}
 	var readable strings.Builder
 	for _, p := range strings.Split(strings.TrimSuffix(paths.String(), "\x00"), "\x00") {
 		full := filepath.Join(top, filepath.FromSlash(p))
@@ -165,7 +170,7 @@ func addTrackedIgnored(ctx context.Context, top string, env, filters []string) b
 		}
 		readable.WriteString(p + "\x00")
 	}
-	return readable.Len() < paths.Len() && gitIndex(ctx, top, env, strings.NewReader(readable.String()), args...) == nil
+	return (readable.Len() < paths.Len() || len(filters) > 0) && gitIndex(ctx, top, env, strings.NewReader(readable.String()), args...) == nil
 }
 
 // gitIndex runs a git command that writes the temporary index (env).

@@ -84,3 +84,16 @@ func TestTreeIsReadWithoutTheProgramOfARequiredFilter(t *testing.T) {
 		os.WriteFile(filepath.Join(dir, "z.bin"), []byte("k\n"), 0o600)
 	})
 }
+
+// The same filter on a file that is tracked and ignored: git add -A never meets it, the second step does.
+func TestTreeIsReadWithARequiredFilterOnATrackedIgnoredFile(t *testing.T) {
+	treeOfOneChange(t, func(dir string, git func(...string)) {
+		os.WriteFile(filepath.Join(dir, "z.bin"), []byte("k\n"), 0o600)
+		git("add", "-A")
+		git("commit", "-q", "-m", "x")
+		os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("*.bin\n"), 0o600)
+		os.WriteFile(filepath.Join(dir, ".gitattributes"), []byte("*.bin filter=lfs\n"), 0o600)
+		git("config", "filter.lfs.clean", "no-such-git-lfs clean")
+		git("config", "filter.lfs.required", "true")
+	})
+}
