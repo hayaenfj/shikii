@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -79,7 +80,7 @@ func wikiContext(wikiDir string, sp *spec.Spec, model string) string {
 		if err != nil {
 			return
 		}
-		s := strings.TrimSpace(string(data))
+		s := strings.TrimSpace(strings.ReplaceAll(string(data), "\r\n", "\n"))
 		if len([]rune(s)) > max {
 			s = cutWikiPage(s, max)
 		}
@@ -104,20 +105,21 @@ func wikiContext(wikiDir string, sp *spec.Spec, model string) string {
 	return b.String()
 }
 
-// cutWikiPage cuts a page to about max characters. A decision's page lists its runs oldest first under "## Runs", and the newest lessons
-// are what a proposer needs, so the start of what is above that list and the end of the list are kept.
-func cutWikiPage(s string, max int) string {
+// cutWikiPage cuts a page to about limit characters. A decision's page lists its runs oldest first under "## Runs", and a proposer needs
+// both the rules a person wrote above that list and the newest lessons: up to limit of what is above is kept, and the end of the list gets
+// what is left, but never less than half of limit.
+func cutWikiPage(s string, limit int) string {
 	const heading = "\n## Runs\n"
 	above, runs, after := splitRuns(s)
 	above += after // a section a person wrote after the runs is kept or cut with what is above them
 	if runs == "" {
-		return string([]rune(s)[:max]) + "\n…"
+		return string([]rune(s)[:limit]) + "\n…"
 	}
 	a, r := []rune(above), []rune(runs)
-	if keep := max - min(len(r), max/2); len(a) > keep {
-		a = append(a[:keep:keep], []rune("\n…")...)
+	if len(a) > limit {
+		a = append(a[:limit:limit], []rune("\n…")...)
 	}
-	if keep := max - min(len(a), max/2); len(r) > keep {
+	if keep := max(limit-len(a), limit/2); len(r) > keep {
 		r = r[len(r)-keep:]
 		if i := strings.Index(string(r), "\n"); i >= 0 { // from the start of a line
 			r = []rune("…" + string(r)[i:])
@@ -291,28 +293,36 @@ func askProposer(ctx context.Context, base, model, system, user string) ([]propo
 	return props, content, err
 }
 
+// says reports whether the proposal rewords anything.
+func (p proposal) says() bool {
+	return p.Question != "" || len(p.Options) > 0 || len(p.Levels) > 0 || p.Template != "" || len(p.Steps) > 0
+}
+
 // parseProposals extracts a JSON array from the reply (even when wrapped in ``` or surrounded by text).
 func parseProposals(content string) ([]proposal, error) {
 	var props []proposal
 	var lastErr error
 	parsed := false
-	// A [ in the preamble is fine: look for the first [ that starts an array of proposals. What follows the array is not read, and an
-	// empty array is passed over, since the proposals may come after it
-	for i := strings.Index(content, "["); i >= 0 && i < len(content); {
-		props = nil
-		if err := json.NewDecoder(strings.NewReader(content[i:])).Decode(&props); err == nil {
-			parsed = true
-			if len(props) > 0 {
-				break
-			}
-		} else {
-			lastErr = err
-		}
-		next := strings.Index(content[i+1:], "[")
-		if next < 0 {
+	// The last array that holds proposals counts: one before it may be a list of something else, or only show the form of the answer.
+	// Text around the arrays is not read.
+	for rest := content; ; {
+		i := strings.Index(rest, "[")
+		if i < 0 {
 			break
 		}
-		i += 1 + next
+		rest = rest[i:]
+		var found []proposal
+		dec := json.NewDecoder(strings.NewReader(rest))
+		if err := dec.Decode(&found); err != nil {
+			lastErr = err
+			rest = rest[1:]
+			continue
+		}
+		parsed = true
+		if slices.ContainsFunc(found, proposal.says) {
+			props = found
+		}
+		rest = rest[dec.InputOffset():]
 	}
 	if !parsed {
 		if lastErr == nil {
@@ -414,6 +424,8 @@ func writeRunPage(wikiDir string, sp *spec.Spec, model string, cands []candidate
 		data = []byte(fmt.Sprintf("# %s\n\n## Rules\n<!-- things every wording of this decision must keep; written by people -->\n\n## Runs\n", sp.ID))
 	}
 	page := string(data)
+	crlf := strings.Contains(page, "\r\n") // a page saved with Windows line endings keeps them
+	page = strings.ReplaceAll(page, "\r\n", "\n")
 	if !strings.Contains(page, "## Runs") {
 		page = strings.TrimRight(page, "\n") + "\n\n## Runs\n"
 	}
@@ -423,6 +435,9 @@ func writeRunPage(wikiDir string, sp *spec.Spec, model string, cands []candidate
 		page, after = above+"\n## Runs\n"+runs, "\n"+strings.TrimLeft(rest, "\n")
 	}
 	page = strings.TrimRight(page, "\n") + fmt.Sprintf("\n- [%s](../runs/%s) — %s. Lesson: %s\n", day+" "+slug, name, decision, lesson) + after
+	if crlf {
+		page = strings.ReplaceAll(page, "\n", "\r\n")
+	}
 	if err := os.WriteFile(specPage, []byte(page), 0o644); err != nil {
 		return "", err
 	}

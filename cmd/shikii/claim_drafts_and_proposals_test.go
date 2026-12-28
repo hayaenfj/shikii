@@ -157,3 +157,61 @@ func TestANewRunIsAddedToTheRunsOfThePage(t *testing.T) {
 		t.Errorf("the runs, then the person's section:\n%s", b)
 	}
 }
+
+// A decision's page saved with Windows line endings is read and written like any other, and keeps them.
+func TestADecisionPageSavedWithCRLF(t *testing.T) {
+	dir := t.TempDir()
+	sp := mustLoad(t, writeSpec(t, dir, "false"))
+	wiki := filepath.Join(dir, "wiki")
+	c, s := claimScores(sp)
+	run := func(l string) {
+		if _, err := writeRunPage(wiki, sp, "m", c, s, 0, false, "kept current", l, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 11; i++ {
+		run("older wording did not help on this data, the options were confused in the same way as before")
+	}
+	run("NEWEST-LESSON")
+	page := filepath.Join(wiki, "specs", "intent.md")
+	b, _ := os.ReadFile(page)
+	os.WriteFile(page, []byte(strings.ReplaceAll(string(b), "\n", "\r\n")), 0o644)
+	if got := wikiContext(wiki, sp, "m"); !strings.Contains(got, "NEWEST-LESSON") {
+		t.Errorf("CRLF page: newest lesson not passed")
+	}
+	os.WriteFile(page, []byte(strings.ReplaceAll(string(b)+"\n## Notes\nmine\n", "\n", "\r\n")), 0o644)
+	run("SECOND")
+	b, _ = os.ReadFile(page)
+	if strings.Index(string(b), "SECOND") > strings.Index(string(b), "## Notes") {
+		t.Errorf("CRLF page: new run after the person's section: %q", string(b)[strings.Index(string(b), "## Notes"):])
+	}
+	if strings.Count(string(b), "\n") != strings.Count(string(b), "\r\n") {
+		t.Errorf("the page's line endings were not kept: %q", b)
+	}
+}
+
+// The rules a person wrote above a long list of runs are passed whole, as far as the page's own limit goes.
+func TestTheRulesAboveManyRunsArePassed(t *testing.T) {
+	dir := t.TempDir()
+	sp := mustLoad(t, writeSpec(t, dir, "false"))
+	wiki := filepath.Join(dir, "wiki")
+	os.MkdirAll(filepath.Join(wiki, "specs"), 0o755)
+	rules := strings.Repeat("- keep the meaning of every option as it is\n", 30) + "- LAST-RULE\n"
+	os.WriteFile(filepath.Join(wiki, "specs", "intent.md"), []byte("# intent\n\n## Rules\n"+rules+"\n## Runs\n"+strings.Repeat("- [d](../runs/x) — kept current. Lesson: none of the candidates beat the current wording\n", 20)), 0o644)
+	if got := wikiContext(wiki, sp, "m"); !strings.Contains(got, "LAST-RULE") {
+		t.Errorf("a person's rule (%d characters of rules) is not passed", len(rules))
+	}
+}
+
+// An array in the preamble that is no list of proposals, or only shows the form of one, does not hide the proposals.
+func TestProposalsAfterAnotherArrayAreRead(t *testing.T) {
+	for _, pre := range []string{
+		`The options are [{"id":"question"},{"id":"other"}]. Proposals: `,
+		`I will answer in the form [{"name":"...","question":"..."}]. `,
+	} {
+		p, err := parseProposals(pre + `[{"name":"short","question":"What is asked?"}]`)
+		if err != nil || len(p) != 1 || p[0].Name != "short" {
+			t.Errorf("%s: got %+v %v", pre, p, err)
+		}
+	}
+}
