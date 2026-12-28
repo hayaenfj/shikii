@@ -18,7 +18,7 @@ This version fixes mistakes across the commands, the hooks and the pages. In a f
 
 **The agent's work**
 
-- When the agent settles an article that waits for a place, the work now closes. Before, shikii could keep asking the agent to continue, in later requests of the same session too. Work that is already stuck this way closes the next time the agent records its result.
+- When the agent settles an article that waits for a place, the work now closes. Before, shikii could keep asking the agent to continue, in later requests of the same session too. Work that is already stuck this way closes the next time the agent records its result, or shikii names the article that is left.
 - The next step shikii gives the agent is now one that shikii accepts.
 - When three or more conversations wait for a review, `shikii reflect` now shows what to score in all of them.
 - `shikii handoff read` now opens every text file that `shikii handoff write` saved, and accepts the full path that shikii shows. The list no longer fails when a file is deleted while it is read.
