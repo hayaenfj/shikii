@@ -95,3 +95,14 @@ func TestReadDoesNotReturnBytesThatAreNotText(t *testing.T) {
 		}
 	}
 }
+
+// write takes a text under any name, so read returns it even when the name is an image's. A real image is still not returned.
+func TestReadReturnsATextNamedLikeAnImage(t *testing.T) {
+	b := Book{Store: t.TempDir()}
+	if _, err := b.Write("audit/shot.png", "a note", false); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := b.Read("audit/shot.png"); err != nil || f.Content != "a note" {
+		t.Errorf("content %q, note %q, err %v", f.Content, f.Note, err)
+	}
+}

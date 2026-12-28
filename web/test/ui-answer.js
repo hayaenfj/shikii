@@ -555,10 +555,15 @@ export function checkAnsweredPartialTruth(target) {
 export function checkWordingAskShowsOptions(target) {
   const latest = { candidates: [], model: 'synthetic', truths: 20, at: '2026-11-10T00:00:00Z', run: 'r42', winner: 'w', adoptable: true, adopted: false, meaning_checks: [{ by: 'agent', verdict: 'unsure', difference: 'd' }],
     current_wording: { question: 'Same?', options: { a: 'old meaning', b: 'kept' } }, winner_wording: { question: 'Same?', options: { a: 'new meaning', b: 'kept' } } };
-  const app = mount(WordingAsk, { target, props: { sp: { id: 'x', titles: {}, tune: { variants: [], latest } } } }); flushSync();
-  const sides = [...target.querySelectorAll('[data-wording-ja]')].map(e => e.textContent.trim());
-  unmount(app);
-  const ok = sides.length === 2 && sides[0].includes('old meaning') && sides[1].includes('new meaning') && !sides.join().includes('kept');
+  // a setting other than English always has translations, and for reworded options both are the same
+  const translated = { ...latest, meaning_checks: [{ ...latest.meaning_checks[0], current_translation: 'same-ja', candidate_translation: 'same-ja' }] };
+  const sides = [latest, translated].flatMap(latest => {
+    const app = mount(WordingAsk, { target, props: { sp: { id: 'x', titles: {}, tune: { variants: [], latest } } } }); flushSync();
+    const shown = [...target.querySelectorAll('[data-wording-ja]')].map(e => e.textContent.trim());
+    unmount(app);
+    return shown;
+  });
+  const ok = sides.length === 4 && [0, 2].every(i => sides[i].includes('old meaning') && sides[i + 1].includes('new meaning')) && !sides.join().includes('kept');
   console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (wording box shows the options that differ: ' + JSON.stringify(sides) + ')');
   return ok;
 }

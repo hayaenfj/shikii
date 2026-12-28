@@ -164,8 +164,8 @@ func (b Book) Open(p string) (*os.File, Entry, error) {
 	return f, Entry{Path: clean, Size: opened.Size(), Modified: opened.ModTime().UTC(), Kind: KindOf(clean)}, nil
 }
 
-// Read reads one item. Text returns its contents, whatever the extension of its name (write takes any name); images and others return
-// only kind and size (view them on the page).
+// Read reads one item. Text returns its contents, whatever the extension of its name (write takes any name, an image's too); images
+// and others return only kind and size (view them on the page).
 func (b Book) Read(p string) (File, error) {
 	f, e, err := b.Open(p)
 	if err != nil {
@@ -173,8 +173,9 @@ func (b Book) Read(p string) (File, error) {
 	}
 	defer f.Close()
 	out := File{Entry: e}
-	if e.Kind == "image" || (e.Kind != "text" && e.Size > readMax) {
-		out.Note = "Not text, so the contents are not returned. View it under \"Work records\" in the knowledge section of the page, or open the file directly"
+	const notText = "Not text, so the contents are not returned. View it under \"Work records\" in the knowledge section of the page, or open the file directly"
+	if e.Kind != "text" && e.Size > readMax {
+		out.Note = notText
 		return out, nil
 	}
 	if e.Size > readMax {
@@ -186,6 +187,9 @@ func (b Book) Read(p string) (File, error) {
 	}
 	if !utf8.Valid(data) || (e.Kind != "text" && bytes.IndexByte(data, 0) >= 0) {
 		out.Note = "Not UTF-8 text, so the contents are not returned"
+		if e.Kind == "image" {
+			out.Note = notText
+		}
 		return out, nil
 	}
 	out.Content = string(data)
