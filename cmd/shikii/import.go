@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -48,6 +49,11 @@ func cmdImport(args []string) error {
 	if err != nil {
 		return fmt.Errorf("%s: header: %w", pos[0], err)
 	}
+	// Excel's "CSV" is Shift_JIS or another local encoding: JSON would keep every such byte as U+FFFD
+	notUTF8 := func(cell string) bool { return !utf8.ValidString(cell) }
+	if slices.ContainsFunc(header, notUTF8) {
+		return fmt.Errorf("%s: the column names are not UTF-8: save the table as \"CSV UTF-8\" and import it again", pos[0])
+	}
 	col := map[string]int{}
 	for i, h := range header {
 		name := strings.TrimSpace(strings.TrimPrefix(h, "\ufeff")) // Excel's UTF-8 BOM sticks to the first column name
@@ -73,10 +79,8 @@ func cmdImport(args []string) error {
 			}
 			return fmt.Errorf("%s: row %d: %w", pos[0], n, err)
 		}
-		for _, cell := range rec {
-			if !utf8.ValidString(cell) { // Excel's "CSV" is Shift_JIS or another local encoding: JSON would keep every such byte as U+FFFD
-				return fmt.Errorf("%s: row %d is not UTF-8: save the table as \"CSV UTF-8\" and import it again", pos[0], n)
-			}
+		if slices.ContainsFunc(rec, notUTF8) {
+			return fmt.Errorf("%s: row %d is not UTF-8: save the table as \"CSV UTF-8\" and import it again", pos[0], n)
 		}
 		inputs := map[string]string{}
 		for name, i := range col {

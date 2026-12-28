@@ -132,6 +132,9 @@ func TestWorkRegressionR2ContractCorrectionEvidence(t *testing.T) {
 func TestWorkRegressionR2ContractCLI(t *testing.T) {
 	b, source := loopBook(t)
 	t.Chdir(b.Scope)
+	if err := writeProjectActivation(b.Root, projectActivation{Version: projectInitVersionNow, Scope: b.Scope}); err != nil {
+		t.Fatal(err)
+	}
 	loopPage(t, b, source, map[string]any{"title": "Synthetic routing policy", "body": strings.Repeat("Routing checks the synthetic owner condition.\n", 55)})
 	input, _ := json.Marshal(map[string]any{"request": "Check synthetic routing.", "query": "routing", "max_bytes": 8192})
 	oldIn, oldOut := stdin, stdout

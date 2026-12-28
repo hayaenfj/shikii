@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -40,5 +41,36 @@ func TestAgentCommandsCreateNoStoreInAnUninitializedFolder(t *testing.T) {
 				t.Errorf("the refusal must say what to do, got: %v", err)
 			}
 		})
+	}
+}
+
+// Files of .shikii shared with git add -f come along into a worktree. It is still no project: a report saved there goes with it.
+func TestAWorktreeWithPartOfTheStoreIsNoProject(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	base := t.TempDir()
+	repo := filepath.Join(base, "repo")
+	git := func(a ...string) {
+		if o, err := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, a...)...).CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, o)
+		}
+	}
+	os.MkdirAll(filepath.Join(repo, ".shikii", "decisions"), 0o755)
+	os.WriteFile(filepath.Join(repo, ".shikii", "decisions", "x.yaml"), []byte("id: x\n"), 0o644)
+	git("init", "-q")
+	git("add", "-f", ".shikii/decisions/x.yaml")
+	git("commit", "-qm", "x")
+	git("worktree", "add", "-q", filepath.Join(base, "wt"))
+	t.Chdir(filepath.Join(base, "wt"))
+	oi, oo := stdin, stdout
+	var out bytes.Buffer
+	stdin, stdout = strings.NewReader("the report"), &out
+	defer func() { stdin, stdout = oi, oo }()
+	err := cmdHandoff([]string{"write", "report.md"})
+	if _, e := os.Stat(filepath.Join(base, "wt", ".shikii", "handoff", "report.md")); e == nil {
+		t.Errorf("the report was saved in the worktree's own .shikii (err=%v, printed %q)", err, out.String())
+	}
+	if err == nil || !strings.Contains(err.Error(), "shikii init") {
+		t.Errorf("the refusal must say what to do, got: %v", err)
 	}
 }

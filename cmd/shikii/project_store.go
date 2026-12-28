@@ -39,14 +39,15 @@ func currentProjectStore() (string, string, error) {
 }
 
 // agentProjectStore is currentProjectStore for the commands an agent records and reads with (work, wiki, handoff, reflect, review, nap):
-// a folder with no .shikii is no project, and nothing is created in it. A report written in a worktree beside the project was saved in
-// a new .shikii there and went away with the worktree, while the command said it was written.
+// a folder shikii init has not prepared (no project.json, as for the hooks and MCP) is no project, and nothing is created in it. A report
+// written in a worktree beside the project was saved in a .shikii there, new or holding only the files shared through git, and went
+// away with the worktree, while the command said it was written.
 func agentProjectStore() (string, string, error) {
 	root, scope, err := currentProjectStore()
 	if err != nil {
 		return "", "", err
 	}
-	if _, err := os.Lstat(root); os.IsNotExist(err) {
+	if _, err := os.Lstat(filepath.Join(root, "project.json")); os.IsNotExist(err) {
 		return "", "", fmt.Errorf("%q is not in a shikii project: for a worktree run the command in the original project's folder without initializing another wiki; for a new project run shikii init in that project's folder", scope)
 	}
 	return root, scope, nil
