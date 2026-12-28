@@ -60,8 +60,12 @@ func copiedStore(root, scope string) bool {
 	if !ok || a.Scope == "" || a.Scope == scope || sameFolder(a.Scope, scope) {
 		return false
 	}
-	_, err := os.Lstat(filepath.Join(a.Scope, ".shikii", "project.json"))
-	return err == nil
+	original := filepath.Join(a.Scope, ".shikii")
+	if _, err := os.Lstat(filepath.Join(original, "project.json")); err != nil {
+		return false
+	}
+	here, there := storeID(root, false), storeID(original, false)
+	return here == "" || there == "" || here == there // another id: another project was made where this one used to be
 }
 
 func defaultProjectStore() (string, error) {

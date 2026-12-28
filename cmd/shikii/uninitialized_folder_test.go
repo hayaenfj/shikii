@@ -108,3 +108,29 @@ func TestACopyOfAWholeStoreIsNoProject(t *testing.T) {
 		t.Errorf("a moved project: %v", err)
 	}
 }
+
+// Another project made at the old place of a moved one has a store of its own: the moved project is no copy of it.
+func TestAMovedProjectWithAnotherAtItsOldPlace(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, moved := filepath.Join(base, "old"), filepath.Join(base, "moved")
+	for _, dir := range []string{old, moved} {
+		root := filepath.Join(dir, ".shikii")
+		if err := os.MkdirAll(root, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := writeProjectActivation(root, projectActivation{Version: projectInitVersionNow, Scope: old}); err != nil {
+			t.Fatal(err)
+		}
+		if storeID(root, true) == "" {
+			t.Fatal("setup: no store id")
+		}
+	}
+	t.Chdir(moved)
+	if _, _, err := agentProjectStore(); err != nil {
+		t.Errorf("the moved project is refused: %v", err)
+	}
+}
