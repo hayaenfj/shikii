@@ -136,7 +136,7 @@ func slowFirstPlaceGit(t *testing.T, delay time.Duration) {
 func TestASlowAnswerOfGitToTheFirstQuestionIsStillAskedOnce(t *testing.T) {
 	const place = "rev-parse --show-toplevel --git-path objects --git-path info/exclude --verify -q HEAD"
 	const slow = 1200 * time.Millisecond
-	snapshot := []string{"add -A -- .", "ls-files -z --cached --ignored --exclude-standard", "ls-files --stage --full-name -- . :(exclude).shikii"}
+	snapshot := []string{"add -A --ignore-errors -- .", "ls-files -z --cached --ignored --exclude-standard", "ls-files --stage --full-name -- . :(exclude).shikii"}
 	repo, _, _ := planningFixture(t) // hookEnv: hookGitTimeout is a minute, so only a limit of its own could cut the slow answer off
 	t.Chdir(repo)
 	forgetKeptPlaces(t)
@@ -158,7 +158,7 @@ func TestAHookEventAsksGitWhereTheRepositoryIsOnce(t *testing.T) {
 	const place = "rev-parse --show-toplevel --git-path objects --git-path info/exclude --verify -q HEAD" // HEAD is in the same answer
 	// the listing of the temporary index leaves the internal records out itself (an exclude pathspec), and its hash is the marker of
 	// the tree: no `rm --cached` of the records and no `write-tree` for an id the listing already says
-	snapshot := []string{"add -A -- .", "ls-files -z --cached --ignored --exclude-standard", "ls-files --stage --full-name -- . :(exclude).shikii"}
+	snapshot := []string{"add -A --ignore-errors -- .", "ls-files -z --cached --ignored --exclude-standard", "ls-files --stage --full-name -- . :(exclude).shikii"}
 	repo, _, _ := planningFixture(t)
 	sub := filepath.Join(repo, "pkg", "inner")
 	if err := os.MkdirAll(sub, 0o755); err != nil {

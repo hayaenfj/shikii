@@ -442,7 +442,7 @@ func TestAWorktreeMadeAgainIsNotTakenForTheOldOne(t *testing.T) {
 // repository (TestAHookEventAsksGitWhereTheRepositoryIsOnce): one question for the place at the very first, and none after.
 func TestAHookEventInAWorktreeOrSubmoduleAsksGitWhereTheRepositoryIsOnce(t *testing.T) {
 	const place = "rev-parse --show-toplevel --git-path objects --git-path info/exclude --verify -q HEAD"
-	snapshot := []string{"add -A -- .", "ls-files -z --cached --ignored --exclude-standard", "ls-files --stage --full-name -- . :(exclude).shikii"}
+	snapshot := []string{"add -A --ignore-errors -- .", "ls-files -z --cached --ignored --exclude-standard", "ls-files --stage --full-name -- . :(exclude).shikii"}
 	for n, b := range []layoutBuilder{layoutBuilders[0], layoutBuilders[4]} {
 		t.Run(b.name, func(t *testing.T) {
 			l := b.build(t)

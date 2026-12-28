@@ -16,8 +16,8 @@ cd "$(dirname "$0")/.."
 
 DUPL_TOKENS=100
 # Clones, duplicated lines and clone groups that exist today
-JSCPD_CLONES=46
-JSCPD_LINES=413
+JSCPD_CLONES=45
+JSCPD_LINES=404
 DUPL_GROUPS=0
 
 for tool in jscpd dupl; do
