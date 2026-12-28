@@ -23,15 +23,21 @@
     await judgeWording(() => ({ spec: sp.id, run: latest.run }), same);
     busy = false;
   }
+  // the options whose meaning differs between the two ways of asking, for a variant that rewords only those
+  let before = $derived(latest.current_wording || {});
+  let after = $derived(latest.winner_wording || {});
+  let changed = $derived([...new Set([...Object.keys(before.options || {}), ...Object.keys(after.options || {})])].filter(k => before.options?.[k] !== after.options?.[k]));
   const side = 'rounded-[10px] border border-line bg-surface2 px-3.5 py-3';
 </script>
+
+{#snippet options(w, show)}{#if show}{#each changed as k (k)}<span class="mt-1 block text-[13px]">{k}: {w.options?.[k] ?? '-'}</span>{/each}{/if}{/snippet}
 
 <div class="rounded-[15px] border border-line bg-surface p-[22px] shadow-card max-sm:p-4" data-answer-wording={sp.id}>
   <h3 class="mt-0 mb-1 text-[17px]">{t(adopted ? 'answerWordingAdopted' : 'answerWording')}</h3>
   <p class="mt-0 mb-3 text-[13px] text-muted">{loc(sp.titles, sp.id)}</p>
   <div class="mb-3 grid grid-cols-2 gap-3 max-md:grid-cols-1">
-    <div class={side}><div class="k mb-1">{t(adopted ? 'wordingBefore' : 'current')}</div><div class="text-[15px]" data-wording-ja>{check.current_translation || latest.current_wording?.question || ''}</div></div>
-    <div class={side}><div class="k mb-1">{t(adopted ? 'wordingAfter' : 'wordingNew')}</div><div class="text-[15px]" data-wording-ja>{check.candidate_translation || latest.winner_wording?.question || ''}</div></div>
+    <div class={side}><div class="k mb-1">{t(adopted ? 'wordingBefore' : 'current')}</div><div class="text-[15px]" data-wording-ja>{check.current_translation || before.question || ''}{@render options(before, !check.current_translation)}</div></div>
+    <div class={side}><div class="k mb-1">{t(adopted ? 'wordingAfter' : 'wordingNew')}</div><div class="text-[15px]" data-wording-ja>{check.candidate_translation || after.question || ''}{@render options(after, !check.candidate_translation)}</div></div>
   </div>
   <p class="mt-0 mb-3 text-[14px]" data-wording-agent>{adopted ? t('wordingAgentAdopted') : t('wordingAgentUnsure')(check.difference || '')}</p>
   <div class="btns flex flex-wrap items-center gap-2.5">
@@ -44,7 +50,7 @@
     {/if}
   </div>
   <details class="mt-3 text-[13px] text-muted"><summary class="cursor-pointer">{t('wordingOriginal')}</summary>
-    <p class="mb-1">{t(adopted ? 'wordingBefore' : 'current')}: {latest.current_wording?.question || ''}</p>
-    <p class="mt-1">{t(adopted ? 'wordingAfter' : 'wordingNew')}: {latest.winner_wording?.question || ''}</p>
+    <p class="mb-1">{t(adopted ? 'wordingBefore' : 'current')}: {before.question || ''}{@render options(before, true)}</p>
+    <p class="mt-1">{t(adopted ? 'wordingAfter' : 'wordingNew')}: {after.question || ''}{@render options(after, true)}</p>
   </details>
 </div>

@@ -549,3 +549,16 @@ export function checkAnsweredPartialTruth(target) {
   console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (answered card with a partial truth: ' + line + ')');
   return ok;
 }
+
+// A variant may reword only the meanings of the options: with no translation, both sides showed the same question and the person was asked
+// whether two equal texts mean the same. What differs in the options is shown on each side
+export function checkWordingAskShowsOptions(target) {
+  const latest = { candidates: [], model: 'synthetic', truths: 20, at: '2026-11-10T00:00:00Z', run: 'r42', winner: 'w', adoptable: true, adopted: false, meaning_checks: [{ by: 'agent', verdict: 'unsure', difference: 'd' }],
+    current_wording: { question: 'Same?', options: { a: 'old meaning', b: 'kept' } }, winner_wording: { question: 'Same?', options: { a: 'new meaning', b: 'kept' } } };
+  const app = mount(WordingAsk, { target, props: { sp: { id: 'x', titles: {}, tune: { variants: [], latest } } } }); flushSync();
+  const sides = [...target.querySelectorAll('[data-wording-ja]')].map(e => e.textContent.trim());
+  unmount(app);
+  const ok = sides.length === 2 && sides[0].includes('old meaning') && sides[1].includes('new meaning') && !sides.join().includes('kept');
+  console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (wording box shows the options that differ: ' + JSON.stringify(sides) + ')');
+  return ok;
+}
