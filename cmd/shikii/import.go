@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/hayaenfj/shikii/internal/spec"
 )
@@ -71,6 +72,11 @@ func cmdImport(args []string) error {
 				break
 			}
 			return fmt.Errorf("%s: row %d: %w", pos[0], n, err)
+		}
+		for _, cell := range rec {
+			if !utf8.ValidString(cell) { // Excel's "CSV" is Shift_JIS or another local encoding: JSON would keep every such byte as U+FFFD
+				return fmt.Errorf("%s: row %d is not UTF-8: save the table as \"CSV UTF-8\" and import it again", pos[0], n)
+			}
 		}
 		inputs := map[string]string{}
 		for name, i := range col {
