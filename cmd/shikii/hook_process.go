@@ -64,17 +64,17 @@ func treeStateWithScope(cwd string) (hash, listing string, listed bool, project,
 	}
 	// a path git cannot add (a nested repository without a commit, a file without permission to read) is left out, and the rest is
 	// listed: git exits 1 then. Any other failure, and a timeout, leaves the tree unknown.
-	add := exec.CommandContext(ctx, "git", "add", "-A", "--ignore-errors", "--", ".")
-	add.WaitDelay = hookGitWaitDelay
-	add.Dir = dir
-	add.Env = append(os.Environ(), env...)
-	var exit *exec.ExitError
-	if err := add.Run(); err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1 && ctx.Err() == nil) {
-		return "", "", false, project, scope
+	var filters []string
+	if !gitAddWhatItCan(ctx, dir, env, nil) {
+		// git stops at the first file whose required filter does not run (git-lfs that is not installed): without the requirement the
+		// file is listed by the contents it has
+		if filters = optionalFilters(ctx, dir); len(filters) == 0 || !gitAddWhatItCan(ctx, dir, env, filters) {
+			return "", "", false, project, scope
+		}
 	}
 	// add -A started from an empty index, so it skipped the files Git tracks although an ignore rule names them (added with -f, or
 	// the rule came after the commit). Their changes are the repo's changes too: name them from the repo's own index and add them.
-	if !addTrackedIgnored(ctx, top, env) {
+	if !addTrackedIgnored(ctx, top, env, filters) {
 		return "", "", false, project, scope
 	}
 	// The listing of the temporary index, without the internal records: `git add` errors on a negated pattern for an ignored path, so
@@ -123,7 +123,7 @@ func (w *headWriter) Write(p []byte) (int, error) {
 // addTrackedIgnored adds to the temporary index (env) the files the repo's index tracks although an ignore rule names them.
 // Only files that are there are added (a removed one stays out, like any removed file); the internal records are left out here
 // as they are removed right after. ok is false when git fails (the listing is then unknown, as for the other steps).
-func addTrackedIgnored(ctx context.Context, top string, env []string) bool {
+func addTrackedIgnored(ctx context.Context, top string, env, filters []string) bool {
 	ls := exec.CommandContext(ctx, "git", "ls-files", "-z", "--cached", "--ignored", "--exclude-standard")
 	ls.WaitDelay = hookGitWaitDelay
 	ls.Dir = top
@@ -146,13 +146,62 @@ func addTrackedIgnored(ctx context.Context, top string, env []string) bool {
 	if paths.Len() == 0 {
 		return true
 	}
-	add := exec.CommandContext(ctx, "git", "update-index", "--add", "-z", "--stdin")
-	add.WaitDelay = hookGitWaitDelay
-	add.Dir = top
-	add.Env = append(os.Environ(), env...)
-	add.Stdin = &paths
-	add.Stdout, add.Stderr = io.Discard, io.Discard
-	return add.Run() == nil
+	args := append(filters, "update-index", "--add", "-z", "--stdin")
+	if gitIndex(ctx, top, env, strings.NewReader(paths.String()), args...) == nil {
+		return true
+	}
+	// update-index stops at the first file it cannot read: add the ones that can be read, as git add --ignore-errors does
+	var readable strings.Builder
+	for _, p := range strings.Split(strings.TrimSuffix(paths.String(), "\x00"), "\x00") {
+		full := filepath.Join(top, filepath.FromSlash(p))
+		if info, err := os.Lstat(full); err != nil {
+			continue
+		} else if info.Mode().IsRegular() {
+			f, err := os.Open(full)
+			if err != nil {
+				continue
+			}
+			f.Close()
+		}
+		readable.WriteString(p + "\x00")
+	}
+	return readable.Len() < paths.Len() && gitIndex(ctx, top, env, strings.NewReader(readable.String()), args...) == nil
+}
+
+// gitIndex runs a git command that writes the temporary index (env).
+func gitIndex(ctx context.Context, dir string, env []string, stdin io.Reader, args ...string) error {
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.WaitDelay = hookGitWaitDelay
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), env...)
+	cmd.Stdin = stdin
+	return cmd.Run()
+}
+
+// gitAddWhatItCan adds the whole tree to the temporary index (env). It reports true also when git left out paths it cannot add, which it
+// says with exit code 1; any other failure, and a timeout, is false.
+func gitAddWhatItCan(ctx context.Context, dir string, env, filters []string) bool {
+	err := gitIndex(ctx, dir, env, nil, append(filters, "add", "-A", "--ignore-errors", "--", ".")...)
+	var exit *exec.ExitError
+	return err == nil || errors.As(err, &exit) && exit.ExitCode() == 1 && ctx.Err() == nil
+}
+
+// optionalFilters is the git options that lift the requirement of every filter the configuration requires (filter.<name>.required).
+func optionalFilters(ctx context.Context, dir string) []string {
+	cmd := exec.CommandContext(ctx, "git", "config", "-z", "--name-only", "--get-regexp", `^filter\..*\.required$`)
+	cmd.WaitDelay = hookGitWaitDelay
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return nil
+	}
+	var options []string
+	for _, key := range strings.Split(string(out), "\x00") {
+		if key != "" && !strings.Contains(key, "=") { // -c cannot name a key with = in it
+			options = append(options, "-c", key+"=false")
+		}
+	}
+	return options
 }
 
 // hookGitWaitDelay is how long a git command of the hook waits for its output pipes once its context has ended and git is killed. What git
