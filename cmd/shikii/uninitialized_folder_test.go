@@ -74,3 +74,37 @@ func TestAWorktreeWithPartOfTheStoreIsNoProject(t *testing.T) {
 		t.Errorf("the refusal must say what to do, got: %v", err)
 	}
 }
+
+// With all of .shikii shared, project.json comes along too. It names the original folder, which is still there: the copy is no project
+// until shikii init prepares it. A moved project's old folder is gone, and it stays one.
+func TestACopyOfAWholeStoreIsNoProject(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	original, copied := filepath.Join(base, "repo"), filepath.Join(base, "wt")
+	for _, dir := range []string{original, copied} {
+		root := filepath.Join(dir, ".shikii")
+		if err := os.MkdirAll(root, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := writeProjectActivation(root, projectActivation{Version: projectInitVersionNow, Scope: original}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(original)
+	if _, _, err := agentProjectStore(); err != nil {
+		t.Errorf("the project itself: %v", err)
+	}
+	t.Chdir(copied)
+	if root, _, err := agentProjectStore(); err == nil || !strings.Contains(err.Error(), "shikii init") {
+		t.Errorf("the copy was taken for the project: %s, %v", root, err)
+	}
+	if err := os.RemoveAll(original); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := agentProjectStore(); err != nil {
+		t.Errorf("a moved project: %v", err)
+	}
+}

@@ -47,10 +47,21 @@ func agentProjectStore() (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	if _, err := os.Lstat(filepath.Join(root, "project.json")); os.IsNotExist(err) {
+	if _, err := os.Lstat(filepath.Join(root, "project.json")); os.IsNotExist(err) || copiedStore(root, scope) {
 		return "", "", fmt.Errorf("%q is not in a shikii project: for a worktree run the command in the original project's folder without initializing another wiki; for a new project run shikii init in that project's folder", scope)
 	}
 	return root, scope, nil
+}
+
+// copiedStore reports whether the store came along from a project that is still at its own place: all of .shikii shared through git, in
+// a worktree. A moved project's old folder is gone, and a link left there leads to this one.
+func copiedStore(root, scope string) bool {
+	a, ok := readProjectFile(filepath.Join(root, "project.json"))
+	if !ok || a.Scope == "" || a.Scope == scope || sameFolder(a.Scope, scope) {
+		return false
+	}
+	_, err := os.Lstat(filepath.Join(a.Scope, ".shikii", "project.json"))
+	return err == nil
 }
 
 func defaultProjectStore() (string, error) {
