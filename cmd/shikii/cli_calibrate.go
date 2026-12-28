@@ -70,6 +70,7 @@ func runCalibrate(path string, o calibrateOpts) error {
 		return err
 	}
 	wrote := false
+	var contextErr error // the context rung failed: said after the minimal question's line is saved
 	// The minimal-question rung. Failing to draw a line here is an error (as before).
 	if o.rung != "context" {
 		cal, ok, err := calibrateRung(sp, o)
@@ -85,7 +86,6 @@ func runCalibrate(path string, o calibrateOpts) error {
 		if o.write {
 			sp.PutCalibration(cal)
 			wrote = true
-			clearStopped(o.storeDir, sp.ID, cal.SpecHash)
 		}
 	}
 	// The context rung (if any). Its truths are only those a person gave to decisions settled with added context. If there are none yet, say so and move on.
@@ -98,7 +98,7 @@ func runCalibrate(path string, o calibrateOpts) error {
 		case errors.Is(err, errNoLabels):
 			fmt.Fprintln(stdout, "note: no truths on the context rung yet (they come from people answering decisions that went through it)")
 		case err != nil:
-			return err
+			contextErr = fmt.Errorf("context rung: %w", err)
 		case o.write && cok:
 			sp.PutCalibration(ccal)
 			wrote = true
@@ -110,11 +110,14 @@ func runCalibrate(path string, o calibrateOpts) error {
 	}
 	if wrote {
 		if err := sp.Save(); err != nil {
-			return err
+			return errors.Join(err, contextErr)
+		}
+		if o.rung != "context" {
+			clearStopped(o.storeDir, sp.ID, sp.Hash()) // only once the line is in the file: the stop ends because there is a line
 		}
 		fmt.Fprintln(stdout, "wrote calibration to", sp.Path())
 	}
-	return nil
+	return contextErr
 }
 
 var errNoLabels = errors.New("no labels")
