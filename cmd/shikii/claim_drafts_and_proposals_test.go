@@ -128,3 +128,32 @@ func TestProposalsAfterAnEmptyArrayAreRead(t *testing.T) {
 		t.Fatalf("%v %v", p, err)
 	}
 }
+
+// A person may write a section of their own after the runs: a new run is still added to the runs, not under that section.
+func TestANewRunIsAddedToTheRunsOfThePage(t *testing.T) {
+	dir := t.TempDir()
+	sp := mustLoad(t, writeSpec(t, dir, "false"))
+	wiki := filepath.Join(dir, "wiki")
+	cands, sc := claimScores(sp)
+	run := func(lesson string) {
+		t.Helper()
+		if _, err := writeRunPage(wiki, sp, "m", cands, sc, 0, false, "kept current", lesson, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("FIRST")
+	page := filepath.Join(wiki, "specs", "intent.md")
+	b, err := os.ReadFile(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(page, append(b, "\n## Notes\nwritten by a person\n"...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run("SECOND")
+	b, _ = os.ReadFile(page)
+	first, second, notes := strings.Index(string(b), "FIRST"), strings.Index(string(b), "SECOND"), strings.Index(string(b), "\n## Notes\nwritten by a person\n")
+	if !(0 < first && first < second && second < notes) {
+		t.Errorf("the runs, then the person's section:\n%s", b)
+	}
+}

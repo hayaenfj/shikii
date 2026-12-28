@@ -108,8 +108,9 @@ func wikiContext(wikiDir string, sp *spec.Spec, model string) string {
 // are what a proposer needs, so the start of what is above that list and the end of the list are kept.
 func cutWikiPage(s string, max int) string {
 	const heading = "\n## Runs\n"
-	above, runs, ok := strings.Cut(s, heading)
-	if !ok {
+	above, runs, after := splitRuns(s)
+	above += after // a section a person wrote after the runs is kept or cut with what is above them
+	if runs == "" {
 		return string([]rune(s)[:max]) + "\n…"
 	}
 	a, r := []rune(above), []rune(runs)
@@ -123,6 +124,16 @@ func cutWikiPage(s string, max int) string {
 		}
 	}
 	return string(a) + "\n" + heading + string(r)
+}
+
+// splitRuns splits a decision's page into what is above its "## Runs" heading, the runs, and the sections after them, from their line
+// break on. Without the heading, all of it is above.
+func splitRuns(page string) (above, runs, after string) {
+	above, runs, _ = strings.Cut(page, "\n## Runs\n")
+	if i := strings.Index("\n"+runs, "\n## "); i > 0 {
+		runs, after = runs[:i-1], runs[i-1:]
+	}
+	return above, runs, after
 }
 
 // modelSlug makes a wiki page name from a model name (dropping quantization and layout suffixes).
@@ -406,7 +417,12 @@ func writeRunPage(wikiDir string, sp *spec.Spec, model string, cands []candidate
 	if !strings.Contains(page, "## Runs") {
 		page = strings.TrimRight(page, "\n") + "\n\n## Runs\n"
 	}
-	page = strings.TrimRight(page, "\n") + fmt.Sprintf("\n- [%s](../runs/%s) — %s. Lesson: %s\n", day+" "+slug, name, decision, lesson)
+	// the new line goes to the end of the runs, above any section a person wrote after them
+	after := ""
+	if above, runs, rest := splitRuns(page); rest != "" {
+		page, after = above+"\n## Runs\n"+runs, "\n"+strings.TrimLeft(rest, "\n")
+	}
+	page = strings.TrimRight(page, "\n") + fmt.Sprintf("\n- [%s](../runs/%s) — %s. Lesson: %s\n", day+" "+slug, name, decision, lesson) + after
 	if err := os.WriteFile(specPage, []byte(page), 0o644); err != nil {
 		return "", err
 	}
