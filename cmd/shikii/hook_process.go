@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -40,20 +41,6 @@ func treeStateWithScope(cwd string) (hash, listing string, listed bool, project,
 	project = filepath.Base(filepath.Clean(cwd))
 	ctx, cancel := context.WithTimeout(context.Background(), hookGitTimeout)
 	defer cancel()
-	dir := cwd
-	run := func(env []string, args ...string) (string, bool) {
-		cmd := exec.CommandContext(ctx, "git", args...)
-		cmd.WaitDelay = hookGitWaitDelay
-		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), env...)
-		var out bytes.Buffer
-		cmd.Stdout = &out
-		cmd.Stderr = io.Discard
-		if err := cmd.Run(); err != nil {
-			return "", false
-		}
-		return strings.TrimSpace(out.String()), true
-	}
 	place, ok := gitPlaceAt(ctx, cwd) // the top folder and the repo's object folder, in one question (the hook asked three times before)
 	if !ok {
 		return "", "", false, project, scope // outside git: the marker is the cwd's name
@@ -61,7 +48,7 @@ func treeStateWithScope(cwd string) (hash, listing string, listed bool, project,
 	top, objects := place.top, place.objects // objects is absolute: a path git gave relative to a subdirectory is joined to it there
 	project = filepath.Base(top)
 	scope = treeProjectScope(cwd, top) // a worktree kept under a project is that project's work: its records are the project's, its files are compared here
-	dir = top                          // from here on, at the repo's root (even a session started in a subdirectory sees the whole repo)
+	dir := top                         // from here on, at the repo's root (even a session started in a subdirectory sees the whole repo)
 	scratch, err := os.MkdirTemp("", "shikii-git-*")
 	if err != nil {
 		return "", "", false, project, scope
@@ -75,7 +62,14 @@ func treeStateWithScope(cwd string) (hash, listing string, listed bool, project,
 	if err := os.MkdirAll(filepath.Join(scratch, "objects"), 0o755); err != nil {
 		return "", "", false, project, scope
 	}
-	if _, ok := run(env, "add", "-A", "--", "."); !ok {
+	// a path git cannot add (a nested repository without a commit, a file without permission to read) is left out, and the rest is
+	// listed: git exits 1 then. Any other failure, and a timeout, leaves the tree unknown.
+	add := exec.CommandContext(ctx, "git", "add", "-A", "--ignore-errors", "--", ".")
+	add.WaitDelay = hookGitWaitDelay
+	add.Dir = dir
+	add.Env = append(os.Environ(), env...)
+	var exit *exec.ExitError
+	if err := add.Run(); err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1 && ctx.Err() == nil) {
 		return "", "", false, project, scope
 	}
 	// add -A started from an empty index, so it skipped the files Git tracks although an ignore rule names them (added with -f, or
