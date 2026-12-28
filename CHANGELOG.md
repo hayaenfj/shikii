@@ -4,7 +4,7 @@
 
 ## 0.48.2 — Fixes for lost text, stuck work and checks that let changes through
 
-This version fixes mistakes across the commands, the hooks and the pages. In a few cases, text you or your agent wrote could be lost, so updating is recommended. If work in a session is already stuck because an article waits for a place, updating does not free that work: ask the agent to save one more article in the same work.
+This version fixes mistakes across the commands, the hooks and the pages. In a few cases, text you or your agent wrote could be lost, so updating is recommended.
 
 ### Fixes
 
@@ -18,7 +18,7 @@ This version fixes mistakes across the commands, the hooks and the pages. In a f
 
 **The agent's work**
 
-- When the agent settles an article that waits for a place, the work now closes. Before, shikii could keep asking the agent to continue, in later requests of the same session too.
+- When the agent settles an article that waits for a place, the work now closes. Before, shikii could keep asking the agent to continue, in later requests of the same session too. Work that is already stuck this way closes the next time the agent records its result.
 - The next step shikii gives the agent is now one that shikii accepts.
 - When three or more conversations wait for a review, `shikii reflect` now shows what to score in all of them.
 - `shikii handoff read` now opens every text file that `shikii handoff write` saved, and accepts the full path that shikii shows. The list no longer fails when a file is deleted while it is read.
@@ -27,15 +27,16 @@ This version fixes mistakes across the commands, the hooks and the pages. In a f
 
 - The checks that stop a change, such as the one for forbidden words, now work when the project has a file or folder that Git cannot add. Before, they let the change through.
 - `shikii check` and `shikii drift` now use the same answers as `shikii calibrate`. Before, `shikii check` could fail a threshold that `shikii calibrate` had just written.
-- `shikii tune` can now adopt a better wording when the decision's file of labeled examples is missing, follows `--labeled none` when it adopts, and no longer counts one example twice because of an unused column.
+- `shikii tune` can now adopt a better wording when the decision's file of labeled examples is missing, adopts without the file when you ran it with `--labeled none` (use no file of examples), and no longer counts one example twice because of an unused column.
 - `shikii calibrate` keeps the threshold it found when the following step, which adds context, fails.
 - "Ask the AI again" on an old answer no longer brings the old answer back over a newer one.
 - The model that proposes wordings for `shikii tune` now receives the newest lessons of a long page, and its proposals are read when it adds a remark after them. Pages saved with Windows line endings are read too.
 
 **Setup and pages**
 
-- `shikii up` now stops when `llama-server` or `shikii-readout` ends, and leaves neither of them running.
-- `shikii uninstall` and `shikii hook install` now recognize the hooks in a Claude Code `settings.json` that has comments.
+- `shikii up` now stops when `llama-server` or `shikii-readout` ends, and leaves neither of them running. The same holds when you stop it while the model is still downloading.
+- shikii does not rewrite a Claude Code `settings.json` that has comments. `shikii uninstall` and `shikii hook install` now read the hooks in it, and ask you to act only when something is left to add or remove.
+- `shikii doctor` and `shikii update` now read a `settings.json` that has comments, too.
 - `shikii doctor` now says when the program that Antigravity's settings point to is gone.
 - The GitHub Action's `version` now accepts a full commit hash.
 - On the page, an answer such as "not B" now shows the name of the choice, and the card that compares two wordings now shows the descriptions of the choices when only they differ.
