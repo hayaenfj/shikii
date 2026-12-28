@@ -218,7 +218,9 @@ func cmdUp(args []string) error {
 	}
 	fmt.Fprintln(stdout, "waiting for /health (the first run downloads the model; this can take minutes) …")
 	exited := make(chan error, 1)
-	go func() { exited <- srv.Wait() }() // so we notice right away if the child dies (ProcessState is set only after Wait)
+	srvGone := make(chan struct{})
+	go func() { exited <- srv.Wait(); close(srvGone) }() // so we notice right away if the child dies (ProcessState is set only after Wait)
+	defer func() { cancel(); <-srvGone }()               // whichever way up ends, no child is left: the process exits right after the return
 	var pr probeResult
 	healthy := false
 	deadline := time.After(20 * time.Minute)
@@ -246,7 +248,9 @@ wait:
 		return err
 	}
 	roExited := make(chan error, 1)
-	go func() { roExited <- ro.Wait() }()
+	roGone := make(chan struct{})
+	go func() { roExited <- ro.Wait(); close(roGone) }()
+	defer func() { cancel(); <-roGone }()
 	for ready := false; !ready; {
 		select {
 		case err := <-roExited:
@@ -266,18 +270,23 @@ wait:
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	select {
 	case <-sig:
-		cancel()
-	case err := <-exited:
-		if err != nil {
-			return fmt.Errorf("llama-server stopped: %w", err)
-		}
-	case err := <-roExited:
-		if err != nil {
-			return fmt.Errorf("shikii-readout stopped: %w", err)
-		}
+		return nil
+	case <-exited: // whatever its exit code (llama-server ends with 0 when it is told to stop): readout alone answers nothing
+		return stoppedUnlessAsked(sig, "llama-server", srv)
+	case <-roExited:
+		return stoppedUnlessAsked(sig, "shikii-readout", ro)
 	}
-	<-roExited
-	return nil
+}
+
+// stoppedUnlessAsked is how up ends when a child ended after ready: an error that names it, or nil when the person pressed Ctrl-C. In a
+// terminal Ctrl-C reaches the children too, so one may be gone a moment before up reads its own signal.
+func stoppedUnlessAsked(sig <-chan os.Signal, name string, child *exec.Cmd) error {
+	select {
+	case <-sig:
+		return nil
+	case <-time.After(500 * time.Millisecond):
+		return fmt.Errorf("%s stopped (%v)", name, child.ProcessState)
+	}
 }
 
 // findReadout looks for shikii-readout next to this executable, then on PATH.
