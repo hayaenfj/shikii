@@ -197,7 +197,7 @@ func readHookSettings(body []byte) (config map[string]any, ok bool) {
 	if json.Unmarshal(body, &config) == nil {
 		return config, true
 	}
-	plain, err := hujson.Standardize(append([]byte(nil), body...))
+	plain, err := hujson.Standardize(append(bytes.Clone(body), '\n'))
 	if err != nil || json.Unmarshal(plain, &config) != nil {
 		return nil, false
 	}

@@ -124,18 +124,20 @@ func TestDoctorNamesSettingsThatAreNoObject(t *testing.T) {
 
 // A comment after the settings is a comment too: doctor gives the hand edit, update goes on, and install prints the hooks to add.
 func TestACommentAfterTheSettingsIsRead(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	path := filepath.Join(home, ".claude", "settings.json")
-	writeFileT(t, path, `{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "/gone/shikii hook stop"}]}]}}`+"\n// mine\n")
-	if out := strings.Join(registeredBinaryLines(home, "/new/shikii"), "\n"); !strings.Contains(out, "MISSING") || !strings.Contains(out, "by hand") {
-		t.Errorf("the repair is a hand edit: %s", out)
-	}
-	if err := finishUpdate(context.Background(), "/new/shikii"); err != nil {
-		t.Errorf("update: %v", err)
-	}
-	if _, err := editHooksTo(path, true, hookEventsFor("Claude Code"), true); err == nil || strings.Contains(err.Error(), "something follows") {
-		t.Errorf("install must read the comment as one: %v", err)
+	for _, after := range []string{"\n// mine\n", "\n// mine"} { // the last line may have no line break
+		home := t.TempDir()
+		t.Setenv("HOME", home)
+		path := filepath.Join(home, ".claude", "settings.json")
+		writeFileT(t, path, `{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "/gone/shikii hook stop"}]}]}}`+after)
+		if out := strings.Join(registeredBinaryLines(home, "/new/shikii"), "\n"); !strings.Contains(out, "MISSING") || !strings.Contains(out, "by hand") {
+			t.Errorf("the repair is a hand edit: %s", out)
+		}
+		if err := finishUpdate(context.Background(), "/new/shikii"); err != nil {
+			t.Errorf("update: %v", err)
+		}
+		if _, err := editHooksTo(path, true, hookEventsFor("Claude Code"), true); err == nil || strings.Contains(err.Error(), "something follows") {
+			t.Errorf("install must read the comment as one: %v", err)
+		}
 	}
 }
 

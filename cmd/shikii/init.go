@@ -398,7 +398,7 @@ func readJSONSettings(b []byte, key string) (map[string]any, map[string]any, err
 
 // commentedSettings reads settings that are JSON but for comments and trailing commas; nil when they are anything else.
 func commentedSettings(b []byte, key string) *jsoncSettings {
-	plain, err := hujson.Standardize(append([]byte(nil), b...))
+	plain, err := hujson.Standardize(append(bytes.Clone(b), '\n')) // hujson wants a line break after a // comment, also on the last line
 	if err != nil || !json.Valid(plain) {
 		return nil
 	}
