@@ -537,3 +537,15 @@ export function checkWordingPlain(target) {
   console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (AI page wording: inputs have labels=' + named + ', rewording names only as secondary text=' + (loose.length === 0 && secondary) + ' ' + JSON.stringify(loose.map(e => e.textContent.slice(0, 40))) + ')');
   return ok;
 }
+
+
+// An answered card names a partial truth by its label ("not B"), as its button and the notice do, not by its id ("!b")
+export function checkAnsweredPartialTruth(target) {
+  const it = { trace_id: 'p1', at: '2026-10-22T00:00:00Z', band: 'ask', top: 'b', p: 0.6, model: 'm', answerable: true, truth: '!b', source: 'ui', truth_at: '2026-10-22T00:00:00Z', inputs: { message: 'x' }, choices: [{ truth: 'a', label: 'Answer A' }, { truth: 'b', label: 'Answer B' }] };
+  const app = mount(ItemCard, { target, props: { sp: { id: 'x', type: 'choice' }, it } }); flushSync();
+  const line = target.querySelector('.item .bg-accentbg')?.textContent.trim() || '';
+  unmount(app);
+  const ok = line.includes('Answer B') && !line.includes('!b');
+  console.log((ok ? 'check-ui: ok' : 'check-ui: FAIL') + ' (answered card with a partial truth: ' + line + ')');
+  return ok;
+}
