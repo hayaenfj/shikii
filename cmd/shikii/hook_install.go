@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -476,6 +477,9 @@ func editHooksTo(path string, install bool, hookEvents []hookEvent, write bool) 
 		if err != nil && !install && json.Valid(b) && !bytes.HasPrefix(bytes.TrimSpace(b), []byte("{")) {
 			return false, nil // JSON that is no object (an array, a string, a number) holds no hooks of shikii's to take out
 		}
+		if jc := (*jsoncSettings)(nil); errors.As(err, &jc) && commentedHooksAreDone(jc.section, install, hookEvents) {
+			return false, nil
+		}
 		if err != nil {
 			return false, fmt.Errorf("%s: %w (fix it by hand; shikii does not overwrite this file)", path, err)
 		}
@@ -590,6 +594,25 @@ func editHooksTo(path string, install bool, hookEvents []hookEvent, write bool) 
 		}
 	}
 	return true, writePersonJSON(path, cfg)
+}
+
+// commentedHooksAreDone reports whether a file with comments, which shikii never rewrites, already is as install or uninstall would make
+// it: every hook of this version is there (added by hand, as install said), or none of shikii's is.
+func commentedHooksAreDone(section map[string]any, install bool, evs []hookEvent) bool {
+	if !install {
+		return !slices.ContainsFunc(commandsOfHookSettings(map[string]any{"hooks": section}), isShikiiHook)
+	}
+	for _, ev := range evs {
+		groups, _ := section[ev.event].([]any)
+		if !slices.ContainsFunc(groups, func(g any) bool {
+			group, _ := g.(map[string]any)
+			matcher, _ := group["matcher"].(string)
+			return matcher == ev.matcher && slices.Contains(commandsOfHookSettings(map[string]any{"hooks": map[string]any{ev.event: []any{g}}}), ev.cmd)
+		}) {
+			return false
+		}
+	}
+	return true
 }
 
 // hookGroup is the group install adds to an event's list in a settings file: one command handler, under the matcher when the event has one.

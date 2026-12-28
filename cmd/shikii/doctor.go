@@ -211,6 +211,20 @@ func registeredBinaryLines(home, exe string) []string {
 	case opencodePluginForeign:
 		lines = append(lines, fmt.Sprintf("note %s: it is not shikii's plugin (%s), so doctor did not check it and hook install --yes leaves it as it is", pluginWhere, opencodeNotShikiis))
 	}
+	// Antigravity's two files (agy.go)
+	agyBins := map[string]bool{}
+	for _, bin := range agyHookBinaries(home) {
+		if !agyBins[bin] {
+			agyBins[bin] = true
+			report("hooks in ~/.gemini/config/hooks.json", bin, fix)
+		}
+	}
+	if _, servers, err := readAgyJSON(agyMCPPath(home), "mcpServers"); err == nil {
+		server, _ := servers["shikii"].(map[string]any)
+		if bin, ok := server["command"].(string); ok {
+			report("Antigravity's MCP server in ~/.gemini/config/mcp_config.json", bin, fix)
+		}
+	}
 	codex := "Codex's MCP server in ~/.codex/config.toml"
 	b, err := os.ReadFile(filepath.Join(home, ".codex", "config.toml"))
 	var m map[string]any

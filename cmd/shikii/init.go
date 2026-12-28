@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -263,7 +264,7 @@ func completeProjectInit(root, scope string, version int, home string, firstProj
 
 // agentsWithShikiiHook lists the agents (hookTargets, and OpenCode's plugin) whose settings hold a shikii hook: one in the form shikii writes, or one a
 // person wrote for a shikii event (the request reaches shikii either way). A settings file that is missing or cannot be read
-// holds none.
+// holds none; one with comments, which shikii only reads, holds the hooks a person added to it by hand.
 func agentsWithShikiiHook(home string) []string {
 	var with []string
 	for _, target := range hookTargets {
@@ -273,23 +274,16 @@ func agentsWithShikiiHook(home string) []string {
 		}
 		var config map[string]any
 		if json.Unmarshal(body, &config) != nil {
-			continue
-		}
-		found := false
-		hooks, _ := config["hooks"].(map[string]any)
-		for _, groups := range hooks {
-			groups, _ := groups.([]any)
-			for _, group := range groups {
-				group, _ := group.(map[string]any)
-				handlers, _ := group["hooks"].([]any)
-				for _, handler := range handlers {
-					handler, _ := handler.(map[string]any)
-					command, _ := handler["command"].(string)
-					found = found || isShikiiHook(command) || handWrittenShikiiHook(command)
-				}
+			_, _, err := readJSONSettings(body, "hooks")
+			jc := (*jsoncSettings)(nil)
+			if !errors.As(err, &jc) {
+				continue
 			}
+			config = map[string]any{"hooks": jc.section}
 		}
-		if found {
+		if slices.ContainsFunc(commandsOfHookSettings(config), func(command string) bool {
+			return isShikiiHook(command) || handWrittenShikiiHook(command)
+		}) {
 			with = append(with, target.who)
 		}
 	}
