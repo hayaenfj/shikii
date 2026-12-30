@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 )
 
@@ -27,7 +28,7 @@ func decodeStrictObject(data []byte, target any) (err error, extra bool) {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 	// encoding/json reads a byte that is not UTF-8 as U+FFFD without an error, and what an agent sends as an observation is kept as a
 	// source: it would be saved changed and reported complete. Refuse it, where it is.
-	if err := notUTF8(data); err != nil {
+	if err := checkJSONText(data); err != nil {
 		return err, false
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
@@ -45,13 +46,44 @@ func decodeStrictObject(data []byte, target any) (err error, extra bool) {
 	return nil, dec.Decode(&trailing) != io.EOF
 }
 
-// notUTF8 is the refusal of JSON that holds a byte that is not UTF-8 (nil when it is all UTF-8): both readers of an agent's JSON say it in
-// the same words.
-func notUTF8(data []byte) error {
+// checkJSONText refuses text that encoding/json would silently replace with U+FFFD.
+func checkJSONText(data []byte) error {
 	if at := firstInvalidUTF8(data); at >= 0 {
 		return fmt.Errorf("the JSON is not valid UTF-8 (the first bad byte is byte %d): send the text as UTF-8; shikii keeps what it is sent as it was, so it does not replace the byte", at+1)
 	}
+	if at := unpairedSurrogate(data); at >= 0 {
+		return fmt.Errorf("the JSON has an unpaired surrogate at byte %d: send a complete Unicode character or a pair of escapes", at+1)
+	}
 	return nil
+}
+
+// unpairedSurrogate returns the first unmatched UTF-16 escape, or -1. Skip escaped
+// backslashes and leave malformed escape syntax to the JSON decoder.
+func unpairedSurrogate(data []byte) int {
+	unit := func(b []byte) rune {
+		if len(b) < 6 || b[0] != '\\' || b[1] != 'u' {
+			return -1
+		}
+		n, err := strconv.ParseUint(string(b[2:6]), 16, 16)
+		if err != nil {
+			return -1
+		}
+		return rune(n)
+	}
+	for i := 0; i < len(data); i++ {
+		if data[i] != '\\' {
+			continue
+		}
+		if r := unit(data[i:]); utf16.IsSurrogate(r) {
+			if utf16.DecodeRune(r, unit(data[i+6:])) == utf8.RuneError {
+				return i
+			}
+			i += 11 // both six-byte escapes
+		} else {
+			i++ // skip the escaped byte
+		}
+	}
+	return -1
 }
 
 // firstInvalidUTF8 is the offset of the first byte of data that is not part of valid UTF-8, or -1.
@@ -83,7 +115,7 @@ func decodeObject(body io.Reader, target any) error {
 		return err // the transport's own failure (a body over its limit): the entry answers it
 	}
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf")) // a byte order mark before the JSON is not part of it, as in decodeStrictObject
-	if err := notUTF8(data); err != nil {
+	if err := checkJSONText(data); err != nil {
 		return err
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))

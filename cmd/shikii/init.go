@@ -382,7 +382,7 @@ func readJSONSettings(b []byte, key string) (map[string]any, map[string]any, err
 	if k, twice := duplicateJSONKey(b); twice { // Go keeps the last one and a rewrite drops the person's first text; agents read the last (0.9.9)
 		return nil, nil, &personFileError{fmt.Errorf("it has the key %q written twice in one object, which a rewrite would turn into one, so shikii left it as written", k)}
 	}
-	if !readAsWritten(b, cfg) {
+	if !utf8.Valid(b) || unpairedSurrogate(b) >= 0 {
 		return nil, nil, errors.New("check the JSON (broken settings are not overwritten): it has text that is not UTF-8 or an unpaired \\u surrogate, which shikii cannot keep as written")
 	}
 	raw, ok := cfg[key]
@@ -410,9 +410,6 @@ func commentedSettings(b []byte, key string) *jsoncSettings {
 	return jc
 }
 
-// readAsWritten reports whether the decoded settings hold the file's text unchanged. Go's decoder never fails on bytes that are not UTF-8
-// or on an unpaired \u surrogate: it reads them as U+FFFD, so a rewrite would replace the person's text (and could merge two keys). Any
-// U+FFFD the file did not write itself means the read lost something (confirmation audit 2).
 // jsonc is settings with comments that shikii leaves as written; section is what the key holds, read without the comments.
 type jsoncSettings struct {
 	personFileError
@@ -425,6 +422,7 @@ func (j *jsoncSettings) Unwrap() error { return &j.personFileError }
 // duplicateJSONKey returns a key written twice in one object of b (valid JSON).
 func duplicateJSONKey(b []byte) (string, bool) {
 	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber() // a large exponent must not end the scan before the next key
 	type frame struct {
 		object bool
 		keys   map[string]bool
@@ -462,36 +460,6 @@ func duplicateJSONKey(b []byte) (string, bool) {
 			stack[len(stack)-1].key = true // a value ended: a key comes next
 		}
 	}
-}
-
-func readAsWritten(b []byte, v any) bool {
-	if !utf8.Valid(b) {
-		return false
-	}
-	if bytes.Contains(b, []byte("\uFFFD")) || bytes.Contains(bytes.ToLower(b), []byte(`\ufffd`)) {
-		return true // the file writes U+FFFD itself; an unpaired surrogate next to it is not told apart
-	}
-	var has func(any) bool
-	has = func(v any) bool {
-		switch x := v.(type) {
-		case string:
-			return strings.ContainsRune(x, utf8.RuneError)
-		case []any:
-			for _, e := range x {
-				if has(e) {
-					return true
-				}
-			}
-		case map[string]any:
-			for k, e := range x {
-				if strings.ContainsRune(k, utf8.RuneError) || has(e) {
-					return true
-				}
-			}
-		}
-		return false
-	}
-	return !has(v)
 }
 
 func addJSONEntry(path, key, name string, entry map[string]any) (bool, error) {

@@ -25,11 +25,18 @@ func TestDecodeStrictObjectRefusesInputThatIsNotUTF8(t *testing.T) {
 			t.Errorf("%s: the refusal must say it is not UTF-8 and where: %v", name, err)
 		}
 	}
+	for _, data := range []string{`{"query":"\uD800"}`, `{"query":"\ufffd\udfff"}`, `{"query":"\\\ud800\u0041"}`} {
+		var req workRequest
+		if err, _ := decodeStrictObject([]byte(data), &req); err == nil || !strings.Contains(err.Error(), "surrogate") {
+			t.Errorf("unpaired surrogate in %s: %v, query=%q", data, err, req.Query)
+		}
+	}
 	// the ordinary cases stay (a negative control): Japanese text, a byte order mark, and an escape
 	for name, data := range map[string]string{
-		"japanese text":         "{\"query\":\"\u65e5\u672c\u8a9e\"}",
-		"a byte order mark":     "\xef\xbb\xbf{\"query\":\"x\"}",
-		"an escaped code point": `{"query":"\u65e5"}`,
+		"japanese text":              "{\"query\":\"\u65e5\u672c\u8a9e\"}",
+		"a byte order mark":          "\xef\xbb\xbf{\"query\":\"x\"}",
+		"pair and escaped backslash": `{"query":"\uD83D\ude00\\ud800\ufffd"}`,
+		"an escaped code point":      `{"query":"\u65e5"}`,
 	} {
 		var req workRequest
 		if err, _ := decodeStrictObject([]byte(data), &req); err != nil || req.Query == "" {
@@ -47,6 +54,9 @@ func TestDecodeObjectRefusesABodyThatIsNotValidUTF8(t *testing.T) {
 	err := decodeObject(strings.NewReader("{\"reason\":\"caf\xe9\"}"), &into)
 	if err == nil || !strings.Contains(err.Error(), "not valid UTF-8") || !strings.Contains(err.Error(), "byte 15") {
 		t.Fatalf("a body with a byte that is not UTF-8 must be refused naming it, got %v %q", err, into.Reason)
+	}
+	if err := decodeObject(strings.NewReader(`{"reason":"\udfff"}`), &into); err == nil || !strings.Contains(err.Error(), "byte 12") {
+		t.Errorf("unpaired surrogate: %v %q", err, into.Reason)
 	}
 	// a negative control: UTF-8 (Japanese, a byte order mark first) is read
 	if err := decodeObject(strings.NewReader("\xef\xbb\xbf{\"reason\":\"\u3042\u3044\"}"), &into); err != nil || into.Reason != "\u3042\u3044" {

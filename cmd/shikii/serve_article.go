@@ -33,7 +33,7 @@ func (s *server) handleArticle(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errors.New("invalid article request"))
 		return
 	}
-	if err := notUTF8(data); err != nil { // as the other readers of a JSON body: a byte that is not UTF-8 is not saved as U+FFFD
+	if err := checkJSONText(data); err != nil { // as the other readers of a JSON body: a byte that is not UTF-8 is not saved as U+FFFD
 		writeErr(w, 400, err)
 		return
 	}

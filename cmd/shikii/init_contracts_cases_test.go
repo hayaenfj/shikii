@@ -536,6 +536,17 @@ func TestSecurityTokenProblemsFailWhereTheyMust(t *testing.T) {
 // Confirmation audit 2: a lone surrogate escape (\ud800) is valid JSON grammar and Node's JSON.parse keeps it, but Go decodes it to
 // U+FFFD. Two different keys then collapse into one and the rewrite drops an entry of the person's (and changes the value text).
 func TestConfirm2LoneSurrogateKeysAreNotDropped(t *testing.T) {
+	for _, input := range []string{
+		`{"model":"\ufffd\ud800"}`,
+		`{"model":"\\ufffd","nested":[{"\uDC00":1}]}`,
+	} {
+		file := filepath.Join(t.TempDir(), "opencode.json")
+		writeFileT(t, file, input)
+		changed, err := addJSONEntry(file, "mcp", "shikii", map[string]any{"type": "local"})
+		if got, readErr := os.ReadFile(file); changed || err == nil || readErr != nil || string(got) != input {
+			t.Errorf("unpaired surrogate next to a replacement character: changed=%v err=%v got=%q", changed, err, got)
+		}
+	}
 	text := "{\"mcp\": {\"\\ud800\": {\"command\": \"a\"}, \"\\udc00\": {\"command\": \"b\"}}}\n"
 	p := filepath.Join(t.TempDir(), "opencode.json")
 	if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
@@ -851,8 +862,9 @@ func TestPatch0910BuiltInFileAlreadyThereStays(t *testing.T) {
 // add by hand, as for a read-only file.
 func TestPatch099DuplicateKeysAreLeftAsWritten(t *testing.T) {
 	for name, text := range map[string]string{
-		"top level": `{"mcpServers": {"a": {"command": "x"}}, "mcpServers": {"b": {"command": "y"}}}` + "\n",
-		"nested":    `{"mcpServers": {"a": {"command": "x"}, "a": {"command": "y"}}}` + "\n",
+		"after large exponent": `{"limit":1e400, "mcpServers":{"a":{"command": "x"}, "a":{"command": "y"}}}`,
+		"top level":            `{"mcpServers": {"a": {"command": "x"}}, "mcpServers": {"b": {"command": "y"}}}` + "\n",
+		"nested":               `{"mcpServers": {"a": {"command": "x"}, "a": {"command": "y"}}}` + "\n",
 	} {
 		p := filepath.Join(t.TempDir(), ".mcp.json")
 		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
