@@ -2,6 +2,16 @@
 
 **English** · [日本語](CHANGELOG_ja.md)
 
+## 0.48.3 — Fixes for JSON text and hook settings
+
+### Fixes
+
+- Fixed a problem that could change text or drop a duplicate entry when shikii rewrote a settings file.
+- The CLI and API now reject incomplete Unicode escapes such as a lone surrogate instead of saving a replacement character.
+- Fixed an issue that stopped `shikii update` when a hook settings file was empty.
+- `shikii doctor` now warns about `null` or extra data after a settings object and recommends a manual edit when duplicate keys prevent automatic repair.
+- Fixed a problem where a large number in a settings file could stop an update or hide hooks left in a file with comments during uninstall.
+
 ## 0.48.2 — Fixes for lost text, stuck work and checks that let changes through
 
 This version fixes mistakes across the commands, the hooks and the pages. In a few cases, text you or your agent wrote could be lost, so updating is recommended.
