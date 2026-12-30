@@ -22,6 +22,10 @@ func TestHookUninstallPassesACommentedFileWithoutShikii(t *testing.T) {
 	if _, err := editHooksTo(path, false, hookEventsFor("Claude Code"), true); err == nil {
 		t.Error("shikii's hooks are still in the commented file, and uninstall said nothing")
 	}
+	writeFileT(t, path, "{ // mine\n \"limit\":1e400, \"hooks\": {\n"+handHookLines(hookEventsFor("Claude Code"))+"}}\n")
+	if _, err := editHooksTo(path, false, hookEventsFor("Claude Code"), true); err == nil {
+		t.Error("a large number hid the hooks still in the commented file")
+	}
 }
 
 func TestHookInstallSeesTheHooksAddedByHandAsItSaid(t *testing.T) {
@@ -85,6 +89,16 @@ func TestDoctorAndUpdateReadACommentedSettingsFile(t *testing.T) {
 	if err := finishUpdate(context.Background(), "/new/shikii"); err != nil {
 		t.Errorf("update: %v", err)
 	}
+	path := filepath.Join(home, ".claude", "settings.json")
+	for _, body := range []string{"", " \n", `{"limit":1e400}`, `{"limit":1e400} // mine`} {
+		writeFileT(t, path, body)
+		if out := strings.Join(registeredBinaryLines(home, "/new/shikii"), "\n"); strings.Contains(out, "cannot read it") {
+			t.Errorf("doctor rejected %q: %s", body, out)
+		}
+		if err := finishUpdate(context.Background(), "/new/shikii"); err != nil {
+			t.Errorf("update rejected %q: %v", body, err)
+		}
+	}
 }
 
 // hook uninstall names it as well: "no shikii hooks found" alone hid a hook that stops working once the program is gone.
@@ -108,11 +122,15 @@ func TestDoctorSaysTheHandEditForACommentedFile(t *testing.T) {
 	if !strings.Contains(out, "MISSING hooks in ~/.claude/settings.json") || !strings.Contains(out, "by hand") {
 		t.Errorf("the repair for a commented file is a hand edit:\n%s", out)
 	}
+	writeFileT(t, filepath.Join(home, ".claude", "settings.json"), `{"a":1,"a":2,"hooks":{"Stop":[{"hooks":[{"command":"/gone/shikii hook stop"}]}]}}`)
+	if out := strings.Join(registeredBinaryLines(home, "/new/shikii"), "\n"); !strings.Contains(out, "by hand") {
+		t.Errorf("a duplicate key also requires a hand edit: %s", out)
+	}
 }
 
 // Settings that are no object hold no hooks shikii can read: doctor says so, with comments or without.
 func TestDoctorNamesSettingsThatAreNoObject(t *testing.T) {
-	for _, body := range []string{"[]", `"x"`, "// c\n[]\n"} {
+	for _, body := range []string{"null", "null // mine", "{} {}", "{} broken", "[]", `"x"`, "// c\n[]\n"} {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
 		writeFileT(t, filepath.Join(home, ".claude", "settings.json"), body)

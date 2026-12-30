@@ -1,7 +1,7 @@
 package main
 
 import (
-	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"net/http"
@@ -156,12 +156,13 @@ func registeredBinaryLines(home, exe string) []string {
 		}
 		var config map[string]any
 		if err == nil && strings.TrimSpace(string(body)) != "" { // an empty file is the same as {} (as editHooks reads it)
-			err = json.NewDecoder(strings.NewReader(string(body))).Decode(&config)
-			if !json.Valid(body) {
-				if commented, ok := readHookSettings(body); ok { // comments: shikii leaves the file as written, and reads its hooks
-					config, err = commented, nil
-					handNote = "hook install --yes changes nothing in this file, which has comments"
-					fix = "change them by hand: the file has comments, so shikii does not rewrite it; " + shellQuote(exe) + " hook install --yes shows the hooks to write there"
+			config, _, err = readJSONSettings(body, "hooks")
+			if errors.As(err, new(*personFileError)) {
+				// A file install leaves alone may still have hooks to diagnose.
+				if read, ok := readHookSettings(body); ok {
+					handNote = "hook install --yes changes nothing in this file: " + err.Error()
+					fix = "change them by hand: " + err.Error() + "; " + shellQuote(exe) + " hook install --yes shows the hooks to write there"
+					config, err = read, nil
 				}
 			}
 		}

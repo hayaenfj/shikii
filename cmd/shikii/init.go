@@ -396,15 +396,31 @@ func readJSONSettings(b []byte, key string) (map[string]any, map[string]any, err
 	return cfg, section, nil
 }
 
+func plainSettings(b []byte) ([]byte, error) {
+	// hujson wants a line break after a // comment, also on the last line.
+	return hujson.Standardize(append(bytes.Clone(b), '\n'))
+}
+
+// settingsObject reads one already validated JSON value without rounding or
+// rejecting numbers outside float64's range, just as readJSONSettings does.
+func settingsObject(plain []byte) (map[string]any, bool) {
+	var config map[string]any
+	dec := json.NewDecoder(bytes.NewReader(plain))
+	dec.UseNumber()
+	if dec.Decode(&config) != nil || config == nil {
+		return nil, false
+	}
+	return config, true
+}
+
 // commentedSettings reads settings that are JSON but for comments and trailing commas; nil when they are anything else.
 func commentedSettings(b []byte, key string) *jsoncSettings {
-	plain, err := hujson.Standardize(append(bytes.Clone(b), '\n')) // hujson wants a line break after a // comment, also on the last line
+	plain, err := plainSettings(b)
 	if err != nil || !json.Valid(plain) {
 		return nil
 	}
 	jc := &jsoncSettings{personFileError{errors.New("it has comments (JSONC), which a rewrite would drop, so shikii left it as written")}, nil}
-	var c map[string]any
-	if json.Unmarshal(plain, &c) == nil {
+	if c, ok := settingsObject(plain); ok {
 		jc.section, _ = c[key].(map[string]any)
 	}
 	return jc
